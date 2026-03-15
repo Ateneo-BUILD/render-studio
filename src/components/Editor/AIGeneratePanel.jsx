@@ -17,6 +17,23 @@ const HISTORY_KEY  = 'rs-ai-prompt-history';
 const HISTORY_MAX  = 20;
 const MAX_CONTENT_CHARS = 6000;
 
+/**
+ * MiniMax-M2.5 emits reasoning inline as <think>…</think> in the content
+ * field rather than via the reasoning_content API field.
+ * Split them apart so thinking goes to the collapsible block and only the
+ * real response is applied to the editor.
+ */
+function splitThinkContent(text) {
+  const thinking = [];
+  let content = text;
+  // Extract all <think>…</think> blocks (may be incomplete during streaming)
+  content = content.replace(/<think>([\s\S]*?)<\/think>/g, (_, t) => {
+    thinking.push(t);
+    return '';
+  });
+  return { thinking: thinking.join('\n'), content: content.trimStart() };
+}
+
 function loadHistory() {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); }
   catch { return []; }
@@ -208,28 +225,31 @@ export default function AIGeneratePanel({
       for await (const chunk of chatStream(selectedModel, apiMessages, ctrl.signal, { think: thinkMode })) {
         if (chunk.thinking) {
           accThinking += chunk.thinking;
-          setMessages(prev => {
-            const msgs = [...prev];
-            msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], thinking: accThinking };
-            return msgs;
-          });
         }
         if (chunk.response) {
           accContent += chunk.response;
+          // Strip any inline <think>…</think> tags the model may emit in content
+          const { thinking: inlineThink, content: cleanContent } = splitThinkContent(accContent);
+          if (inlineThink) accThinking = inlineThink;
           setMessages(prev => {
             const msgs = [...prev];
-            msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], content: accContent };
+            msgs[msgs.length - 1] = {
+              ...msgs[msgs.length - 1],
+              thinking: accThinking,
+              content: cleanContent,
+            };
             return msgs;
           });
         }
       }
 
-      const finalContent = accContent.trim();
+      const { thinking: finalThink, content: finalContent } = splitThinkContent(accContent.trim());
+      if (finalThink) accThinking = finalThink;
       setMessages(prev => {
         const msgs = [...prev];
         msgs[msgs.length - 1] = {
           role: 'assistant', content: finalContent,
-          thinking: accThinking, streaming: false, applied: !!finalContent,
+          thinking: accThinking || undefined, streaming: false, applied: !!finalContent,
         };
         return msgs;
       });
