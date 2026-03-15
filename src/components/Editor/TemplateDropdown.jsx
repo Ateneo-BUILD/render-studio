@@ -38,15 +38,20 @@ export default function TemplateDropdown({ templates, onApply }) {
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  // Close on scroll / resize
+  // Close on outside scroll / resize (but not when scrolling inside the dropdown)
   useEffect(() => {
     if (!open) return;
-    const close = () => setOpen(false);
+    const close = (e) => {
+      const portal = document.getElementById('template-dropdown-portal');
+      if (portal && (portal === e.target || portal.contains(e.target))) return;
+      setOpen(false);
+    };
+    const closeResize = () => setOpen(false);
     window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', closeResize);
     return () => {
       window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', closeResize);
     };
   }, [open]);
 

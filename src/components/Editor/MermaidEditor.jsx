@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { dracula } from '@uiw/codemirror-theme-dracula';
 import useStore from '../../store/index.js';
@@ -156,8 +156,6 @@ const TEMPLATES = {
     2016 : TikTok`,
 };
 
-const TEMPLATE_KEYS = Object.keys(TEMPLATES);
-
 export default function MermaidEditor({ fileId }) {
   const openFiles     = useStore(s => s.openFiles);
   const updateContent = useStore(s => s.updateFileContent);
@@ -169,10 +167,8 @@ export default function MermaidEditor({ fileId }) {
   const isDirty = file?.isDirty ?? false;
   const ext     = file?.name?.split('.').pop()?.toLowerCase() ?? 'mermaid';
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [aiOpen,       setAiOpen]       = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const extraContext = useProjectAiContext(fileId, aiOpen);
-  const dropdownRef = useRef(null);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
 
@@ -180,17 +176,6 @@ export default function MermaidEditor({ fileId }) {
     updateContent(fileId, value);
     debouncedSave();
   }, [fileId, updateContent, debouncedSave]);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
 
   // ⌘S / Ctrl+S → immediate save
   useEffect(() => {
@@ -203,12 +188,6 @@ export default function MermaidEditor({ fileId }) {
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [fileId, saveFile]);
-
-  const applyTemplate = (key) => {
-    updateContent(fileId, TEMPLATES[key]);
-    saveFile(fileId);
-    setDropdownOpen(false);
-  };
 
   const handleAiApply = (generated) => {
     updateContent(fileId, generated);
