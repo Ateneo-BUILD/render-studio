@@ -1,0 +1,95 @@
+/**
+ * TemplateDropdown — a "Templates ▾" button whose dropdown renders into
+ * document.body via a portal so it is never clipped by ancestor overflow:hidden.
+ *
+ * Props:
+ *   templates  — object: { label: content, ... }
+ *   onApply(content) — called when the user picks a template
+ */
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+
+export default function TemplateDropdown({ templates, onApply }) {
+  const [open, setOpen] = useState(false);
+  const [pos,  setPos]  = useState({ top: 0, left: 0 });
+  const btnRef = useRef(null);
+
+  // Compute position whenever dropdown opens
+  const handleToggle = useCallback(() => {
+    if (!open && btnRef.current) {
+      const r = btnRef.current.getBoundingClientRect();
+      setPos({ top: r.bottom + 4, left: r.left });
+    }
+    setOpen(v => !v);
+  }, [open]);
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => {
+      if (btnRef.current && !btnRef.current.contains(e.target)) {
+        // check if click is inside the portal dropdown itself
+        const portal = document.getElementById('template-dropdown-portal');
+        if (portal && portal.contains(e.target)) return;
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  // Close on scroll / resize
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  const keys = Object.keys(templates);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        className="editor-template-btn"
+        onClick={handleToggle}
+        title="Load a template"
+      >
+        Templates ▾
+      </button>
+
+      {open && createPortal(
+        <div
+          id="template-dropdown-portal"
+          className="editor-template-dropdown"
+          style={{
+            position: 'fixed',
+            top: pos.top,
+            left: pos.left,
+            zIndex: 9999,
+          }}
+        >
+          {keys.map(key => (
+            <button
+              key={key}
+              className="editor-template-item"
+              onMouseDown={(e) => {
+                e.preventDefault(); // prevent triggering outside-click handler
+                onApply(templates[key]);
+                setOpen(false);
+              }}
+            >
+              {key}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}

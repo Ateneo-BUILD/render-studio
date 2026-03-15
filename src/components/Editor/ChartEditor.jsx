@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
 import { dracula } from '@uiw/codemirror-theme-dracula';
@@ -6,6 +6,7 @@ import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
+import TemplateDropdown from './TemplateDropdown.jsx';
 
 // ── Chart templates ──────────────────────────────────────────────────────────
 
@@ -173,7 +174,6 @@ const CHART_TEMPLATES = {
   }, null, 2),
 };
 
-const TEMPLATE_KEYS = Object.keys(CHART_TEMPLATES);
 
 const AI_SYSTEM_HINT = `You are generating a JSON chart specification for Render Studio.
 The output must be a single valid JSON object. Do NOT wrap it in markdown code fences.
@@ -203,10 +203,8 @@ export default function ChartEditor({ fileId }) {
   const content = file?.content ?? '';
   const isDirty = file?.isDirty ?? false;
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [aiOpen,       setAiOpen]       = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const extraContext = useProjectAiContext(fileId, aiOpen);
-  const dropdownRef = useRef(null);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
 
@@ -214,17 +212,6 @@ export default function ChartEditor({ fileId }) {
     updateContent(fileId, val);
     debouncedSave();
   }, [fileId, updateContent, debouncedSave]);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
 
   // ⌘S / Ctrl+S → immediate save
   useEffect(() => {
@@ -237,12 +224,6 @@ export default function ChartEditor({ fileId }) {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [fileId, saveFile]);
-
-  const applyTemplate = (key) => {
-    updateContent(fileId, CHART_TEMPLATES[key]);
-    saveFile(fileId);
-    setDropdownOpen(false);
-  };
 
   const handleAiApply = (generated) => {
     updateContent(fileId, generated);
@@ -264,28 +245,10 @@ export default function ChartEditor({ fileId }) {
         <span className="md-toolbar-sep" />
 
         {/* Templates dropdown */}
-        <div className="editor-template-picker" ref={dropdownRef}>
-          <button
-            className="editor-template-btn"
-            onClick={() => setDropdownOpen(v => !v)}
-            title="Insert a chart template"
-          >
-            Templates ▾
-          </button>
-          {dropdownOpen && (
-            <div className="editor-template-dropdown">
-              {TEMPLATE_KEYS.map(key => (
-                <button
-                  key={key}
-                  className="editor-template-item"
-                  onClick={() => applyTemplate(key)}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <TemplateDropdown
+          templates={CHART_TEMPLATES}
+          onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
+        />
 
         <span className="md-toolbar-sep" />
 

@@ -5,6 +5,7 @@ import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
+import TemplateDropdown from './TemplateDropdown.jsx';
 
 const AI_SYSTEM_HINT = `You are generating a Mermaid diagram.
 Output ONLY valid Mermaid syntax. Do NOT wrap it in markdown code fences. Do NOT add any explanation.
@@ -225,28 +226,10 @@ export default function MermaidEditor({ fileId }) {
         <span className="md-toolbar-sep" />
 
         {/* Template picker */}
-        <div className="editor-template-picker" ref={dropdownRef}>
-          <button
-            className="editor-template-btn"
-            onClick={() => setDropdownOpen(v => !v)}
-            title="Insert a diagram template"
-          >
-            Templates ▾
-          </button>
-          {dropdownOpen && (
-            <div className="editor-template-dropdown">
-              {TEMPLATE_KEYS.map(key => (
-                <button
-                  key={key}
-                  className="editor-template-item"
-                  onClick={() => applyTemplate(key)}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <TemplateDropdown
+          templates={TEMPLATES}
+          onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
+        />
 
         <span className="md-toolbar-sep" />
 

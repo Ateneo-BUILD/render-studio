@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { dracula } from '@uiw/codemirror-theme-dracula';
@@ -6,6 +6,7 @@ import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
+import TemplateDropdown from './TemplateDropdown.jsx';
 
 const AI_SYSTEM_HINT = `You are generating a Manim Python animation script.
 The output must define a single Scene subclass. Output ONLY valid Python code — no explanations, no markdown fences.
@@ -193,7 +194,6 @@ class UpdaterClock(Scene):
         self.wait(3)`,
 };
 
-const TEMPLATE_KEYS = Object.keys(TEMPLATES);
 
 export default function ManimEditor({ fileId }) {
   const openFiles     = useStore(s => s.openFiles);
@@ -204,10 +204,8 @@ export default function ManimEditor({ fileId }) {
   const content = file?.content ?? '';
   const isDirty = file?.isDirty ?? false;
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [aiOpen,       setAiOpen]       = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const extraContext = useProjectAiContext(fileId, aiOpen);
-  const dropdownRef = useRef(null);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
 
@@ -215,17 +213,6 @@ export default function ManimEditor({ fileId }) {
     updateContent(fileId, val);
     debouncedSave();
   }, [fileId, updateContent, debouncedSave]);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
 
   useEffect(() => {
     const handler = (e) => {
@@ -237,12 +224,6 @@ export default function ManimEditor({ fileId }) {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [fileId, saveFile]);
-
-  const applyTemplate = (key) => {
-    updateContent(fileId, TEMPLATES[key]);
-    saveFile(fileId);
-    setDropdownOpen(false);
-  };
 
   const handleAiApply = (generated) => {
     updateContent(fileId, generated);
@@ -263,28 +244,10 @@ export default function ManimEditor({ fileId }) {
         <span className="md-toolbar-sep" />
 
         {/* Template picker */}
-        <div className="editor-template-picker" ref={dropdownRef}>
-          <button
-            className="editor-template-btn"
-            onClick={() => setDropdownOpen(v => !v)}
-            title="Insert a Manim scene template"
-          >
-            Templates ▾
-          </button>
-          {dropdownOpen && (
-            <div className="editor-template-dropdown">
-              {TEMPLATE_KEYS.map(key => (
-                <button
-                  key={key}
-                  className="editor-template-item"
-                  onClick={() => applyTemplate(key)}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <TemplateDropdown
+          templates={TEMPLATES}
+          onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
+        />
 
         <span className="md-toolbar-sep" />
 
