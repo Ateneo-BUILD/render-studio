@@ -643,8 +643,7 @@ app.get('/api/ai/status', (req, res) => {
 app.get('/api/ai/models', (req, res) => {
   res.json({
     models: [
-      { id: 'MiniMax-Text-01', name: 'MiniMax Text 01' },
-      { id: 'MiniMax-M1',      name: 'MiniMax M1 (Reasoning)' },
+      { id: 'MiniMax-M2.5', name: 'MiniMax M2.5' },
     ],
   });
 });

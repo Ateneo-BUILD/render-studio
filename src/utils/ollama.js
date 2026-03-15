@@ -9,7 +9,7 @@
  */
 
 const AI_BASE = '/api/ai';
-const DEFAULT_MODEL = 'MiniMax-Text-01';
+const DEFAULT_MODEL = 'MiniMax-M2.5';
 
 // ── Connection check ────────────────────────────────────────────────────────
 
@@ -88,10 +88,10 @@ async function* streamSSE(response) {
  * @param {string}      prompt
  * @param {AbortSignal} [signal]
  * @param {object}      [opts]
- * @param {boolean}     [opts.think=false] - use MiniMax-M1 chain-of-thought
+ * @param {boolean}     [opts.think=false] - use MiniMax-M2.5 chain-of-thought
  */
 export async function* generateStream(model, prompt, signal, { think = false } = {}) {
-  const useModel = think ? 'MiniMax-M1' : (model || DEFAULT_MODEL);
+  const useModel = think ? 'MiniMax-M2.5' : (model || DEFAULT_MODEL);
 
   const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
@@ -118,7 +118,7 @@ export async function* generateStream(model, prompt, signal, { think = false } =
  * @param {boolean}     [opts.think=false]
  */
 export async function* chatStream(model, messages, signal, { think = false } = {}) {
-  const useModel = think ? 'MiniMax-M1' : (model || DEFAULT_MODEL);
+  const useModel = think ? 'MiniMax-M2.5' : (model || DEFAULT_MODEL);
 
   const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
