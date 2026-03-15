@@ -6,7 +6,7 @@ const EMBED_URL = 'https://embed.diagrams.net/?embed=1&spin=1&libraries=1&proto=
 
 export default function DrawioEditor({ fileId }) {
   const content    = useStore(s => s.openFiles.find(f => f.id === fileId)?.content ?? '');
-  const savedFlag  = useStore(s => s.openFiles.find(f => f.id === fileId)?._saved ?? true);
+  const isDirty    = useStore(s => s.openFiles.find(f => f.id === fileId)?.isDirty ?? false);
   const theme      = useStore(s => s.theme);
   const updateFile = useStore(s => s.updateFileContent);
   const saveFile   = useStore(s => s.saveFile);
@@ -81,7 +81,7 @@ export default function DrawioEditor({ fileId }) {
         <span className="editor-filename">
           {useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? ''}
         </span>
-        <span className="save-indicator">{savedFlag ? '✓ saved' : '● unsaved'}</span>
+        <span className="save-indicator">{isDirty ? '● unsaved' : '✓ saved'}</span>
       </div>
       <div className="drawio-canvas-wrap">
         <iframe
