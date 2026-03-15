@@ -62,7 +62,7 @@ export default function ManimPreview({ content }) {
         <button
           className="manim-render-btn"
           onClick={handleRender}
-          disabled={status === 'loading' || !sceneName}
+          disabled={status === 'loading'}
         >
           {status === 'loading' ? (
             <span className="manim-spinner" />
