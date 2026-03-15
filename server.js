@@ -743,8 +743,18 @@ app.use('/apps/:appKey', (req, res) => {
 // ─── Static serving (production only) ────────────────────────────────────
 if (!isDev) {
   const distDir = path.join(__dirname, 'dist');
-  app.use(express.static(distDir));
+
+  // Hashed assets (JS/CSS chunks) → cache forever
+  app.use('/assets', express.static(path.join(distDir, 'assets'), {
+    maxAge: '1y',
+    immutable: true,
+  }));
+
+  // Everything else → no caching so index.html is always fresh after a deploy
+  app.use(express.static(distDir, { maxAge: 0, etag: false }));
+
   app.get('*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
