@@ -1,48 +1,55 @@
 /**
- * Ollama API utility — wraps the local Ollama REST API.
+ * AI utility — MiniMax via the /api/ai proxy in server.js.
  *
- * Uses a relative base path (/ollama) so the Express proxy in server.js
- * forwards requests server-side, avoiding mixed-content blocks when the app
- * is served over HTTPS (e.g. ngrok).
+ * Exports the same interface the rest of the app expects
+ * (checkOllama, listModels, generateStream, chatStream) so no
+ * component changes are needed.
+ *
+ * MiniMax uses the OpenAI chat-completions format with SSE streaming.
  */
 
-const OLLAMA_BASE = '/ollama';
+const AI_BASE = '/api/ai';
+const DEFAULT_MODEL = 'MiniMax-Text-01';
+
+// ── Connection check ────────────────────────────────────────────────────────
 
 /**
- * Returns true if the local Ollama server is reachable.
+ * Returns true if the MiniMax API key is configured on the server.
  */
 export async function checkOllama() {
   try {
-    const r = await fetch(`${OLLAMA_BASE}/api/tags`, {
-      signal: AbortSignal.timeout(2500),
-    });
-    return r.ok;
+    const r = await fetch(`${AI_BASE}/status`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return false;
+    const { configured } = await r.json();
+    return Boolean(configured);
   } catch {
     return false;
   }
 }
 
+// ── Model list ──────────────────────────────────────────────────────────────
+
 /**
- * Returns an array of installed model name strings, e.g. ["llama3.2", "mistral"].
+ * Returns available model id strings.
  */
 export async function listModels() {
   try {
-    const r = await fetch(`${OLLAMA_BASE}/api/tags`, {
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!r.ok) return [];
-    const data = await r.json();
-    return (data.models || []).map(m => m.name);
+    const r = await fetch(`${AI_BASE}/models`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return [DEFAULT_MODEL];
+    const { models } = await r.json();
+    return (models || []).map(m => m.id);
   } catch {
-    return [];
+    return [DEFAULT_MODEL];
   }
 }
 
+// ── SSE streaming helper ────────────────────────────────────────────────────
+
 /**
- * Shared streaming helper — reads NDJSON from a response body.
- * Yields parsed objects; stops on done=true.
+ * Reads an OpenAI-style SSE stream.
+ * Yields objects: { response?: string, thinking?: string }
  */
-async function* streamNdjson(response) {
+async function* streamSSE(response) {
   const reader  = response.body.getReader();
   const decoder = new TextDecoder();
   let buf = '';
@@ -51,80 +58,79 @@ async function* streamNdjson(response) {
     const { value, done } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
+
     const lines = buf.split('\n');
-    buf = lines.pop();
+    buf = lines.pop(); // keep incomplete last line
+
     for (const line of lines) {
       const trimmed = line.trim();
-      if (!trimmed) continue;
+      if (!trimmed || trimmed === 'data: [DONE]') continue;
+      if (!trimmed.startsWith('data: ')) continue;
+
       try {
-        const obj = JSON.parse(trimmed);
-        yield obj;
-        if (obj.done) return;
+        const obj = JSON.parse(trimmed.slice(6));
+        const delta = obj.choices?.[0]?.delta ?? {};
+        const chunk = {};
+        if (delta.content)            chunk.response = delta.content;
+        if (delta.reasoning_content)  chunk.thinking = delta.reasoning_content;
+        if (chunk.response || chunk.thinking) yield chunk;
       } catch { /* skip malformed */ }
     }
   }
 }
 
+// ── Public API ──────────────────────────────────────────────────────────────
+
 /**
- * Async generator that streams response tokens from /api/generate.
+ * Single-turn streaming generation (maps to /v1/chat/completions).
  *
- * Yields objects: { response?: string, thinking?: string }
- *   - response  — actual output tokens (always stream these to the editor)
- *   - thinking  — chain-of-thought tokens from thinking models (qwen3, etc.)
- *                 display separately; do NOT insert into the document
- *
- * @param {string}      model   - model name, e.g. "qwen3.5:latest"
- * @param {string}      prompt  - full prompt text
- * @param {AbortSignal} [signal] - optional AbortController signal
+ * @param {string}      model
+ * @param {string}      prompt
+ * @param {AbortSignal} [signal]
  * @param {object}      [opts]
- * @param {boolean}     [opts.think=false] - enable chain-of-thought reasoning
- *                       (only honoured by thinking-capable models like qwen3).
- *                       Defaults to false for faster responses.
+ * @param {boolean}     [opts.think=false] - use MiniMax-M1 chain-of-thought
  */
 export async function* generateStream(model, prompt, signal, { think = false } = {}) {
-  const r = await fetch(`${OLLAMA_BASE}/api/generate`, {
+  const useModel = think ? 'MiniMax-M1' : (model || DEFAULT_MODEL);
+
+  const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, prompt, stream: true, think }),
+    body: JSON.stringify({
+      model: useModel,
+      messages: [{ role: 'user', content: prompt }],
+      stream: true,
+    }),
     signal,
   });
 
-  if (!r.ok) {
-    throw new Error(`Ollama responded with HTTP ${r.status}`);
-  }
-
-  for await (const obj of streamNdjson(r)) {
-    const chunk = {};
-    if (obj.response) chunk.response = obj.response;
-    if (obj.thinking) chunk.thinking = obj.thinking;
-    if (chunk.response || chunk.thinking) yield chunk;
-  }
+  if (!r.ok) throw new Error(`AI responded with HTTP ${r.status}`);
+  yield* streamSSE(r);
 }
 
 /**
- * Async generator that streams tokens from /api/chat (multi-turn).
+ * Multi-turn streaming chat (maps to /v1/chat/completions).
  *
- * @param {string}      model    - model name
- * @param {Array}       messages - [{role, content}, ...] conversation history
+ * @param {string}      model
+ * @param {Array}       messages - [{role, content}, ...]
  * @param {AbortSignal} [signal]
  * @param {object}      [opts]
- * @param {boolean}     [opts.think=false] - enable chain-of-thought reasoning
+ * @param {boolean}     [opts.think=false]
  */
 export async function* chatStream(model, messages, signal, { think = false } = {}) {
-  const r = await fetch(`${OLLAMA_BASE}/api/chat`, {
+  const useModel = think ? 'MiniMax-M1' : (model || DEFAULT_MODEL);
+
+  const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, stream: true, think }),
+    body: JSON.stringify({
+      model: useModel,
+      messages,
+      stream: true,
+    }),
     signal,
   });
 
-  if (!r.ok) throw new Error(`Ollama responded with HTTP ${r.status}`);
-
-  for await (const obj of streamNdjson(r)) {
-    const chunk = {};
-    // /api/chat nests tokens in obj.message.content / obj.message.thinking
-    if (obj.message?.content)  chunk.response = obj.message.content;
-    if (obj.message?.thinking) chunk.thinking = obj.message.thinking;
-    if (chunk.response || chunk.thinking) yield chunk;
-  }
+  if (!r.ok) throw new Error(`AI responded with HTTP ${r.status}`);
+  yield* streamSSE(r);
 }

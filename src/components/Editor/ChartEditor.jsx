@@ -293,7 +293,7 @@ export default function ChartEditor({ fileId }) {
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
-          title="Generate chart with local AI (Ollama)"
+          title="Generate chart with AI (MiniMax)"
         >
           ✨ AI
         </button>

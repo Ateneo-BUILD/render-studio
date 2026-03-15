@@ -1,5 +1,5 @@
 /**
- * AIGeneratePanel — multi-turn Ollama chat panel.
+ * AIGeneratePanel — multi-turn AI chat panel (MiniMax).
  *
  * Props:
  *   docType       {string}  file extension, e.g. "chart"
@@ -106,7 +106,7 @@ export default function AIGeneratePanel({
   );
 
   // ── Ollama availability ──────────────────────────────────────────────────
-  const connectToOllama = useCallback(async () => {
+  const connectToAI = useCallback(async () => {
     setStatus('checking');
     const ok = await checkOllama();
     if (!ok) { setStatus('offline'); return; }
@@ -116,7 +116,7 @@ export default function AIGeneratePanel({
     if (mods.length > 0) setSelectedModel(mods[0]);
   }, []);
 
-  useEffect(() => { connectToOllama(); }, [connectToOllama]);
+  useEffect(() => { connectToAI(); }, [connectToAI]);
 
   // ── Close history dropdown on outside click ──────────────────────────────
   useEffect(() => {
@@ -267,8 +267,8 @@ export default function AIGeneratePanel({
           <span className={`ai-status-dot ai-status-${status}`} />
           <span className="ai-status-text">
             {status === 'checking'  && 'Checking…'}
-            {status === 'connected' && 'Ollama connected'}
-            {status === 'offline'   && 'Ollama offline'}
+            {status === 'connected' && 'AI connected'}
+            {status === 'offline'   && 'AI offline'}
           </span>
         </div>
         <button className="ai-panel-close" onClick={onClose} title="Close">✕</button>
@@ -276,9 +276,9 @@ export default function AIGeneratePanel({
 
       {status === 'offline' ? (
         <div className="ai-panel-offline">
-          <p>Ollama is not running locally.</p>
-          <p>Start it with: <code>ollama serve</code></p>
-          <button className="ai-btn ai-btn-generate" style={{ marginTop: 8 }} onClick={connectToOllama}>
+          <p>MiniMax AI is not configured.</p>
+          <p>Contact the administrator to enable AI.</p>
+          <button className="ai-btn ai-btn-generate" style={{ marginTop: 8 }} onClick={connectToAI}>
             ↺ Refresh
           </button>
         </div>

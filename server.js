@@ -631,24 +631,50 @@ app.get('/api/manim/output/:filename', (req, res) => {
   });
 });
 
-// ─── Ollama API proxy ─────────────────────────────────────────────────────
-app.use('/ollama', (req, res) => {
-  const rest = req.originalUrl.replace(/^\/ollama/, '') || '/';
-  const body = (req.method !== 'GET' && req.method !== 'HEAD' && req.body)
-    ? JSON.stringify(req.body) : null;
+// ─── MiniMax AI proxy ─────────────────────────────────────────────────────
+// Proxies /api/ai/* → https://api.minimax.chat/v1/* with the server-side key.
+// The frontend never sees MINIMAX_API_KEY.
+const MINIMAX_BASE = 'https://api.minimax.chat/v1';
 
-  const options = {
-    hostname: '127.0.0.1', port: 11434, method: req.method, path: rest,
-    headers: { 'Content-Type': 'application/json', ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}) },
-  };
+app.get('/api/ai/status', (req, res) => {
+  res.json({ configured: Boolean(process.env.MINIMAX_API_KEY) });
+});
 
-  const upstream = http.request(options, (ur) => {
-    res.writeHead(ur.statusCode || 502, ur.headers);
-    ur.pipe(res);
+app.get('/api/ai/models', (req, res) => {
+  res.json({
+    models: [
+      { id: 'MiniMax-Text-01', name: 'MiniMax Text 01' },
+      { id: 'MiniMax-M1',      name: 'MiniMax M1 (Reasoning)' },
+    ],
   });
-  upstream.on('error', () => { if (!res.headersSent) res.status(502).send('Ollama is not reachable'); });
-  if (body) upstream.write(body);
-  upstream.end();
+});
+
+app.all('/api/ai/*', async (req, res) => {
+  const key = process.env.MINIMAX_API_KEY;
+  if (!key) return res.status(503).json({ error: 'MINIMAX_API_KEY not configured' });
+
+  const subpath = req.path.replace(/^\/api\/ai/, '');
+  const url = `${MINIMAX_BASE}${subpath}`;
+
+  const upstream = await fetch(url, {
+    method: req.method,
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`,
+    },
+    body: (req.method !== 'GET' && req.method !== 'HEAD') ? JSON.stringify(req.body) : undefined,
+  });
+
+  res.status(upstream.status);
+  // Forward content-type (needed for SSE streaming)
+  const ct = upstream.headers.get('content-type');
+  if (ct) res.setHeader('Content-Type', ct);
+
+  upstream.body.pipeTo(new WritableStream({
+    write(chunk) { res.write(chunk); },
+    close()      { res.end(); },
+    abort(err)   { if (!res.headersSent) res.status(502).end(); },
+  }));
 });
 
 // ─── ComfyUI API proxy ────────────────────────────────────────────────────

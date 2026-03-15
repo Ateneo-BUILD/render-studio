@@ -105,7 +105,7 @@ export default function MarkdownEditor({ fileId }) {
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
-          title="Generate Markdown with local AI (Ollama)"
+          title="Generate Markdown with AI (MiniMax)"
         >
           ✨ AI
         </button>

@@ -254,7 +254,7 @@ export default function MermaidEditor({ fileId }) {
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
-          title="Generate Mermaid diagram with local AI (Ollama)"
+          title="Generate Mermaid diagram with AI (MiniMax)"
         >
           ✨ AI
         </button>
