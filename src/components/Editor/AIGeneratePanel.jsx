@@ -24,14 +24,37 @@ const MAX_CONTENT_CHARS = 6000;
  * real response is applied to the editor.
  */
 function splitThinkContent(text) {
-  const thinking = [];
+  let thinking = '';
   let content = text;
-  // Extract all <think>…</think> blocks (may be incomplete during streaming)
-  content = content.replace(/<think>([\s\S]*?)<\/think>/g, (_, t) => {
-    thinking.push(t);
+
+  // Case 1: complete <think>…</think> block(s)
+  content = content.replace(/<think>([\s\S]*?)<\/think>\s*/g, (_, t) => {
+    thinking += t;
     return '';
   });
-  return { thinking: thinking.join('\n'), content: content.trimStart() };
+
+  // Case 2: unclosed <think> — model started reasoning but never closed the tag.
+  // Find where actual content begins (JSON array/object or Markdown heading).
+  const trimmed = content.trimStart();
+  if (trimmed.startsWith('<think>')) {
+    const afterOpen = trimmed.indexOf('<think>') + '<think>'.length;
+    const rest = trimmed.slice(afterOpen);
+    // Real content starts at a line beginning with [ { or #
+    const realStart = rest.search(/\n\s*[\[{#\-*]/);
+    if (realStart >= 0) {
+      thinking += rest.slice(0, realStart);
+      content = rest.slice(realStart).trimStart();
+    } else {
+      // Fallback: strip the whole thing up to the last newline pair
+      const lastBreak = rest.lastIndexOf('\n\n');
+      if (lastBreak >= 0) {
+        thinking += rest.slice(0, lastBreak);
+        content = rest.slice(lastBreak).trimStart();
+      }
+    }
+  }
+
+  return { thinking: thinking.trim(), content: content.trimStart() };
 }
 
 function loadHistory() {
