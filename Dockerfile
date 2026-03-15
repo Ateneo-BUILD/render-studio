@@ -12,6 +12,7 @@ FROM node:20-bookworm
 # Install Python, Manim system deps, and media libraries
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
+    python3-dev \
     ffmpeg \
     libcairo2-dev \
     libpango1.0-dev \
