@@ -1,0 +1,730 @@
+/**
+ * Render Studio — Production Server
+ *
+ * Responsibilities:
+ *  1. Serve the Vite-built frontend (./dist) for all non-API routes.
+ *  2. REST API at /api/* — project & file operations (backed by Google Drive).
+ *  3. Auth at /auth/* — Google OAuth 2.0 (Ateneo accounts only).
+ *  4. Proxy /apps/* to the individual render-engine micro-servers.
+ *
+ * During development, only the API + proxy portions run (Vite HMR serves
+ * the frontend). Set NODE_ENV=development to skip static file serving.
+ *
+ * Ports:
+ *   DEV  (NODE_ENV=development): 8540  (reserved for render-studio dev)
+ *   PROD (default):              8541
+ */
+
+import http from 'http';
+import fs from 'fs';
+import fsp from 'fs/promises';
+import path from 'path';
+import os from 'os';
+import { randomUUID } from 'crypto';
+import { fileURLToPath } from 'url';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import express from 'express';
+import session from 'express-session';
+import { google } from 'googleapis';
+import * as drive from './driveStorage.js';
+
+const execFileAsync = promisify(execFile);
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const isDev = process.env.NODE_ENV === 'development';
+const PORT = isDev
+  ? (process.env.API_PORT || 8540)
+  : (process.env.PORT || 8541);
+
+// ─── Render-engine proxy map ───────────────────────────────────────────────
+const APP_PROXY = {
+  mermaid:    { port: 8513, label: 'Mermaid Renderer' },
+  markdown:   { port: 8521, label: 'Markdown Renderer' },
+  math:       { port: 8527, label: 'Math Lab' },
+  qr:         { port: 8523, label: 'QR Generator' },
+  timeline:   { port: 8526, label: 'Timeline Builder' },
+  mindmap:    { port: 8525, label: 'Mindmap Renderer' },
+  excalidraw: { port: 8524, label: 'Excalidraw' },
+  reveal:     { port: 8528, label: 'Reveal Builder' },
+  impress:    { port: 8529, label: 'Impress Builder' },
+  drawio:     { port: 8530, label: 'diagrams.net Builder' },
+  maxgraph:   { port: 8531, label: 'maxGraph Builder' },
+};
+
+// ─── Local project root (kept for migration tool) ─────────────────────────
+const PROJECTS_ROOT = path.join(os.homedir(), '.render-studio', 'projects');
+await fsp.mkdir(PROJECTS_ROOT, { recursive: true });
+
+const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3-pro-image-preview';
+
+// ─── Image generation helpers ─────────────────────────────────────────────
+function extensionFromMimeType(mimeType = '') {
+  const n = String(mimeType).toLowerCase();
+  if (n.includes('png')) return 'png';
+  if (n.includes('jpeg') || n.includes('jpg')) return 'jpg';
+  if (n.includes('webp')) return 'webp';
+  if (n.includes('gif')) return 'gif';
+  return 'png';
+}
+
+function sanitizeOutputBasename(value, fallback = 'image') {
+  const cleaned = String(value || '')
+    .trim()
+    .replace(/[^a-z0-9._-]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase();
+  return cleaned || fallback;
+}
+
+function normalizeImageAsset(asset = {}, assetName = 'concept.image') {
+  const stem = assetName.replace(/\.[^.]+$/, '') || 'image';
+  const fallbackBase = stem.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'image';
+
+  const generatedFiles = Array.isArray(asset.generatedFiles)
+    ? asset.generatedFiles
+        .filter((e) => e && typeof e.name === 'string')
+        .map((e) => ({ name: e.name, mimeType: e.mimeType || 'image/png', createdAt: e.createdAt || null }))
+    : [];
+
+  return {
+    version: 1,
+    model: typeof asset.model === 'string' && asset.model.trim() ? asset.model.trim() : GEMINI_IMAGE_MODEL,
+    prompt: typeof asset.prompt === 'string'
+      ? asset.prompt
+      : `Cinematic editorial illustration for "${stem}", soft natural lighting, highly detailed, clean composition`,
+    negativePrompt: typeof asset.negativePrompt === 'string' ? asset.negativePrompt : '',
+    styleHint: typeof asset.styleHint === 'string' ? asset.styleHint : '',
+    aspectRatio: typeof asset.aspectRatio === 'string' && asset.aspectRatio.trim() ? asset.aspectRatio.trim() : '1:1',
+    outputBasename: sanitizeOutputBasename(asset.outputBasename, fallbackBase),
+    generatedFiles,
+    lastGeneratedAt: asset.lastGeneratedAt || null,
+  };
+}
+
+function serializeImageAsset(asset, assetName) {
+  return JSON.stringify(normalizeImageAsset(asset, assetName), null, 2) + '\n';
+}
+
+function buildImagePrompt(asset) {
+  const lines = [asset.prompt.trim()];
+  if (asset.styleHint.trim()) lines.push(`Style hint: ${asset.styleHint.trim()}`);
+  if (asset.negativePrompt.trim()) lines.push(`Avoid: ${asset.negativePrompt.trim()}`);
+  return lines.join('\n');
+}
+
+async function generateGeminiImage({ prompt, model = GEMINI_IMAGE_MODEL, aspectRatio = '1:1' }) {
+  const upstream = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': process.env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['TEXT', 'IMAGE'],
+          imageConfig: { aspectRatio },
+        },
+      }),
+    }
+  );
+
+  const payload = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    throw new Error(payload?.error?.message || 'Gemini image generation failed.');
+  }
+
+  const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
+  const parts = candidates.flatMap((c) => c?.content?.parts || []);
+  const imagePart = parts.find((p) => p?.inlineData?.data);
+  if (!imagePart?.inlineData?.data) {
+    const textPart = parts.find((p) => typeof p?.text === 'string');
+    throw new Error(textPart?.text || 'Gemini returned no image data.');
+  }
+
+  return { mimeType: imagePart.inlineData.mimeType || 'image/png', data: imagePart.inlineData.data };
+}
+
+/**
+ * Save a generated image to Google Drive and register it in project manifest.
+ */
+async function saveGeneratedProjectImage(driveApi, projectId, { base64Data, mimeType, outputBasename }) {
+  const extension = extensionFromMimeType(mimeType);
+  const createdAt = new Date().toISOString();
+  const stamp = createdAt.replace(/[:.]/g, '-');
+  const outputName = `${sanitizeOutputBasename(outputBasename, 'image')}-${stamp}.${extension}`;
+
+  await drive.writeFileBuffer(driveApi, projectId, outputName, Buffer.from(base64Data, 'base64'), mimeType);
+
+  await drive.mutateManifest(driveApi, projectId, (manifest) => {
+    if (!manifest.assets.find((e) => e.name === outputName)) {
+      manifest.assets.push({ name: outputName, type: extension });
+    }
+  });
+
+  return { createdAt, imageFile: { name: outputName, type: extension, mimeType } };
+}
+
+// ─── OAuth helpers ────────────────────────────────────────────────────────
+function makeOAuthClient() {
+  return new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    process.env.OAUTH_REDIRECT_URI,
+  );
+}
+
+// ─── Express app ──────────────────────────────────────────────────────────
+const app = express();
+app.set('trust proxy', 1); // Required for Secure cookies behind ngrok/reverse proxy
+app.use(express.json({ limit: '10mb' }));
+
+// ── Session middleware ─────────────────────────────────────────────────────
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'render-studio-dev-secret-change-in-prod',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: !isDev, // HTTPS only in prod (ngrok terminates TLS)
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  },
+}));
+
+// ── CORS for Vite dev server ──────────────────────────────────────────────
+if (isDev) {
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+}
+
+// ── Auth middleware helper ─────────────────────────────────────────────────
+function requireAuth(req, res, next) {
+  if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  next();
+}
+
+/** Get a Drive client from the current session, with auto token-refresh. */
+function getDrive(req) {
+  const tokens = req.session.tokens;
+  return drive.makeClient(tokens, (newTokens) => {
+    req.session.tokens = { ...tokens, ...newTokens };
+  });
+}
+
+// ─── Auth routes ──────────────────────────────────────────────────────────
+
+// Redirect to Google OAuth consent screen
+app.get('/auth/google', (req, res) => {
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    return res.status(503).send('Google OAuth is not configured on this server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.');
+  }
+  const oauth2 = makeOAuthClient();
+  const url = oauth2.generateAuthUrl({
+    access_type: 'offline',
+    prompt: 'consent', // force refresh_token every login
+    scope: [
+      'openid',
+      'email',
+      'profile',
+      'https://www.googleapis.com/auth/drive.file',
+    ],
+    hd: 'ateneo.edu', // restrict to Ateneo Google Workspace
+  });
+  res.redirect(url);
+});
+
+// Google redirects here after sign-in
+app.get('/auth/google/callback', async (req, res) => {
+  const { code, error } = req.query;
+  if (error || !code) return res.redirect('/?auth_error=cancelled');
+
+  try {
+    const oauth2 = makeOAuthClient();
+    const { tokens } = await oauth2.getToken(code);
+    oauth2.setCredentials(tokens);
+
+    // Fetch user profile
+    const oauth2Api = google.oauth2({ version: 'v2', auth: oauth2 });
+    const { data: userInfo } = await oauth2Api.userinfo.get();
+
+    // Belt-and-suspenders domain check (hd param also enforces this at Google)
+    if (!userInfo.hd || userInfo.hd !== 'ateneo.edu') {
+      return res.redirect('/?auth_error=domain');
+    }
+
+    req.session.user = {
+      email: userInfo.email,
+      name: userInfo.name,
+      picture: userInfo.picture,
+    };
+    req.session.tokens = tokens;
+
+    res.redirect('/');
+  } catch (e) {
+    console.error('OAuth callback error:', e);
+    res.redirect('/?auth_error=failed');
+  }
+});
+
+// Sign out — destroy session and redirect to login
+app.get('/auth/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.clearCookie('connect.sid');
+    res.redirect('/');
+  });
+});
+
+// Current authenticated user info
+app.get('/auth/me', (req, res) => {
+  if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  res.json(req.session.user);
+});
+
+// ─── Require auth for all /api/* routes ───────────────────────────────────
+app.use('/api', requireAuth);
+
+// ─── API: Projects ────────────────────────────────────────────────────────
+
+// GET /api/projects
+app.get('/api/projects', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    res.json(await drive.listProjects(driveApi));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/projects
+app.post('/api/projects', async (req, res) => {
+  const { name } = req.body;
+  if (!name?.trim()) return res.status(400).json({ error: 'name required' });
+  try {
+    const driveApi = getDrive(req);
+    const manifest = await drive.createProject(driveApi, name.trim());
+    res.status(201).json(manifest);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// PATCH /api/projects/:id
+app.patch('/api/projects/:id', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    const manifest = await drive.updateProject(driveApi, req.params.id, req.body);
+    res.json(manifest);
+  } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// DELETE /api/projects/:id
+app.delete('/api/projects/:id', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    await drive.deleteProject(driveApi, req.params.id);
+    res.sendStatus(204);
+  } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// ─── API: Files ──────────────────────────────────────────────────────────
+
+// GET /api/projects/:id/tree
+app.get('/api/projects/:id/tree', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    const files = await drive.listFiles(driveApi, req.params.id);
+    res.json(files);
+  } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// GET /api/projects/:id/files/:filename
+app.get('/api/projects/:id/files/:filename', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    const content = await drive.readFile(driveApi, req.params.id, req.params.filename);
+    res.json({ content });
+  } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// GET /api/projects/:id/files/:filename/raw
+app.get('/api/projects/:id/files/:filename/raw', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    await drive.streamFile(driveApi, req.params.id, req.params.filename, res);
+  } catch (e) {
+    if (!res.headersSent) res.status(404).json({ error: e.message });
+  }
+});
+
+// PUT /api/projects/:id/files/:filename  (upsert content)
+app.put('/api/projects/:id/files/:filename', async (req, res) => {
+  const { content = '' } = req.body;
+  try {
+    const driveApi = getDrive(req);
+    await drive.writeFile(driveApi, req.params.id, req.params.filename, content);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/projects/:id/files  (create new file)
+app.post('/api/projects/:id/files', async (req, res) => {
+  const { name, content = '' } = req.body;
+  if (!name?.trim()) return res.status(400).json({ error: 'name required' });
+  try {
+    const driveApi = getDrive(req);
+    const filename = name.trim();
+    await drive.writeFile(driveApi, req.params.id, filename, content);
+    const ext = filename.split('.').pop() || 'txt';
+    res.status(201).json({ name: filename, type: ext });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// DELETE /api/projects/:id/files/:filename
+app.delete('/api/projects/:id/files/:filename', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    await drive.deleteFile(driveApi, req.params.id, req.params.filename);
+    res.sendStatus(204);
+  } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// ─── Gemini image generation API ──────────────────────────────────────────
+
+app.get('/api/imagegen/status', (req, res) => {
+  res.json({
+    configured: Boolean(process.env.GEMINI_API_KEY),
+    provider: 'gemini',
+    model: GEMINI_IMAGE_MODEL,
+  });
+});
+
+app.post('/api/projects/:id/image-assets/generate', async (req, res) => {
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(400).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+  }
+
+  const { assetName, asset } = req.body || {};
+  if (!assetName?.trim()) return res.status(400).json({ error: 'assetName required' });
+
+  const normalizedAsset = normalizeImageAsset(asset, assetName.trim());
+  if (!normalizedAsset.prompt.trim()) return res.status(400).json({ error: 'Prompt is required.' });
+
+  let generated;
+  try {
+    generated = await generateGeminiImage({
+      prompt: buildImagePrompt(normalizedAsset),
+      model: normalizedAsset.model,
+      aspectRatio: normalizedAsset.aspectRatio,
+    });
+  } catch (err) {
+    return res.status(502).json({ error: err.message || 'Gemini image generation failed.' });
+  }
+
+  try {
+    const driveApi = getDrive(req);
+    const saved = await saveGeneratedProjectImage(driveApi, req.params.id, {
+      base64Data: generated.data,
+      mimeType: generated.mimeType,
+      outputBasename: normalizedAsset.outputBasename,
+    });
+
+    const nextAsset = {
+      ...normalizedAsset,
+      lastGeneratedAt: saved.createdAt,
+      generatedFiles: [
+        { name: saved.imageFile.name, mimeType: saved.imageFile.mimeType, createdAt: saved.createdAt },
+        ...normalizedAsset.generatedFiles,
+      ].slice(0, 12),
+    };
+    const assetContent = serializeImageAsset(nextAsset, assetName.trim());
+
+    // Save the updated .image asset file to Drive
+    await drive.writeFile(driveApi, req.params.id, assetName.trim(), assetContent);
+
+    await drive.mutateManifest(driveApi, req.params.id, (manifest) => {
+      const ensureAsset = (name, type) => {
+        if (!manifest.assets.find((e) => e.name === name)) manifest.assets.push({ name, type });
+      };
+      ensureAsset(assetName.trim(), 'image');
+      ensureAsset(saved.imageFile.name, saved.imageFile.type);
+    });
+
+    res.json({ ok: true, assetContent, imageFile: saved.imageFile });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Could not save generated image.' });
+  }
+});
+
+app.post('/api/projects/:id/notebook/image-cells/generate', async (req, res) => {
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(400).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+  }
+
+  const { prompt = '', outputBasename = 'notebook-image', aspectRatio = '1:1' } = req.body || {};
+  if (!String(prompt).trim()) return res.status(400).json({ error: 'prompt required' });
+
+  let generated;
+  try {
+    generated = await generateGeminiImage({ prompt: String(prompt).trim(), aspectRatio });
+  } catch (err) {
+    return res.status(502).json({ error: err.message || 'Gemini image generation failed.' });
+  }
+
+  try {
+    const driveApi = getDrive(req);
+    const saved = await saveGeneratedProjectImage(driveApi, req.params.id, {
+      base64Data: generated.data,
+      mimeType: generated.mimeType,
+      outputBasename,
+    });
+    res.json({ ok: true, imageFile: saved.imageFile });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Could not save generated image.' });
+  }
+});
+
+// ─── Migration: upload local projects to Drive ────────────────────────────
+
+app.post('/api/migrate/upload-local', async (req, res) => {
+  const driveApi = getDrive(req);
+  const results = [];
+
+  let entries;
+  try {
+    entries = await fsp.readdir(PROJECTS_ROOT, { withFileTypes: true });
+  } catch {
+    return res.json({ migrated: [], total: 0 });
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const localDir = path.join(PROJECTS_ROOT, entry.name);
+    let projectName = entry.name;
+
+    try {
+      // Read manifest for project name
+      const manifestPath = path.join(localDir, 'project.json');
+      try {
+        const m = JSON.parse(await fsp.readFile(manifestPath, 'utf-8'));
+        if (m.name) projectName = m.name;
+      } catch { /* use directory name */ }
+
+      // Create project in Drive
+      const driveProject = await drive.createProject(driveApi, projectName);
+
+      // Upload all files in the local project directory
+      const files = await fsp.readdir(localDir);
+      for (const filename of files) {
+        if (filename === 'project.json') continue;
+        const filePath = path.join(localDir, filename);
+        let stat;
+        try { stat = await fsp.stat(filePath); } catch { continue; }
+        if (!stat.isFile()) continue;
+
+        const isText = /\.(md|json|mermaid|mindmap|reveal|timeline|qr|excalidraw|drawio|manim|chart|notebook|image|txt|tex)$/i.test(filename);
+        const mimeType = drive.guessMimeType(filename);
+
+        if (isText) {
+          const content = await fsp.readFile(filePath, 'utf-8');
+          await drive.writeFile(driveApi, driveProject.id, filename, content, mimeType);
+        } else {
+          const buffer = await fsp.readFile(filePath);
+          await drive.writeFileBuffer(driveApi, driveProject.id, filename, buffer, mimeType);
+        }
+      }
+
+      results.push({ localId: entry.name, driveId: driveProject.id, name: projectName, ok: true });
+    } catch (e) {
+      results.push({ localId: entry.name, name: projectName, ok: false, error: e.message });
+    }
+  }
+
+  res.json({ migrated: results, total: results.length });
+});
+
+// ─── Manim render API ────────────────────────────────────────────────────────
+const MANIM_BIN = (() => {
+  const candidates = [
+    path.join(os.homedir(), 'Library', 'Python', '3.14', 'bin', 'manim'),
+    path.join(os.homedir(), 'Library', 'Python', '3.13', 'bin', 'manim'),
+    path.join(os.homedir(), 'Library', 'Python', '3.12', 'bin', 'manim'),
+    '/opt/homebrew/bin/manim',
+    '/usr/local/bin/manim',
+    'manim',
+  ];
+  for (const c of candidates) {
+    try { if (fs.existsSync(c)) return c; } catch { /* skip */ }
+  }
+  return 'manim';
+})();
+
+const MANIM_OUTPUT_DIR = path.join(os.homedir(), '.render-studio', 'manim-output');
+await fsp.mkdir(MANIM_OUTPUT_DIR, { recursive: true });
+
+app.post('/api/manim/render', async (req, res) => {
+  const { content = '', className } = req.body;
+  if (!className?.trim()) return res.status(400).json({ error: 'className required' });
+
+  try {
+    await execFileAsync(MANIM_BIN, ['--version']);
+  } catch {
+    return res.json({ ok: false, missing: true });
+  }
+
+  const id = randomUUID();
+  const tmpDir = path.join(os.tmpdir(), `rs-manim-${id}`);
+  await fsp.mkdir(tmpDir, { recursive: true });
+  const sceneFile = path.join(tmpDir, 'scene.py');
+  await fsp.writeFile(sceneFile, content, 'utf-8');
+
+  try {
+    await execFileAsync(MANIM_BIN, [
+      'render', '-ql', '--format', 'gif',
+      '--media_dir', tmpDir,
+      sceneFile, className.trim(),
+    ], { timeout: 120_000 });
+
+    const walk = async (dir) => {
+      const entries = await fsp.readdir(dir, { withFileTypes: true });
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) { const r = await walk(full); if (r) return r; }
+        else if (e.name.endsWith('.gif')) return full;
+      }
+      return null;
+    };
+    const gifPath = await walk(tmpDir);
+
+    if (!gifPath) {
+      await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+      return res.json({ ok: false, error: 'No output file found after render.' });
+    }
+
+    const outFile = `${id}.gif`;
+    await fsp.copyFile(gifPath, path.join(MANIM_OUTPUT_DIR, outFile));
+    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+    res.json({ ok: true, url: `/api/manim/output/${outFile}` });
+  } catch (e) {
+    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+    res.json({ ok: false, error: e.stderr || e.message || 'Render failed' });
+  }
+});
+
+app.get('/api/manim/output/:filename', (req, res) => {
+  const name = path.basename(req.params.filename);
+  const fp = path.join(MANIM_OUTPUT_DIR, name);
+  res.sendFile(fp, { dotfiles: 'allow' }, (err) => {
+    if (err) res.status(404).json({ error: 'File not found' });
+  });
+});
+
+// ─── Ollama API proxy ─────────────────────────────────────────────────────
+app.use('/ollama', (req, res) => {
+  const rest = req.originalUrl.replace(/^\/ollama/, '') || '/';
+  const body = (req.method !== 'GET' && req.method !== 'HEAD' && req.body)
+    ? JSON.stringify(req.body) : null;
+
+  const options = {
+    hostname: '127.0.0.1', port: 11434, method: req.method, path: rest,
+    headers: { 'Content-Type': 'application/json', ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}) },
+  };
+
+  const upstream = http.request(options, (ur) => {
+    res.writeHead(ur.statusCode || 502, ur.headers);
+    ur.pipe(res);
+  });
+  upstream.on('error', () => { if (!res.headersSent) res.status(502).send('Ollama is not reachable'); });
+  if (body) upstream.write(body);
+  upstream.end();
+});
+
+// ─── ComfyUI API proxy ────────────────────────────────────────────────────
+app.use('/comfyui', (req, res) => {
+  const rest = req.originalUrl.replace(/^\/comfyui/, '') || '/';
+  const body = (req.method !== 'GET' && req.method !== 'HEAD' && req.body)
+    ? JSON.stringify(req.body) : null;
+
+  const options = {
+    hostname: '127.0.0.1', port: 8188, method: req.method, path: rest,
+    headers: body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } : {},
+  };
+
+  const upstream = http.request(options, (ur) => {
+    res.writeHead(ur.statusCode || 502, ur.headers);
+    ur.pipe(res);
+  });
+  upstream.on('error', () => { if (!res.headersSent) res.status(502).send('ComfyUI is not reachable'); });
+  if (body) upstream.write(body);
+  upstream.end();
+});
+
+// ─── Proxy helpers ────────────────────────────────────────────────────────
+function proxyTo(req, res, targetPort, upstreamPath) {
+  const options = {
+    hostname: '127.0.0.1', port: targetPort, method: req.method, path: upstreamPath,
+    headers: { ...req.headers, host: `127.0.0.1:${targetPort}` },
+  };
+  const upstream = http.request(options, (ur) => {
+    const headers = { ...ur.headers };
+    delete headers['content-security-policy'];
+    delete headers['content-security-policy-report-only'];
+    res.writeHead(ur.statusCode || 502, headers);
+    ur.pipe(res);
+  });
+  upstream.on('error', () => res.status(502).send(`Service on :${targetPort} is not reachable`));
+  req.pipe(upstream);
+}
+
+app.get('/service-worker.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, max-age=0');
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.send('');
+});
+
+app.use((req, res, next) => {
+  const p = req.path;
+  if (
+    p.startsWith('/@vite/') || p.startsWith('/src/') ||
+    p.startsWith('/node_modules/') || p.startsWith('/@fs/') ||
+    p === '/__vite_ping'
+  ) {
+    return proxyTo(req, res, APP_PROXY.excalidraw.port, req.url);
+  }
+  next();
+});
+
+app.use('/apps/:appKey', (req, res) => {
+  const { appKey } = req.params;
+  const target = APP_PROXY[appKey];
+  if (!target) return res.status(404).send('Unknown app');
+  const rest = req.originalUrl.replace(`/apps/${appKey}`, '') || '/';
+  proxyTo(req, res, target.port, rest);
+});
+
+// ─── Static serving (production only) ────────────────────────────────────
+if (!isDev) {
+  const distDir = path.join(__dirname, 'dist');
+  app.use(express.static(distDir));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+// ─── Start ────────────────────────────────────────────────────────────────
+http.createServer(app).listen(PORT, () => {
+  const mode = isDev ? 'DEV API' : 'PRODUCTION';
+  console.log(`Render Studio [${mode}] → http://localhost:${PORT}`);
+  if (isDev) console.log('  Frontend (Vite HMR): http://localhost:5173');
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    console.warn('  ⚠ GOOGLE_CLIENT_ID not set — OAuth login will not work');
+  }
+  if (!process.env.SESSION_SECRET) {
+    console.warn('  ⚠ SESSION_SECRET not set — using insecure dev default');
+  }
+});

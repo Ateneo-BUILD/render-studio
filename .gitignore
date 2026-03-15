@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.env
+.env.*
+*.local
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Runtime
+*.pid
+*.seed
+
+# Local data (not for cloud)
+~/.render-studio/
+
+# Misc
+.vscode/
+.idea/

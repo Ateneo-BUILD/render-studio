@@ -1,0 +1,83 @@
+/*
+ * Render Studio — Design Tokens
+ * Mirrors the Render Hub color palette and extends it for the IDE layout.
+ */
+
+:root {
+  /* Brand */
+  --blue:  #2563eb;
+  --cyan:  #06b6d4;
+  --accent-grad: linear-gradient(90deg, var(--blue), var(--cyan));
+
+  /* Dark theme (default) */
+  --color-bg:           #070d1a;
+  --color-topbar:       #080f1e;
+  --color-sidebar:      #090e1c;
+  --color-sidebar-sect: #0b1122;
+  --color-editor:       #0c1428;
+  --color-panel:        #0a1020;
+  --color-surface:      rgba(15, 23, 42, 0.75);
+  --color-surface-2:    rgba(20, 30, 56, 0.85);
+  --color-border:       rgba(148, 163, 184, 0.12);
+  --color-border-focus: rgba(37, 99, 235, 0.55);
+  --color-text:         #e2e8f0;
+  --color-muted:        #94a3b8;
+  --color-dim:          #475569;
+  --color-hover:        rgba(255, 255, 255, 0.04);
+  --color-active:       rgba(37, 99, 235, 0.16);
+  --color-active-bdr:   var(--blue);
+  --color-danger:       #ef4444;
+  --color-danger-soft:  rgba(239, 68, 68, 0.15);
+  --color-success:      #22c55e;
+  --color-warn:         #f59e0b;
+
+  /* Tab / badge */
+  --color-tab-inactive: rgba(15, 23, 42, 0.55);
+  --color-tab-active:   rgba(37, 99, 235, 0.18);
+  --color-tab-active-t: #c7d8ff;
+
+  /* Scrollbar */
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.15);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.30);
+
+  /* Layout */
+  --topbar-h:      48px;
+  --sidebar-w:     240px;
+  --panel-w:       300px;
+  --tab-h:         36px;
+
+  /* Typography */
+  --font-ui:   "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, monospace;
+
+  /* Spacing */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+}
+
+/* ── Light theme ──────────────────────────────────────────────────────────── */
+[data-theme="light"] {
+  --color-bg:           #f0f4ff;
+  --color-topbar:       #e6eeff;
+  --color-sidebar:      #e8f0fe;
+  --color-sidebar-sect: #dce8ff;
+  --color-editor:       #ffffff;
+  --color-panel:        #f5f8ff;
+  --color-surface:      rgba(255, 255, 255, 0.90);
+  --color-surface-2:    rgba(240, 248, 255, 0.95);
+  --color-border:       rgba(59, 91, 154, 0.15);
+  --color-border-focus: rgba(37, 99, 235, 0.45);
+  --color-text:         #10203f;
+  --color-muted:        #4a6291;
+  --color-dim:          #8099c0;
+  --color-hover:        rgba(0, 0, 0, 0.03);
+  --color-active:       rgba(37, 99, 235, 0.10);
+  --color-active-bdr:   var(--blue);
+  --color-tab-inactive: rgba(255, 255, 255, 0.55);
+  --color-tab-active:   rgba(37, 99, 235, 0.10);
+  --color-tab-active-t: #1e40af;
+  --scrollbar-thumb:       rgba(59, 91, 154, 0.18);
+  --scrollbar-thumb-hover: rgba(59, 91, 154, 0.32);
+}

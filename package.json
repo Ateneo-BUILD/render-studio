@@ -1,0 +1,42 @@
+{
+  "name": "render-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "node --watch server.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "serve": "node server.js"
+  },
+  "dependencies": {
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.2.5",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.10.2",
+    "@codemirror/language-data": "^6.5.2",
+    "@excalidraw/excalidraw": "^0.18.0",
+    "@excalidraw/mermaid-to-excalidraw": "^2.1.1",
+    "@uiw/codemirror-theme-dracula": "^4.23.0",
+    "@uiw/react-codemirror": "^4.23.0",
+    "d3": "^7.9.0",
+    "dompurify": "^3.1.6",
+    "express": "^4.19.2",
+    "express-session": "^1.19.0",
+    "gifenc": "^1.0.3",
+    "googleapis": "^171.4.0",
+    "html2canvas": "^1.4.1",
+    "lucide-react": "^0.400.0",
+    "marked": "^13.0.2",
+    "mermaid": "^11.13.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^4.5.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.3.1"
+  }
+}

@@ -1,0 +1,139 @@
+/**
+ * Shared export utilities for Render Studio.
+ * Used by ExportMenu to produce files from rendered previews.
+ */
+
+// ── Download helpers ─────────────────────────────────────────────────────────
+
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a   = document.createElement('a');
+  a.href     = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function downloadText(text, filename, mime = 'text/plain;charset=utf-8') {
+  downloadBlob(new Blob([text], { type: mime }), filename);
+}
+
+// ── SVG helpers ───────────────────────────────────────────────────────────────
+
+/** Returns the first SVG element inside the preview body, or null. */
+export function getPreviewSvg() {
+  return document.querySelector('.preview-body svg');
+}
+
+/** Serialise an SVG element to a well-formed XML string. */
+export function svgToString(svgEl) {
+  let str = new XMLSerializer().serializeToString(svgEl);
+  if (!str.includes('xmlns='))
+    str = str.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${str}`;
+}
+
+/**
+ * Convert an SVG DOM element → PNG Blob.
+ * Draws through an offscreen canvas at 2× device resolution by default.
+ */
+export async function svgToPngBlob(svgEl, scale = 2) {
+  const { width, height } = svgEl.getBoundingClientRect();
+  const W = Math.round(Math.max(width,  400) * scale);
+  const H = Math.round(Math.max(height, 300) * scale);
+
+  // Clone and fix viewBox so it renders at full resolution
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute('width',  W);
+  clone.setAttribute('height', H);
+  if (!clone.getAttribute('viewBox'))
+    clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+  const svgStr = svgToString(clone);
+  const blobUrl = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml' }));
+
+  return new Promise((resolve, reject) => {
+    const img = new Image(W, H);
+    img.onload = () => {
+      const cv  = Object.assign(document.createElement('canvas'), { width: W, height: H });
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(img, 0, 0, W, H);
+      URL.revokeObjectURL(blobUrl);
+      cv.toBlob(resolve, 'image/png');
+    };
+    img.onerror = (e) => { URL.revokeObjectURL(blobUrl); reject(e); };
+    img.src = blobUrl;
+  });
+}
+
+// ── DOM → PNG (html2canvas) ───────────────────────────────────────────────────
+
+/**
+ * Rasterise any DOM element → PNG Blob using html2canvas.
+ * Lazy-loads the library so it doesn't bloat the initial bundle.
+ */
+export async function domToPngBlob(el, scale = 2) {
+  const { default: html2canvas } = await import('html2canvas');
+  const canvas = await html2canvas(el, {
+    scale,
+    backgroundColor: '#ffffff',
+    useCORS: true,
+    logging: false,
+  });
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+}
+
+// ── Print helper (→ PDF via OS dialog) ───────────────────────────────────────
+
+/**
+ * Open an HTML string in a popup window and trigger the print dialog.
+ * The user's OS "Save as PDF" option produces a PDF.
+ */
+export function printHtml(htmlString, title = 'Export') {
+  const win = window.open('', '_blank', 'width=960,height=720');
+  if (!win) {
+    alert('Pop-up blocked — please allow pop-ups for this site to use PDF export.');
+    return;
+  }
+  win.document.title = title;
+  win.document.write(htmlString);
+  win.document.close();
+  win.focus();
+  // Give external stylesheets (CDN fonts, reveal.css, etc.) time to load
+  setTimeout(() => win.print(), 800);
+}
+
+// ── Markdown → HTML string ────────────────────────────────────────────────────
+
+/** Render Markdown → a complete, self-contained HTML document string. */
+export async function markdownToHtmlDoc(mdContent, title = 'Document') {
+  const { marked } = await import('marked');
+  const { default: DOMPurify } = await import('dompurify');
+  marked.setOptions({ gfm: true, breaks: false });
+  const body = DOMPurify.sanitize(marked.parse(mdContent));
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>${title}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+           max-width: 800px; margin: 2rem auto; line-height: 1.7; color: #1a1a1a; }
+    h1,h2,h3,h4,h5,h6 { line-height: 1.2; margin-top: 2em; }
+    pre  { background: #f5f5f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+    code { font-size: 0.85em; }
+    blockquote { border-left: 4px solid #d1d5db; margin: 0; padding-left: 1em; color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #e5e7eb; padding: .4em .7em; }
+    th { background: #f9fafb; }
+    img { max-width: 100%; }
+    @media print { body { margin: 1cm; max-width: none; } }
+  </style>
+</head>
+<body>${body}</body>
+</html>`;
+}
