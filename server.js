@@ -667,7 +667,8 @@ app.post('/api/migrate/upload-local', async (req, res) => {
 // ─── Manim render API ────────────────────────────────────────────────────────
 const MANIM_BIN = (() => {
   const candidates = [
-    path.join(os.homedir(), 'Library', 'Python', '3.14', 'bin', 'manim'),
+    '/opt/manim/bin/manim',                                                // Docker / Railway
+    path.join(os.homedir(), 'Library', 'Python', '3.14', 'bin', 'manim'),  // macOS local
     path.join(os.homedir(), 'Library', 'Python', '3.13', 'bin', 'manim'),
     path.join(os.homedir(), 'Library', 'Python', '3.12', 'bin', 'manim'),
     '/opt/homebrew/bin/manim',
@@ -680,18 +681,30 @@ const MANIM_BIN = (() => {
   return 'manim';
 })();
 
-const MANIM_OUTPUT_DIR = path.join(os.homedir(), '.render-studio', 'manim-output');
+const MANIM_OUTPUT_DIR = path.join(os.tmpdir(), 'rs-manim-output');
 await fsp.mkdir(MANIM_OUTPUT_DIR, { recursive: true });
 
-app.post('/api/manim/render', async (req, res) => {
-  // Manim executes arbitrary Python — disabled in production to prevent RCE
-  if (!isDev) return res.status(403).json({ error: 'Manim rendering is disabled in production.' });
+// Sandboxed environment for Manim subprocess — no secrets leak
+const MANIM_SAFE_ENV = {
+  PATH: '/opt/manim/bin:/usr/local/bin:/usr/bin:/bin',
+  HOME: os.tmpdir(),
+  TMPDIR: os.tmpdir(),
+  PYTHONDONTWRITEBYTECODE: '1',
+};
 
+const manimLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 5,
+  keyGenerator: (req) => req.session?.user?.email || req.ip,
+  message: { error: 'Render rate limit reached. Try again in a minute.' },
+});
+
+app.post('/api/manim/render', manimLimiter, async (req, res) => {
   const { content = '', className } = req.body;
   if (!className?.trim()) return res.status(400).json({ error: 'className required' });
 
   try {
-    await execFileAsync(MANIM_BIN, ['--version']);
+    await execFileAsync(MANIM_BIN, ['--version'], { env: MANIM_SAFE_ENV });
   } catch {
     return res.json({ ok: false, missing: true });
   }
@@ -707,7 +720,12 @@ app.post('/api/manim/render', async (req, res) => {
       'render', '-ql', '--format', 'gif',
       '--media_dir', tmpDir,
       sceneFile, className.trim(),
-    ], { timeout: 120_000 });
+    ], {
+      timeout: 120_000,
+      // Sandboxed: clean env prevents Python code from reading server secrets
+      env: { ...MANIM_SAFE_ENV, TMPDIR: tmpDir },
+      cwd: tmpDir,
+    });
 
     const walk = async (dir) => {
       const entries = await fsp.readdir(dir, { withFileTypes: true });

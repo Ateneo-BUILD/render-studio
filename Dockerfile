@@ -1,0 +1,32 @@
+# ── Stage 1: build the Vite frontend ────────────────────────────────────────
+FROM node:20-bookworm-slim AS frontend
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# ── Stage 2: production runtime (Node.js + Python + Manim) ──────────────────
+FROM node:20-bookworm
+
+# Install Python, Manim system deps, and media libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-venv \
+    ffmpeg \
+    libcairo2-dev \
+    libpango1.0-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Manim in an isolated virtualenv
+RUN python3 -m venv /opt/manim \
+    && /opt/manim/bin/pip install --no-cache-dir manim
+
+# Copy the built application
+WORKDIR /app
+COPY --from=frontend /app/node_modules ./node_modules
+COPY --from=frontend /app/dist ./dist
+COPY package.json server.js driveStorage.js ./
+
+ENV NODE_ENV=production
+CMD ["node", "server.js"]

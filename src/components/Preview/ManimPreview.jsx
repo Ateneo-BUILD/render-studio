@@ -26,7 +26,7 @@ export default function ManimPreview({ content }) {
     try {
       const res = await fetch('/api/manim/render', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ content, className }),
       });
       const data = await res.json();
