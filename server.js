@@ -279,13 +279,23 @@ app.use('/api/ai', aiLimiter);
 // ── Auth middleware helper ─────────────────────────────────────────────────
 function requireAuth(req, res, next) {
   if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  // Reject old sessions with unencrypted tokens — force re-login
+  if (typeof req.session.tokens !== 'string') {
+    req.session.user = null;
+    req.session.tokens = null;
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
   next();
 }
 
 /** Get a Drive client from the current session, with auto token-refresh. */
 function getDrive(req) {
   const encBlob = req.session.tokens;
-  const tokens = typeof encBlob === 'string' ? decryptTokens(encBlob) : encBlob;
+  if (typeof encBlob !== 'string') {
+    // Reject old unencrypted sessions — force re-login
+    throw new Error('Session tokens missing or corrupted');
+  }
+  const tokens = decryptTokens(encBlob);
   if (!tokens) throw new Error('Session tokens missing or corrupted');
   return drive.makeClient(tokens, (newTokens) => {
     req.session.tokens = encryptTokens({ ...tokens, ...newTokens });
@@ -377,6 +387,12 @@ app.get('/auth/logout', (req, res) => {
 // Current authenticated user info
 app.get('/auth/me', (req, res) => {
   if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  // Reject old sessions with unencrypted tokens
+  if (typeof req.session.tokens !== 'string') {
+    req.session.user = null;
+    req.session.tokens = null;
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
   res.json(req.session.user);
 });
 
