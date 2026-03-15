@@ -515,6 +515,16 @@ app.post('/api/migrate/upload-local', async (req, res) => {
         if (m.name) projectName = m.name;
       } catch { /* use directory name */ }
 
+      // Skip if a project with this name already exists in Drive (idempotent)
+      const existingProjects = await drive.listProjects(driveApi);
+      const alreadyExists = existingProjects.find(
+        (p) => p.name.trim().toLowerCase() === projectName.trim().toLowerCase(),
+      );
+      if (alreadyExists) {
+        results.push({ localId: entry.name, driveId: alreadyExists.id, name: projectName, ok: true, skipped: true });
+        continue;
+      }
+
       // Create project in Drive
       const driveProject = await drive.createProject(driveApi, projectName);
 

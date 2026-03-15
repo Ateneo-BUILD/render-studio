@@ -125,11 +125,12 @@ async function saveProjectManifest(driveApi, folderId, manifest, manifestFileId)
 export async function findOrCreateRoot(driveApi) {
   const resp = await driveApi.files.list({
     q: `name='${ROOT_FOLDER_NAME}' and mimeType='${FOLDER_MIME}' and 'root' in parents and trashed=false`,
-    fields: 'files(id)',
+    fields: 'files(id,createdTime)',
+    orderBy: 'createdTime',
     spaces: 'drive',
   });
   const files = resp.data.files || [];
-  if (files.length) return files[0].id;
+  if (files.length) return files[0].id; // always use the oldest one
 
   const created = await driveApi.files.create({
     requestBody: { name: ROOT_FOLDER_NAME, mimeType: FOLDER_MIME },
