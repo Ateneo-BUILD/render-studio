@@ -632,9 +632,9 @@ app.get('/api/manim/output/:filename', (req, res) => {
 });
 
 // ─── MiniMax AI proxy ─────────────────────────────────────────────────────
-// Proxies /api/ai/* → https://api.minimax.chat/v1/* with the server-side key.
+// Proxies /api/ai/* → https://api.minimax.io/v1/* with the server-side key.
 // The frontend never sees MINIMAX_API_KEY.
-const MINIMAX_BASE = 'https://api.minimax.chat/v1';
+const MINIMAX_BASE = 'https://api.minimax.io/v1';
 
 app.get('/api/ai/status', (req, res) => {
   res.json({ configured: Boolean(process.env.MINIMAX_API_KEY) });
