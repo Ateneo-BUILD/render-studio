@@ -25,7 +25,7 @@ import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import express from 'express';
-import session from 'express-session';
+import cookieSession from 'cookie-session';
 import { google } from 'googleapis';
 import * as drive from './driveStorage.js';
 
@@ -183,16 +183,15 @@ app.set('trust proxy', 1); // Required for Secure cookies behind ngrok/reverse p
 app.use(express.json({ limit: '10mb' }));
 
 // ── Session middleware ─────────────────────────────────────────────────────
-app.use(session({
+// cookie-session stores the entire session in a signed browser cookie so
+// sessions survive server restarts and redeploys with no database required.
+app.use(cookieSession({
+  name: 'rs_session',
   secret: process.env.SESSION_SECRET || 'render-studio-dev-secret-change-in-prod',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    httpOnly: true,
-    secure: !isDev, // HTTPS only in prod (ngrok terminates TLS)
-    sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  },
+  httpOnly: true,
+  secure: !isDev,
+  sameSite: 'lax',
+  maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
 }));
 
 // ── CORS for Vite dev server ──────────────────────────────────────────────
@@ -276,12 +275,10 @@ app.get('/auth/google/callback', async (req, res) => {
   }
 });
 
-// Sign out — destroy session and redirect to login
+// Sign out — clear session and redirect to login
 app.get('/auth/logout', (req, res) => {
-  req.session.destroy(() => {
-    res.clearCookie('connect.sid');
-    res.redirect('/');
-  });
+  req.session = null;
+  res.redirect('/');
 });
 
 // Current authenticated user info
