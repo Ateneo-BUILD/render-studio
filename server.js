@@ -20,12 +20,14 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
 import os from 'os';
-import { randomUUID } from 'crypto';
+import crypto, { randomUUID } from 'crypto';
 import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import express from 'express';
 import cookieSession from 'cookie-session';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import { google } from 'googleapis';
 import * as drive from './driveStorage.js';
 
@@ -168,6 +170,39 @@ async function saveGeneratedProjectImage(driveApi, projectId, { base64Data, mime
   return { createdAt, imageFile: { name: outputName, type: extension, mimeType } };
 }
 
+// ─── Startup checks ──────────────────────────────────────────────────────
+if (!isDev && !process.env.SESSION_SECRET) {
+  console.error('FATAL: SESSION_SECRET must be set in production. Exiting.');
+  process.exit(1);
+}
+
+// ─── Token encryption helpers (AES-256-GCM) ─────────────────────────────
+// cookie-session stores the session in the cookie (signed but NOT encrypted).
+// Encrypt OAuth tokens so they aren't readable if the cookie is intercepted.
+const TOKEN_ENC_KEY = crypto.createHash('sha256')
+  .update(process.env.SESSION_SECRET || 'dev')
+  .digest(); // 32 bytes for AES-256
+
+function encryptTokens(tokens) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', TOKEN_ENC_KEY, iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(tokens), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return iv.toString('base64') + '.' + encrypted.toString('base64') + '.' + tag.toString('base64');
+}
+
+function decryptTokens(blob) {
+  try {
+    const [ivB64, encB64, tagB64] = blob.split('.');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', TOKEN_ENC_KEY, Buffer.from(ivB64, 'base64'));
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(encB64, 'base64')), decipher.final()]);
+    return JSON.parse(decrypted.toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
 // ─── OAuth helpers ────────────────────────────────────────────────────────
 function makeOAuthClient() {
   return new google.auth.OAuth2(
@@ -194,6 +229,12 @@ app.use(cookieSession({
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
 }));
 
+// ── Security headers ─────────────────────────────────────────────────────
+app.use(helmet({
+  contentSecurityPolicy: false,   // complex app with iframes/inline; set a real CSP later
+  crossOriginEmbedderPolicy: false, // Draw.io iframe needs cross-origin
+}));
+
 // ── CORS for Vite dev server ──────────────────────────────────────────────
 if (isDev) {
   app.use((req, res, next) => {
@@ -206,6 +247,35 @@ if (isDev) {
   });
 }
 
+// ── CSRF protection ──────────────────────────────────────────────────────
+// Require X-Requested-With header on state-changing requests. Cross-origin
+// requests cannot set custom headers without a CORS preflight, which we don't
+// grant to foreign origins.
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (req.headers['x-requested-with']) return next();
+  return res.status(403).json({ error: 'Missing X-Requested-With header' });
+});
+
+// ── Rate limiting ────────────────────────────────────────────────────────
+const apiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.session?.user?.email || req.ip,
+  message: { error: 'Too many requests, slow down.' },
+});
+app.use('/api', apiLimiter);
+
+const aiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  keyGenerator: (req) => req.session?.user?.email || req.ip,
+  message: { error: 'AI rate limit reached. Try again in a minute.' },
+});
+app.use('/api/ai', aiLimiter);
+
 // ── Auth middleware helper ─────────────────────────────────────────────────
 function requireAuth(req, res, next) {
   if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
@@ -214,9 +284,11 @@ function requireAuth(req, res, next) {
 
 /** Get a Drive client from the current session, with auto token-refresh. */
 function getDrive(req) {
-  const tokens = req.session.tokens;
+  const encBlob = req.session.tokens;
+  const tokens = typeof encBlob === 'string' ? decryptTokens(encBlob) : encBlob;
+  if (!tokens) throw new Error('Session tokens missing or corrupted');
   return drive.makeClient(tokens, (newTokens) => {
-    req.session.tokens = { ...tokens, ...newTokens };
+    req.session.tokens = encryptTokens({ ...tokens, ...newTokens });
   });
 }
 
@@ -227,6 +299,8 @@ app.get('/auth/google', (req, res) => {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
     return res.status(503).send('Google OAuth is not configured on this server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.');
   }
+  const state = crypto.randomBytes(16).toString('hex');
+  req.session.oauthState = state;
   const oauth2 = makeOAuthClient();
   const url = oauth2.generateAuthUrl({
     access_type: 'offline',
@@ -238,14 +312,21 @@ app.get('/auth/google', (req, res) => {
       'https://www.googleapis.com/auth/drive.file',
     ],
     hd: 'ateneo.edu', // restrict to Ateneo Google Workspace
+    state,
   });
   res.redirect(url);
 });
 
 // Google redirects here after sign-in
 app.get('/auth/google/callback', async (req, res) => {
-  const { code, error } = req.query;
+  const { code, error, state } = req.query;
   if (error || !code) return res.redirect('/?auth_error=cancelled');
+
+  // Verify OAuth state to prevent CSRF / session fixation
+  if (!state || state !== req.session.oauthState) {
+    return res.redirect('/?auth_error=state_mismatch');
+  }
+  delete req.session.oauthState;
 
   try {
     const oauth2 = makeOAuthClient();
@@ -266,7 +347,7 @@ app.get('/auth/google/callback', async (req, res) => {
       name: userInfo.name,
       picture: userInfo.picture,
     };
-    req.session.tokens = tokens;
+    req.session.tokens = encryptTokens(tokens);
 
     res.redirect('/');
   } catch (e) {
@@ -275,7 +356,19 @@ app.get('/auth/google/callback', async (req, res) => {
   }
 });
 
-// Sign out — clear session and redirect to login
+// Sign out — revoke tokens, clear session
+app.post('/auth/logout', async (req, res) => {
+  try {
+    const encBlob = req.session?.tokens;
+    const tokens = typeof encBlob === 'string' ? decryptTokens(encBlob) : encBlob;
+    if (tokens?.access_token) {
+      await fetch(`https://oauth2.googleapis.com/revoke?token=${tokens.access_token}`, { method: 'POST' }).catch(() => {});
+    }
+  } catch { /* best effort */ }
+  req.session = null;
+  res.json({ ok: true });
+});
+// Keep GET as fallback for direct navigation
 app.get('/auth/logout', (req, res) => {
   req.session = null;
   res.redirect('/');
@@ -575,6 +668,9 @@ const MANIM_OUTPUT_DIR = path.join(os.homedir(), '.render-studio', 'manim-output
 await fsp.mkdir(MANIM_OUTPUT_DIR, { recursive: true });
 
 app.post('/api/manim/render', async (req, res) => {
+  // Manim executes arbitrary Python — disabled in production to prevent RCE
+  if (!isDev) return res.status(403).json({ error: 'Manim rendering is disabled in production.' });
+
   const { content = '', className } = req.body;
   if (!className?.trim()) return res.status(400).json({ error: 'className required' });
 
@@ -652,7 +748,11 @@ app.all('/api/ai/*', async (req, res) => {
   const key = process.env.MINIMAX_API_KEY;
   if (!key) return res.status(503).json({ error: 'MINIMAX_API_KEY not configured' });
 
+  // Allowlist only the chat completions endpoint to prevent abuse
   const subpath = req.path.replace(/^\/api\/ai/, '');
+  if (subpath !== '/chat/completions') {
+    return res.status(403).json({ error: 'Only /chat/completions is allowed' });
+  }
   const url = `${MINIMAX_BASE}${subpath}`;
 
   const upstream = await fetch(url, {
@@ -677,7 +777,7 @@ app.all('/api/ai/*', async (req, res) => {
 });
 
 // ─── ComfyUI API proxy ────────────────────────────────────────────────────
-app.use('/comfyui', (req, res) => {
+app.use('/comfyui', requireAuth, (req, res) => {
   const rest = req.originalUrl.replace(/^\/comfyui/, '') || '/';
   const body = (req.method !== 'GET' && req.method !== 'HEAD' && req.body)
     ? JSON.stringify(req.body) : null;
@@ -719,19 +819,22 @@ app.get('/service-worker.js', (req, res) => {
   res.send('');
 });
 
-app.use((req, res, next) => {
-  const p = req.path;
-  if (
-    p.startsWith('/@vite/') || p.startsWith('/src/') ||
-    p.startsWith('/node_modules/') || p.startsWith('/@fs/') ||
-    p === '/__vite_ping'
-  ) {
-    return proxyTo(req, res, APP_PROXY.excalidraw.port, req.url);
-  }
-  next();
-});
+// Vite HMR proxy — dev only
+if (isDev) {
+  app.use((req, res, next) => {
+    const p = req.path;
+    if (
+      p.startsWith('/@vite/') || p.startsWith('/src/') ||
+      p.startsWith('/node_modules/') || p.startsWith('/@fs/') ||
+      p === '/__vite_ping'
+    ) {
+      return proxyTo(req, res, APP_PROXY.excalidraw.port, req.url);
+    }
+    next();
+  });
+}
 
-app.use('/apps/:appKey', (req, res) => {
+app.use('/apps/:appKey', requireAuth, (req, res) => {
   const { appKey } = req.params;
   const target = APP_PROXY[appKey];
   if (!target) return res.status(404).send('Unknown app');

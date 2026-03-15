@@ -95,7 +95,7 @@ export async function* generateStream(model, prompt, signal, { think = false } =
 
   const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({
       model: useModel,
       messages: [{ role: 'user', content: prompt }],
@@ -122,7 +122,7 @@ export async function* chatStream(model, messages, signal, { think = false } = {
 
   const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({
       model: useModel,
       messages,

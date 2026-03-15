@@ -6,9 +6,11 @@
 const BASE = '/api';
 
 async function req(method, url, body) {
+  const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const opts = {
     method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
   const r = await fetch(BASE + url, opts);
@@ -82,5 +84,5 @@ export async function getAuthStatus() {
 }
 
 export async function logout() {
-  await fetch('/auth/logout', { credentials: 'include' });
+  await fetch('/auth/logout', { method: 'POST', credentials: 'include' });
 }
