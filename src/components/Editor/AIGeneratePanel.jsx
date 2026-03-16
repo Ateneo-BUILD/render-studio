@@ -57,6 +57,21 @@ function splitThinkContent(text) {
   return { thinking: thinking.trim(), content: content.trimStart() };
 }
 
+/**
+ * Strip markdown code fences and surrounding prose that models add despite
+ * system instructions. If the response contains a fenced block, extract only
+ * its contents. If there are multiple fenced blocks, join them.
+ */
+function stripCodeFences(text) {
+  // Match ```lang\n…\n``` blocks (greedy per block, non-greedy across blocks)
+  const fenceRx = /```\w*\s*\n([\s\S]*?)```/g;
+  const blocks = [];
+  let m;
+  while ((m = fenceRx.exec(text)) !== null) blocks.push(m[1].trim());
+  if (blocks.length > 0) return blocks.join('\n\n');
+  return text; // no fences found — return as-is
+}
+
 function loadHistory() {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); }
   catch { return []; }
@@ -266,8 +281,10 @@ export default function AIGeneratePanel({
         }
       }
 
-      const { thinking: finalThink, content: finalContent } = splitThinkContent(accContent.trim());
+      const { thinking: finalThink, content: rawContent } = splitThinkContent(accContent.trim());
       if (finalThink) accThinking = finalThink;
+      // Strip markdown code fences and prose that models add despite instructions
+      const finalContent = stripCodeFences(rawContent);
       setMessages(prev => {
         const msgs = [...prev];
         msgs[msgs.length - 1] = {
