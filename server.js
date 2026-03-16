@@ -761,33 +761,33 @@ app.get('/api/manim/output/:filename', (req, res) => {
   });
 });
 
-// ─── MiniMax AI proxy ─────────────────────────────────────────────────────
-// Proxies /api/ai/* → https://api.minimax.io/v1/* with the server-side key.
-// The frontend never sees MINIMAX_API_KEY.
-const MINIMAX_BASE = 'https://api.minimax.io/v1';
+// ─── Gemini AI proxy ──────────────────────────────────────────────────────
+// Proxies /api/ai/* → Gemini OpenAI-compatible endpoint.
+// The frontend never sees GEMINI_API_KEY.
+const GEMINI_CHAT_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
 
 app.get('/api/ai/status', (req, res) => {
-  res.json({ configured: Boolean(process.env.MINIMAX_API_KEY) });
+  res.json({ configured: Boolean(process.env.GEMINI_API_KEY) });
 });
 
 app.get('/api/ai/models', (req, res) => {
   res.json({
     models: [
-      { id: 'MiniMax-M2.5', name: 'MiniMax M2.5' },
+      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
     ],
   });
 });
 
 app.all('/api/ai/*', async (req, res) => {
-  const key = process.env.MINIMAX_API_KEY;
-  if (!key) return res.status(503).json({ error: 'MINIMAX_API_KEY not configured' });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error: 'GEMINI_API_KEY not configured' });
 
   // Allowlist only the chat completions endpoint to prevent abuse
   const subpath = req.path.replace(/^\/api\/ai/, '');
   if (subpath !== '/chat/completions') {
     return res.status(403).json({ error: 'Only /chat/completions is allowed' });
   }
-  const url = `${MINIMAX_BASE}${subpath}`;
+  const url = `${GEMINI_CHAT_BASE}${subpath}`;
 
   const upstream = await fetch(url, {
     method: req.method,

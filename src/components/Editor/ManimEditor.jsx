@@ -255,7 +255,7 @@ export default function ManimEditor({ fileId }) {
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
-          title="Generate Manim scene with AI (MiniMax)"
+          title="Generate Manim scene with AI (Gemini)"
         >
           ✨ AI
         </button>

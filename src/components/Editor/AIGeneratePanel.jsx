@@ -1,5 +1,5 @@
 /**
- * AIGeneratePanel — multi-turn AI chat panel (MiniMax).
+ * AIGeneratePanel — multi-turn AI chat panel (Gemini).
  *
  * Props:
  *   docType       {string}  file extension, e.g. "chart"
@@ -18,7 +18,7 @@ const HISTORY_MAX  = 20;
 const MAX_CONTENT_CHARS = 6000;
 
 /**
- * MiniMax-M2.5 emits reasoning inline as <think>…</think> in the content
+ * Some models emit reasoning inline as <think>…</think> in the content
  * field rather than via the reasoning_content API field.
  * Split them apart so thinking goes to the collapsible block and only the
  * real response is applied to the editor.
@@ -245,7 +245,7 @@ export default function AIGeneratePanel({
       let accContent  = '';
       let accThinking = '';
 
-      for await (const chunk of chatStream(selectedModel, apiMessages, ctrl.signal, { think: thinkMode })) {
+      for await (const chunk of chatStream(selectedModel, apiMessages, ctrl.signal)) {
         if (chunk.thinking) {
           accThinking += chunk.thinking;
         }
@@ -319,7 +319,7 @@ export default function AIGeneratePanel({
 
       {status === 'offline' ? (
         <div className="ai-panel-offline">
-          <p>MiniMax AI is not configured.</p>
+          <p>Gemini AI is not configured.</p>
           <p>Contact the administrator to enable AI.</p>
           <button className="ai-btn ai-btn-generate" style={{ marginTop: 8 }} onClick={connectToAI}>
             ↺ Refresh

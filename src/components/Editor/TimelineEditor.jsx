@@ -193,7 +193,7 @@ export default function TimelineEditor({ fileId }) {
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
-          title="Generate timeline with AI (MiniMax)"
+          title="Generate timeline with AI (Gemini)"
         >
           ✨ AI
         </button>

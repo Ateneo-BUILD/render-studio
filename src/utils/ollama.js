@@ -1,20 +1,20 @@
 /**
- * AI utility — MiniMax via the /api/ai proxy in server.js.
+ * AI utility — Gemini via the /api/ai proxy in server.js.
  *
  * Exports the same interface the rest of the app expects
  * (checkOllama, listModels, generateStream, chatStream) so no
  * component changes are needed.
  *
- * MiniMax uses the OpenAI chat-completions format with SSE streaming.
+ * Gemini uses the OpenAI chat-completions format with SSE streaming.
  */
 
 const AI_BASE = '/api/ai';
-const DEFAULT_MODEL = 'MiniMax-M2.5';
+const DEFAULT_MODEL = 'gemini-2.5-flash';
 
 // ── Connection check ────────────────────────────────────────────────────────
 
 /**
- * Returns true if the MiniMax API key is configured on the server.
+ * Returns true if the Gemini API key is configured on the server.
  */
 export async function checkOllama() {
   try {
@@ -87,17 +87,13 @@ async function* streamSSE(response) {
  * @param {string}      model
  * @param {string}      prompt
  * @param {AbortSignal} [signal]
- * @param {object}      [opts]
- * @param {boolean}     [opts.think=false] - use MiniMax-M2.5 chain-of-thought
  */
-export async function* generateStream(model, prompt, signal, { think = false } = {}) {
-  const useModel = think ? 'MiniMax-M2.5' : (model || DEFAULT_MODEL);
-
+export async function* generateStream(model, prompt, signal) {
   const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({
-      model: useModel,
+      model: model || DEFAULT_MODEL,
       messages: [{ role: 'user', content: prompt }],
       stream: true,
     }),
@@ -114,17 +110,13 @@ export async function* generateStream(model, prompt, signal, { think = false } =
  * @param {string}      model
  * @param {Array}       messages - [{role, content}, ...]
  * @param {AbortSignal} [signal]
- * @param {object}      [opts]
- * @param {boolean}     [opts.think=false]
  */
-export async function* chatStream(model, messages, signal, { think = false } = {}) {
-  const useModel = think ? 'MiniMax-M2.5' : (model || DEFAULT_MODEL);
-
+export async function* chatStream(model, messages, signal) {
   const r = await fetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({
-      model: useModel,
+      model: model || DEFAULT_MODEL,
       messages,
       stream: true,
     }),

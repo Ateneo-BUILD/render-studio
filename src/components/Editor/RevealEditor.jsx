@@ -450,7 +450,7 @@ export default function RevealEditor({ fileId }) {
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
-          title="Generate presentation with AI (MiniMax)"
+          title="Generate presentation with AI (Gemini)"
         >
           ✨ AI
         </button>
