@@ -11,7 +11,8 @@ import TemplateDropdown from './TemplateDropdown.jsx';
 const AI_SYSTEM_HINT = `You are generating a Manim Python animation script.
 The output must define a single Scene subclass. Output ONLY valid Python code — no explanations, no markdown fences.
 Always import Manim at the top: from manim import *
-The Scene class name should match the animation concept.`;
+The Scene class name should match the animation concept.
+Available packages: manim, numpy, math, pandas, matplotlib, scipy. Do NOT import any other external libraries.`;
 
 // ── Manim scene templates ────────────────────────────────────────────────────
 const TEMPLATES = {

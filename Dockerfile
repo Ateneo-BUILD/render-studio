@@ -27,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Manim in an isolated virtualenv
 RUN python3 -m venv /opt/manim \
-    && /opt/manim/bin/pip install --no-cache-dir manim
+    && /opt/manim/bin/pip install --no-cache-dir manim pandas matplotlib scipy
 
 # Copy the built application
 WORKDIR /app
