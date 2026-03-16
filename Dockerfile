@@ -9,7 +9,7 @@ RUN npm run build
 # ── Stage 2: production runtime (Node.js + Python + Manim) ──────────────────
 FROM node:20-bookworm
 
-# Install Python, Manim system deps, and media libraries
+# Install Python, Manim system deps, media libraries, and LaTeX
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     python3-dev \
@@ -17,6 +17,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcairo2-dev \
     libpango1.0-dev \
     pkg-config \
+    texlive-latex-base \
+    texlive-latex-extra \
+    texlive-fonts-recommended \
+    texlive-science \
+    dvisvgm \
+    cm-super \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Manim in an isolated virtualenv
