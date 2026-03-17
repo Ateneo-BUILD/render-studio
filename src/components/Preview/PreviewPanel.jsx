@@ -92,6 +92,7 @@ export default function PreviewPanel() {
   const isQr          = ext === 'qr';
   const isExcalidraw  = ext === 'excalidraw';
   const isDrawio      = ext === 'drawio';
+  const isRslides     = ext === 'rslides';
   const isTimeline    = ext === 'timeline';
   const isReveal      = ext === 'reveal';
   const isImageAsset  = ext === 'image';
@@ -114,6 +115,7 @@ export default function PreviewPanel() {
     : isExcalidraw ? 'Canvas'
     : isDrawio     ? 'Diagram'
     : isTimeline   ? 'Timeline'
+    : isRslides    ? 'Slides'
     : isReveal     ? 'Slides'
     : isImageAsset || isBinaryImage ? 'Image'
     : 'Panel';
@@ -175,6 +177,11 @@ export default function PreviewPanel() {
 
         ) : isReveal ? (
           <RevealPreview content={content} />
+
+        ) : isRslides ? (
+          <div style={{ color: 'var(--color-dim)', fontSize: '12px', paddingTop: '20px', textAlign: 'center' }}>
+            Editing in the slide canvas on the left.
+          </div>
 
         ) : isExcalidraw ? (
           <div style={{ color: 'var(--color-dim)', fontSize: '12px', paddingTop: '20px', textAlign: 'center' }}>

@@ -47,9 +47,19 @@ const FILE_TEMPLATES = {
     ],
   }, null, 2) + '\n',
   image:     (name) => serializeImageAsset(undefined, name),
+  rslides:   (name) => JSON.stringify({
+    version: 1, width: 1920, height: 1080,
+    slides: [{
+      id: 's1',
+      label: 'Title Slide',
+      background: '#0c1428',
+      fabricJSON: { version: '6.0.0', objects: [] },
+      richObjects: [],
+    }],
+  }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';

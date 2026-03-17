@@ -33,6 +33,7 @@ const FORMATS = {
   drawio:    [['source','Source (.drawio)']],
   manim:     [['source','Source (.py)']],
   notebook:  [['pdf','PDF'],['source','Source (.notebook)']],
+  rslides:   [['png','PNG (current slide)'],['source','Source (.rslides)']],
 };
 
 // ── Print CSS for SVG-based types ─────────────────────────────────────────────
