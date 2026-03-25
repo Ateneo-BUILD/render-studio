@@ -779,7 +779,10 @@ app.get('/api/mapvideo/map/:name', (req, res) => {
 function buildSvgIndexMap(svgContent) {
   const map = {};
   const re = /<path\b[^>]*\bid="([^"]+)"[^>]*/gi;
-  let match, idx = 0;
+  // Start at index 1 (not 0) because the render endpoint injects a transparent
+  // <rect> as the very first SVG element, pushing all <path> submobjects up by 1.
+  let idx = 1;
+  let match;
   while ((match = re.exec(svgContent)) !== null) {
     map[match[1]] = idx++;
   }
@@ -817,8 +820,15 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   // Use map-specific bounds so ll() coordinates match the SVG content
   const bounds = MAP_BOUNDS_SERVER[mapName] || MAP_BOUNDS_SERVER.world;
   const { minLng, maxLng, minLat, maxLat } = bounds;
-  const manim_width  = 14.2;
-  const manim_height = manim_width * (svgH / svgW);
+
+  // Fit the viewBox into the default 16:9 Manim camera frame (14.2 × 8 units).
+  // Maps wider than 16:9 fill the frame width; taller maps fill the frame height
+  // with letterboxing on the sides. This keeps the video output at 16:9 without
+  // distortion while showing the full intended map region.
+  const CAMERA_W = 14.2;
+  const CAMERA_H = 8.0;
+  const vbAspect = svgW / svgH;
+  const fitW = vbAspect >= (CAMERA_W / CAMERA_H) ? CAMERA_W : +(CAMERA_H * vbAspect).toFixed(4);
 
   const lines = [];
   lines.push('from manim import *');
@@ -830,17 +840,25 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push('    def construct(self):');
   lines.push(`        self.camera.background_color = "${bgColor}"`);
   lines.push(`        m = SVGMobject("${mapFile}")`);
-  lines.push('        m.set_width(14.2)');
-  lines.push('        m.move_to(ORIGIN)');
-  lines.push('        for s in m.submobjects:');
+  lines.push(`        # submobjects[0] is the injected transparent viewBox rect.`);
+  lines.push(`        # Use it — not m.get_*() — so extra-SVG countries outside the viewBox`);
+  lines.push(`        # don't skew the coordinate system or zoom level.`);
+  lines.push(`        _vb = m.submobjects[0]`);
+  lines.push(`        _vb_w = _vb.get_right()[0] - _vb.get_left()[0]`);
+  lines.push(`        # Scale so the viewBox fills ${fitW} units wide (fits within 16:9 camera)`);
+  lines.push(`        m.scale(${fitW} / _vb_w)`);
+  lines.push(`        m.shift(ORIGIN - _vb.get_center())`);
+  lines.push(`        for i, s in enumerate(m.submobjects):`);
+  lines.push(`            if i == 0: continue  # skip viewBox rect`);
   lines.push(`            s.set_fill("${landColor}", opacity=1)`);
   lines.push(`            s.set_stroke("${borderColor}", width=0.5)`);
+  lines.push(`        m.submobjects[0].set_fill(opacity=0).set_stroke(opacity=0)`);
   lines.push('');
-  // Define ll() first — reads actual map bounds at runtime
-  lines.push(`        _ml = m.get_left()[0]`);
-  lines.push(`        _mr = m.get_right()[0]`);
-  lines.push(`        _mb = m.get_bottom()[1]`);
-  lines.push(`        _mt = m.get_top()[1]`);
+  // ll() uses the viewBox rect bounds — exact match to the editor's latLngToPercent()
+  lines.push(`        _ml = _vb.get_left()[0]`);
+  lines.push(`        _mr = _vb.get_right()[0]`);
+  lines.push(`        _mb = _vb.get_bottom()[1]`);
+  lines.push(`        _mt = _vb.get_top()[1]`);
   lines.push(`        def ll(lat, lng):`);
   lines.push(`            x = _ml + ((lng - ${minLng}) / ${(maxLng - minLng).toFixed(6)}) * (_mr - _ml)`);
   lines.push(`            y = _mb + ((lat - ${minLat}) / ${(maxLat - minLat).toFixed(6)}) * (_mt - _mb)`);
@@ -862,7 +880,9 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
       case 'zoom': {
         const t = scene.target || { lat: 0, lng: 0 };
         const s = scene.scale || 0.5;
-        const frameW = (s * 14.2).toFixed(2);
+        // frameW is relative to fitW (the viewBox width in Manim units), so
+        // scale=1.0 always shows the full intended map region, not the camera edge.
+        const frameW = (s * fitW).toFixed(2);
         lines.push(`        self.play(self.camera.frame.animate.set_width(${frameW}).move_to(ll(${t.lat}, ${t.lng})), run_time=${dur})`);
         break;
       }
@@ -892,8 +912,11 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         const text = (scene.text || '').replace(/"/g, '\\"');
         const color = scene.color || lblColor;
         const fontSize = scene.fontSize || 18;
+        // Scale down: editor renders at (fontSize * 0.6) CSS px in a ~500px canvas;
+        // Manim font_size=48 ≈ 1 Manim unit, so matching factor ≈ 0.5.
+        const manimFontSize = Math.max(4, Math.round(fontSize * 0.5));
         const v = nextVar('lbl');
-        lines.push(`        ${v} = Text("${text}", font_size=${fontSize}, font="${fontName}", color="${color}")`);
+        lines.push(`        ${v} = Text("${text}", font_size=${manimFontSize}, font="${fontName}", color="${color}")`);
         // Position text so bottom-center is at the coordinate (matches editor CSS translate(-50%, -100%))
         lines.push(`        ${v}.next_to(ll(${p.lat}, ${p.lng}), UP, buff=0.02)`);
         lines.push(`        self.play(Write(${v}), run_time=${dur})`);
@@ -973,7 +996,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         if (scene.label) {
           const lblVar = nextVar('mlbl');
           const escapedLabel = scene.label.replace(/"/g, '\\"');
-          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=14, font="${fontName}", color="${color}")`);
+          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=8, font="${fontName}", color="${color}")`);
           lines.push(`        ${lblVar}.next_to(${v}, DOWN, buff=0.05)`);
           lines.push(`        self.play(FadeIn(${lblVar}), run_time=0.3)`);
         }
@@ -999,7 +1022,8 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
 }
 
 app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
-  const { spec } = req.body;
+  const { spec, format: reqFormat } = req.body;
+  const outputFormat = reqFormat === 'mp4' ? 'mp4' : 'gif';
   let parsed;
   try {
     parsed = JSON.parse(spec || '{}');
@@ -1057,7 +1081,7 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
 
   try {
     await execFileAsync(MANIM_BIN, [
-      'render', '-ql', '--format', 'gif',
+      'render', '-ql', '--format', outputFormat,
       '--media_dir', tmpDir,
       sceneFile, 'MapVideoScene',
     ], {
@@ -1066,25 +1090,25 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
       cwd: tmpDir,
     });
 
-    // Find output GIF (reuse walk pattern)
+    // Find output file (.gif or .mp4)
     const walk = async (dir) => {
       const entries = await fsp.readdir(dir, { withFileTypes: true });
       for (const e of entries) {
         const full = path.join(dir, e.name);
         if (e.isDirectory()) { const r = await walk(full); if (r) return r; }
-        else if (e.name.endsWith('.gif')) return full;
+        else if (e.name.endsWith(`.${outputFormat}`)) return full;
       }
       return null;
     };
-    const gifPath = await walk(tmpDir);
+    const outputPath = await walk(tmpDir);
 
-    if (!gifPath) {
+    if (!outputPath) {
       await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
       return res.json({ ok: false, error: 'No output file found after render.' });
     }
 
-    const outFile = `${id}.gif`;
-    await fsp.copyFile(gifPath, path.join(MANIM_OUTPUT_DIR, outFile));
+    const outFile = `${id}.${outputFormat}`;
+    await fsp.copyFile(outputPath, path.join(MANIM_OUTPUT_DIR, outFile));
     await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
     res.json({ ok: true, url: `/api/manim/output/${outFile}` });
   } catch (e) {

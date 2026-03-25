@@ -21,6 +21,7 @@ export default function MapvideoPreview({ content }) {
   const [status, setStatus]     = useState('idle');
   const [output, setOutput]     = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [format, setFormat]     = useState('gif');
 
   const handleRender = useCallback(async () => {
     const scenes = countScenes(content);
@@ -38,7 +39,7 @@ export default function MapvideoPreview({ content }) {
       const res = await fetch('/api/mapvideo/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ spec: content }),
+        body: JSON.stringify({ spec: content, format }),
       });
       const data = await res.json();
 
@@ -55,7 +56,7 @@ export default function MapvideoPreview({ content }) {
       setStatus('error');
       setErrorMsg(e.message);
     }
-  }, [content]);
+  }, [content, format]);
 
   const title = extractTitle(content);
   const scenes = countScenes(content);
@@ -71,6 +72,16 @@ export default function MapvideoPreview({ content }) {
             <span style={{ color: 'var(--color-dim)' }}>No title</span>
           )}
         </span>
+        <select
+          className="slides-prop-input"
+          value={format}
+          onChange={(e) => setFormat(e.target.value)}
+          disabled={status === 'loading'}
+          style={{ fontSize: 11, padding: '2px 4px', width: 'auto' }}
+        >
+          <option value="gif">GIF</option>
+          <option value="mp4">MP4</option>
+        </select>
         <button
           className="manim-render-btn"
           onClick={handleRender}
@@ -91,7 +102,7 @@ export default function MapvideoPreview({ content }) {
             Press <strong>▶ Render</strong> to generate the map animation.
             <br /><br />
             <span style={{ fontSize: 11, color: 'var(--color-dim)' }}>
-              The spec will be compiled to a Manim script and rendered as a GIF.
+              The spec will be compiled to a Manim script and rendered as a {format.toUpperCase()}.
               <br />This may take 10–30 seconds depending on complexity.
             </span>
           </div>
