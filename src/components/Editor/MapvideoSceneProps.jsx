@@ -347,6 +347,19 @@ export default function MapvideoSceneProps({
             onChange={(e) => onUpdateStyle({ labelColor: e.target.value })}
           />
         </PropRow>
+        <PropRow label="Font">
+          <select className="slides-prop-input"
+            value={style.font || 'sans-serif'}
+            onChange={(e) => onUpdateStyle({ font: e.target.value })}
+          >
+            <option value="sans-serif">Sans Serif</option>
+            <option value="Helvetica">Helvetica</option>
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Courier New">Courier New</option>
+          </select>
+        </PropRow>
       </div>
 
       {/* ── Map selector ────────────────────────────────────────────────────── */}

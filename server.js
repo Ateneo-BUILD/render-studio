@@ -805,6 +805,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   const borderColor = style.borderColor || '#8fbca7';
   const hlColor    = style.highlightColor || '#e94560';
   const lblColor   = style.labelColor || '#ffffff';
+  const fontName   = style.font || 'sans-serif';
   const mapName    = (spec.map || 'world').replace(/[^a-z0-9_-]/gi, '');
   const mapFile    = mapName + '.svg';
 
@@ -886,7 +887,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         const text = (scene.text || '').replace(/"/g, '\\"');
         const color = scene.color || lblColor;
         const v = nextVar('lbl');
-        lines.push(`        ${v} = Text("${text}", font_size=24, color="${color}")`);
+        lines.push(`        ${v} = Text("${text}", font_size=24, font="${fontName}", color="${color}")`);
         lines.push(`        ${v}.move_to(ll(${p.lat}, ${p.lng}))`);
         lines.push(`        self.play(Write(${v}), run_time=${dur})`);
         break;
@@ -965,7 +966,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         if (scene.label) {
           const lblVar = nextVar('mlbl');
           const escapedLabel = scene.label.replace(/"/g, '\\"');
-          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=16, color="${color}")`);
+          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=16, font="${fontName}", color="${color}")`);
           lines.push(`        ${lblVar}.next_to(${v}, UP, buff=0.1)`);
           lines.push(`        self.play(FadeIn(${lblVar}), run_time=0.3)`);
         }
