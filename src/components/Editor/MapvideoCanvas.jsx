@@ -62,12 +62,12 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
       .then(r => r.ok ? r.text() : '')
       .then(text => {
         setSvgText(text);
-        // Extract region IDs from paths
-        const ids = [];
+        // Extract unique region IDs from paths
+        const idSet = new Set();
         const re = /\bid="([^"]+)"/g;
         let m;
-        while ((m = re.exec(text)) !== null) ids.push(m[1]);
-        onRegionIds?.(ids);
+        while ((m = re.exec(text)) !== null) idSet.add(m[1]);
+        onRegionIds?.([...idSet].sort());
       })
       .catch(() => setSvgText(''));
   }, [mapName, onRegionIds]);
@@ -89,9 +89,9 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
     processed = processed.replace(/<path\b([^>]*)\bfill="[^"]*"/g, `<path$1fill="${landColor}"`);
     processed = processed.replace(/<path\b([^>]*)\bstroke="[^"]*"/g, `<path$1stroke="${borderColor}"`);
 
-    // Apply highlight overrides
+    // Apply highlight overrides (global flag to handle duplicate IDs like MNL)
     for (const [regionId, color] of Object.entries(cumState.highlights)) {
-      const re = new RegExp(`(<path\\b[^>]*\\bid="${regionId}"[^>]*\\bfill=")([^"]*)(")`);
+      const re = new RegExp(`(<path\\b[^>]*\\bid="${regionId}"[^>]*\\bfill=")([^"]*)(")`, 'g');
       processed = processed.replace(re, `$1${color}$3`);
     }
 
