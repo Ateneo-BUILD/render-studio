@@ -216,6 +216,16 @@ export default function MapvideoEditor({ fileId }) {
   // ── Scene CRUD ──────────────────────────────────────────────────────────────
   const addScene = useCallback((type) => {
     const newScene = JSON.parse(JSON.stringify(SCENE_DEFAULTS[type] || SCENE_DEFAULTS.pause));
+
+    // Inherit position from the last zoom target so new scenes appear in view
+    const lastZoom = [...doc.scenes].reverse().find(s => s.type === 'zoom' && s.target);
+    if (lastZoom?.target) {
+      const { lat, lng } = lastZoom.target;
+      if (newScene.target) newScene.target = { lat, lng };
+      if (newScene.position) newScene.position = { lat, lng };
+      if (newScene.from) { newScene.from = { lat, lng }; newScene.to = { lat: lat + 5, lng: lng + 5 }; }
+    }
+
     const newDoc = { ...doc, scenes: [...doc.scenes, newScene] };
     commitDoc(newDoc);
     setActiveSceneIdx(newDoc.scenes.length - 1);
