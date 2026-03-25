@@ -852,17 +852,16 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push(`            return np.array([x, y, 0])`);
   lines.push('');
   // Frame camera on the map bounds area, respecting output aspect ratio
+  // Frame camera on the map bounds center, scale width to fit bounds
+  // Only set_width (preserves aspect ratio, avoids GIF path issues)
   lines.push(`        _bounds_bl = ll(${minLat}, ${minLng})`);
   lines.push(`        _bounds_tr = ll(${maxLat}, ${maxLng})`);
   lines.push('        _bw = abs(_bounds_tr[0] - _bounds_bl[0])');
   lines.push('        _bh = abs(_bounds_tr[1] - _bounds_bl[1])');
   lines.push('        _bc = (_bounds_bl + _bounds_tr) / 2');
   lines.push('        _fa = self.camera.frame.width / self.camera.frame.height');
-  lines.push('        _ba = _bw / _bh if _bh > 0 else 1');
-  lines.push('        if _ba > _fa:');
-  lines.push('            self.camera.frame.set_width(_bw * 1.1)');
-  lines.push('        else:');
-  lines.push('            self.camera.frame.set_height(_bh * 1.1)');
+  lines.push('        _needed_w = max(_bw, _bh * _fa) * 1.1');
+  lines.push('        self.camera.frame.set_width(_needed_w)');
   lines.push('        self.camera.frame.move_to(_bc)');
   lines.push('');
 
