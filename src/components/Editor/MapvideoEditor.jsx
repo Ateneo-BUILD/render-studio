@@ -79,7 +79,7 @@ const TEMPLATES = {
       { type: 'highlight', regions: ['PH'], color: '#56d364', duration: 0.3 },
       { type: 'marker', position: { lat: 13, lng: 122 }, icon: 'flag', label: 'Philippines', color: '#56d364', duration: 0.3 },
       { type: 'highlight', regions: ['TH'], color: '#d2a8ff', duration: 0.3 },
-      { type: 'marker', position: { lat: 15, lng: 101 }, icon: 'flag', label: 'Thailand', color: '#d2a8ff', duration: 0.3 },
+      { type: 'marker', position: { lat: 13.5, lng: 101 }, icon: 'flag', label: 'Thailand', color: '#d2a8ff', duration: 0.3 },
       { type: 'highlight', regions: ['VN'], color: '#ffa657', duration: 0.3 },
       { type: 'marker', position: { lat: 16, lng: 108 }, icon: 'flag', label: 'Vietnam', color: '#ffa657', duration: 0.3 },
       { type: 'arrow', from: { lat: 1.3, lng: 103.8 }, to: { lat: -2, lng: 118 }, curved: true, transport: 'boat', color: '#58a6ff', duration: 1 },
