@@ -8,18 +8,34 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
 // ── Map bounds (equirectangular projection) ──────────────────────────────────
+// Actual padded bounds matching the SVG generation (2% padding on each side)
 const MAP_BOUNDS = {
-  world:       { minLng: -180, minLat: -90,  maxLng: 180, maxLat: 90 },
-  philippines: { minLng: 116,  minLat: 4,    maxLng: 128, maxLat: 21 },
-  asean:       { minLng: 90,   minLat: -15,  maxLng: 145, maxLat: 30 },
-  asia:        { minLng: 25,   minLat: -15,  maxLng: 180, maxLat: 75 },
-  europe:      { minLng: -25,  minLat: 34,   maxLng: 45,  maxLat: 72 },
+  world:       { minLng: -187.20, minLat: -93.47, maxLng: 187.20, maxLat: 87.12 },
+  philippines: { minLng: 115.76,  minLat: 3.66,   maxLng: 128.24, maxLat: 21.34 },
+  asean:       { minLng: 88.90,   minLat: -15.90, maxLng: 146.10, maxLat: 30.90 },
+  asia:        { minLng: 21.90,   minLat: -16.80, maxLng: 183.10, maxLat: 76.80 },
+  europe:      { minLng: -26.40,  minLat: 33.24,  maxLng: 46.40,  maxLat: 72.76 },
 };
 
-function latLngToPercent(lat, lng, bounds) {
+/**
+ * Convert lat/lng to percentage position within the current visible SVG area.
+ * When zoomed, viewBox changes so we need to map through SVG coordinates.
+ * @param {object} viewBoxInfo - { vbX, vbY, vbW, vbH, fullW, fullH } or null for no zoom
+ */
+function latLngToPercent(lat, lng, bounds, viewBoxInfo) {
   const { minLng, maxLng, minLat, maxLat } = bounds;
-  const x = ((lng - minLng) / (maxLng - minLng)) * 100;
-  const y = ((maxLat - lat) / (maxLat - minLat)) * 100;
+  if (!viewBoxInfo) {
+    const x = ((lng - minLng) / (maxLng - minLng)) * 100;
+    const y = ((maxLat - lat) / (maxLat - minLat)) * 100;
+    return { x, y };
+  }
+  const { vbX, vbY, vbW, vbH, fullW, fullH } = viewBoxInfo;
+  // lat/lng → full SVG coordinate
+  const svgX = ((lng - minLng) / (maxLng - minLng)) * fullW;
+  const svgY = ((maxLat - lat) / (maxLat - minLat)) * fullH;
+  // SVG coordinate → percentage within current viewBox
+  const x = ((svgX - vbX) / vbW) * 100;
+  const y = ((svgY - vbY) / vbH) * 100;
   return { x, y };
 }
 
@@ -110,20 +126,49 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
     return processed;
   }, [svgText, style.landColor, style.borderColor, cumState.highlights, cumState.zoom, bounds]);
 
-  // ── Click handler — uses the actual SVG element for accurate coordinates ───
+  // Compute viewBox info for overlay positioning
+  const viewBoxInfo = useMemo(() => {
+    if (!cumState.zoom?.target || !svgText) return null;
+    const origVb = svgText.match(/viewBox="([^"]*)"/)?.[1];
+    if (!origVb) return null;
+    const [, , fullW, fullH] = origVb.split(/\s+/).map(Number);
+    const scale = Math.max(0.05, Math.min(1, cumState.zoom.scale || 1));
+    const { lat, lng } = cumState.zoom.target;
+    const { minLng, maxLng, minLat, maxLat } = bounds;
+    const cx = ((lng - minLng) / (maxLng - minLng)) * fullW;
+    const cy = ((maxLat - lat) / (maxLat - minLat)) * fullH;
+    const vbW = fullW * scale;
+    const vbH = fullH * scale;
+    const vbX = Math.max(0, Math.min(fullW - vbW, cx - vbW / 2));
+    const vbY = Math.max(0, Math.min(fullH - vbH, cy - vbH / 2));
+    return { vbX, vbY, vbW, vbH, fullW, fullH };
+  }, [cumState.zoom, svgText, bounds]);
+
+  // ── Click handler — reads the current viewBox for accurate coordinates ─────
   const handleClick = useCallback((e) => {
     if (!clickMode || !svgWrapRef.current) return;
-    // Find the actual SVG element inside the wrapper
     const svgEl = svgWrapRef.current.querySelector('svg');
     if (!svgEl) return;
     const rect = svgEl.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
+
+    // Read current viewBox (may be zoomed) to get the visible SVG coordinate range
+    const vb = svgEl.getAttribute('viewBox');
+    const origVb = svgText.match(/viewBox="([^"]*)"/)?.[1];
+    if (!vb || !origVb) return;
+    const [vbX, vbY, vbW, vbH] = vb.split(/\s+/).map(Number);
+    const [, , fullW, fullH] = origVb.split(/\s+/).map(Number);
     const { minLng, maxLng, minLat, maxLat } = bounds;
-    const lng = minLng + px * (maxLng - minLng);
-    const lat = maxLat - py * (maxLat - minLat);
+
+    // Map click pixel → SVG coordinate in current viewBox
+    const svgX = vbX + px * vbW;
+    const svgY = vbY + py * vbH;
+    // Map SVG coordinate → lat/lng using full SVG dimensions and bounds
+    const lng = minLng + (svgX / fullW) * (maxLng - minLng);
+    const lat = maxLat - (svgY / fullH) * (maxLat - minLat);
     onMapClick?.({ lat: +lat.toFixed(1), lng: +lng.toFixed(1) });
-  }, [clickMode, bounds, onMapClick]);
+  }, [clickMode, bounds, onMapClick, svgText]);
 
   return (
     <div
@@ -146,7 +191,7 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
 
             {/* Overlay: markers */}
             {cumState.markers.map((m, i) => {
-              const pos = latLngToPercent(m.position.lat, m.position.lng, bounds);
+              const pos = latLngToPercent(m.position.lat, m.position.lng, bounds, viewBoxInfo);
               return (
                 <div
                   key={`mk-${i}`}
@@ -158,7 +203,7 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
 
             {/* Overlay: labels */}
             {cumState.labels.map((l, i) => {
-              const pos = latLngToPercent(l.position.lat, l.position.lng, bounds);
+              const pos = latLngToPercent(l.position.lat, l.position.lng, bounds, viewBoxInfo);
               return (
                 <div
                   key={`lbl-${i}`}
@@ -178,8 +223,8 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
                 </marker>
               </defs>
               {cumState.arrows.map((a, i) => {
-                const from = latLngToPercent(a.from.lat, a.from.lng, bounds);
-                const to = latLngToPercent(a.to.lat, a.to.lng, bounds);
+                const from = latLngToPercent(a.from.lat, a.from.lng, bounds, viewBoxInfo);
+                const to = latLngToPercent(a.to.lat, a.to.lng, bounds, viewBoxInfo);
                 const color = a.color || style.highlightColor || '#e94560';
                 if (a.curved) {
                   const mx = (from.x + to.x) / 2;
