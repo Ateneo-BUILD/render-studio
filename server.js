@@ -830,12 +830,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push('    def construct(self):');
   lines.push(`        self.camera.background_color = "${bgColor}"`);
   lines.push(`        m = SVGMobject("${mapFile}")`);
-  lines.push('        # Scale map to fit within camera frame (14.2 x 8.0)');
-  lines.push('        _aspect = m.width / m.height if m.height > 0 else 2');
-  lines.push('        if _aspect >= 14.2 / 8.0:');
-  lines.push('            m.set_width(14.2)');
-  lines.push('        else:');
-  lines.push('            m.set_height(7.8)');
+  lines.push('        m.set_width(14.2)');
   lines.push('        m.move_to(ORIGIN)');
   lines.push('        for s in m.submobjects:');
   lines.push(`            s.set_fill("${landColor}", opacity=1)`);
@@ -852,8 +847,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push(`            return np.array([x, y, 0])`);
   lines.push('');
   // Frame camera on the map bounds area, respecting output aspect ratio
-  // Size camera to fit map (stays at ORIGIN where map is centered)
-  lines.push('        self.camera.frame.set_width(m.width * 1.05)');
+  // No camera manipulation — default 14.2 x 8.0 frame at ORIGIN
   lines.push('');
 
   // Track created objects for fade_out
