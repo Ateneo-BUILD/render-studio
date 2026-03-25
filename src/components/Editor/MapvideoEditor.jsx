@@ -160,9 +160,8 @@ export default function MapvideoEditor({ fileId }) {
     updateContent(fileId, generated);
   }, [fileId, updateContent]);
 
-  const handleTemplateSelect = useCallback((name) => {
-    const tmpl = TEMPLATES[name];
-    if (tmpl) updateContent(fileId, tmpl);
+  const handleTemplateApply = useCallback((templateContent) => {
+    updateContent(fileId, templateContent);
   }, [fileId, updateContent]);
 
   // Extract title from JSON for display
@@ -178,7 +177,7 @@ export default function MapvideoEditor({ fileId }) {
 
         <TemplateDropdown
           templates={TEMPLATES}
-          onSelect={handleTemplateSelect}
+          onApply={handleTemplateApply}
         />
 
         <button
