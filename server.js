@@ -945,11 +945,12 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         if (scene.curved) {
           if (needsDash) {
             lines.push(`        _arc_${v} = ArcBetweenPoints(${startPt}, ${endPt}, angle=TAU/4, color="${color}", stroke_width=3)`);
+            if (transport === 'arrow') lines.push(`        _arc_${v}.add_tip(tip_length=${tipLen})`);
             lines.push(`        ${v} = DashedVMobject(_arc_${v}, num_dashes=${numDashes}, dashed_ratio=${dashRatio})`);
           } else {
             lines.push(`        ${v} = ArcBetweenPoints(${startPt}, ${endPt}, angle=TAU/4, color="${color}", stroke_width=3)`);
+            if (transport === 'arrow') lines.push(`        ${v}.add_tip(tip_length=${tipLen})`);
           }
-          if (transport === 'arrow') lines.push(`        ${v}.add_tip(tip_length=${tipLen})`);
         } else {
           if (transport === 'arrow') {
             if (needsDash) {
