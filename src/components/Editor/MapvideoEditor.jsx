@@ -168,33 +168,41 @@ export default function MapvideoEditor({ fileId }) {
   let title = 'Map Video';
   try { title = JSON.parse(content)?.title || title; } catch { /* ignore */ }
 
+  if (!file) return null;
+
   return (
-    <div className="editor-wrapper manim-editor-wrapper">
-      {/* Toolbar */}
-      <div className="editor-toolbar">
-        <span className="file-badge" style={{ background: '#06b6d4' }}>.mapvideo</span>
-        <span className="editor-filename">{file?.name}</span>
+    <div className="md-editor-wrap">
+      <div className="md-editor-toolbar">
+        <span className="editor-badge">
+          <span className="badge-dot" style={{ background: '#06b6d4' }} />
+          .mapvideo
+        </span>
+
+        <span className="md-toolbar-sep" />
 
         <TemplateDropdown
           templates={TEMPLATES}
           onApply={handleTemplateApply}
         />
 
+        <span className="md-toolbar-sep" />
+
         <button
-          className="ai-trigger-btn"
+          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(o => !o)}
-          title="AI generate"
+          title="Generate map video spec with AI"
         >
           AI
         </button>
+
+        <div style={{ flex: 1 }} />
 
         <span className="save-indicator">
           {file?.isDirty ? 'Unsaved' : 'Saved'}
         </span>
       </div>
 
-      {/* Editor body */}
-      <div className="editor-body" style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="md-editor-body" style={{ display: 'flex' }}>
         <div style={{ flex: 1, overflow: 'auto' }}>
           <CodeMirror
             value={content}
