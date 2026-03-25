@@ -23,16 +23,6 @@ function latLngToPercent(lat, lng, bounds) {
   return { x, y };
 }
 
-function svgClickToLatLng(e, containerEl, bounds) {
-  const rect = containerEl.getBoundingClientRect();
-  const px = (e.clientX - rect.left) / rect.width;
-  const py = (e.clientY - rect.top) / rect.height;
-  const { minLng, maxLng, minLat, maxLat } = bounds;
-  const lng = minLng + px * (maxLng - minLng);
-  const lat = maxLat - py * (maxLat - minLat);
-  return { lat: +lat.toFixed(1), lng: +lng.toFixed(1) };
-}
-
 // ── Compute cumulative state up to a scene index ─────────────────────────────
 function computeCumulativeState(scenes, upToIdx) {
   const state = { highlights: {}, labels: [], markers: [], arrows: [] };
@@ -50,7 +40,7 @@ function computeCumulativeState(scenes, upToIdx) {
 
 export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapClick, onRegionIds }) {
   const [svgText, setSvgText] = useState('');
-  const containerRef = useRef(null);
+  const svgWrapRef = useRef(null);
   const mapName = doc.map || 'world';
   const bounds = MAP_BOUNDS[mapName] || MAP_BOUNDS.world;
   const style = doc.style || {};
@@ -83,13 +73,11 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
     const landColor = style.landColor || '#5b8a72';
     const borderColor = style.borderColor || '#8fbca7';
 
-    // Replace path fills and strokes
     let processed = svgText;
-    // Set all paths to base style
     processed = processed.replace(/<path\b([^>]*)\bfill="[^"]*"/g, `<path$1fill="${landColor}"`);
     processed = processed.replace(/<path\b([^>]*)\bstroke="[^"]*"/g, `<path$1stroke="${borderColor}"`);
 
-    // Apply highlight overrides (global flag to handle duplicate IDs like MNL)
+    // Apply highlight overrides (global flag to handle duplicate IDs)
     for (const [regionId, color] of Object.entries(cumState.highlights)) {
       const re = new RegExp(`(<path\\b[^>]*\\bid="${regionId}"[^>]*\\bfill=")([^"]*)(")`, 'g');
       processed = processed.replace(re, `$1${color}$3`);
@@ -98,11 +86,19 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
     return processed;
   }, [svgText, style.landColor, style.borderColor, cumState.highlights]);
 
-  // ── Click handler ───────────────────────────────────────────────────────────
+  // ── Click handler — uses the actual SVG element for accurate coordinates ───
   const handleClick = useCallback((e) => {
-    if (!clickMode || !containerRef.current) return;
-    const { lat, lng } = svgClickToLatLng(e, containerRef.current, bounds);
-    onMapClick?.(lat, lng);
+    if (!clickMode || !svgWrapRef.current) return;
+    // Find the actual SVG element inside the wrapper
+    const svgEl = svgWrapRef.current.querySelector('svg');
+    if (!svgEl) return;
+    const rect = svgEl.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const { minLng, maxLng, minLat, maxLat } = bounds;
+    const lng = minLng + px * (maxLng - minLng);
+    const lat = maxLat - py * (maxLat - minLat);
+    onMapClick?.({ lat: +lat.toFixed(1), lng: +lng.toFixed(1) });
   }, [clickMode, bounds, onMapClick]);
 
   return (
@@ -116,81 +112,74 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
         </div>
       ) : (
         <div
-          ref={containerRef}
           className="mapvideo-svg-container"
           style={{ cursor: clickMode ? 'crosshair' : 'default' }}
           onClick={handleClick}
         >
-          {/* SVG map */}
-          <div
-            className="mapvideo-svg-inner"
-            dangerouslySetInnerHTML={{ __html: styledSvg }}
-          />
+          {/* SVG map + overlays wrapper — overlays positioned relative to this */}
+          <div ref={svgWrapRef} className="mapvideo-svg-wrap">
+            <div dangerouslySetInnerHTML={{ __html: styledSvg }} />
 
-          {/* Overlay: markers */}
-          {cumState.markers.map((m, i) => {
-            const pos = latLngToPercent(m.position.lat, m.position.lng, bounds);
-            return (
-              <div
-                key={`mk-${i}`}
-                className="mapvideo-overlay-marker"
-                style={{ left: `${pos.x}%`, top: `${pos.y}%`, background: m.color || style.highlightColor || '#e94560' }}
-              />
-            );
-          })}
-
-          {/* Overlay: labels */}
-          {cumState.labels.map((l, i) => {
-            const pos = latLngToPercent(l.position.lat, l.position.lng, bounds);
-            return (
-              <div
-                key={`lbl-${i}`}
-                className="mapvideo-overlay-label"
-                style={{ left: `${pos.x}%`, top: `${pos.y}%`, color: l.color || style.labelColor || '#ffffff' }}
-              >
-                {l.text}
-              </div>
-            );
-          })}
-
-          {/* Overlay: arrows */}
-          <svg className="mapvideo-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <defs>
-              <marker id="mv-arrowhead" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
-                <path d="M0,0 L6,2 L0,4" fill="currentColor" />
-              </marker>
-            </defs>
-            {cumState.arrows.map((a, i) => {
-              const from = latLngToPercent(a.from.lat, a.from.lng, bounds);
-              const to = latLngToPercent(a.to.lat, a.to.lng, bounds);
-              const color = a.color || style.highlightColor || '#e94560';
-              if (a.curved) {
-                const mx = (from.x + to.x) / 2;
-                const my = Math.min(from.y, to.y) - 8;
-                return (
-                  <path
-                    key={`arr-${i}`}
-                    d={`M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth="0.4"
-                    markerEnd="url(#mv-arrowhead)"
-                    style={{ color }}
-                  />
-                );
-              }
+            {/* Overlay: markers */}
+            {cumState.markers.map((m, i) => {
+              const pos = latLngToPercent(m.position.lat, m.position.lng, bounds);
               return (
-                <line
-                  key={`arr-${i}`}
-                  x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-                  stroke={color}
-                  strokeWidth="0.4"
-                  markerEnd="url(#mv-arrowhead)"
-                  style={{ color }}
+                <div
+                  key={`mk-${i}`}
+                  className="mapvideo-overlay-marker"
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, background: m.color || style.highlightColor || '#e94560' }}
                 />
               );
             })}
-          </svg>
+
+            {/* Overlay: labels */}
+            {cumState.labels.map((l, i) => {
+              const pos = latLngToPercent(l.position.lat, l.position.lng, bounds);
+              return (
+                <div
+                  key={`lbl-${i}`}
+                  className="mapvideo-overlay-label"
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, color: l.color || style.labelColor || '#ffffff' }}
+                >
+                  {l.text}
+                </div>
+              );
+            })}
+
+            {/* Overlay: arrows */}
+            <svg className="mapvideo-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <defs>
+                <marker id="mv-arrowhead" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
+                  <path d="M0,0 L6,2 L0,4" fill="currentColor" />
+                </marker>
+              </defs>
+              {cumState.arrows.map((a, i) => {
+                const from = latLngToPercent(a.from.lat, a.from.lng, bounds);
+                const to = latLngToPercent(a.to.lat, a.to.lng, bounds);
+                const color = a.color || style.highlightColor || '#e94560';
+                if (a.curved) {
+                  const mx = (from.x + to.x) / 2;
+                  const my = Math.min(from.y, to.y) - 8;
+                  return (
+                    <path
+                      key={`arr-${i}`}
+                      d={`M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`}
+                      fill="none" stroke={color} strokeWidth="0.4"
+                      markerEnd="url(#mv-arrowhead)" style={{ color }}
+                    />
+                  );
+                }
+                return (
+                  <line
+                    key={`arr-${i}`}
+                    x1={from.x} y1={from.y} x2={to.x} y2={to.y}
+                    stroke={color} strokeWidth="0.4"
+                    markerEnd="url(#mv-arrowhead)" style={{ color }}
+                  />
+                );
+              })}
+            </svg>
+          </div>
 
           {/* Click mode hint */}
           {clickMode && (

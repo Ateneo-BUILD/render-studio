@@ -264,7 +264,7 @@ export default function MapvideoEditor({ fileId }) {
   }, [doc, commitDoc]);
 
   // ── Click-to-place ──────────────────────────────────────────────────────────
-  const handleMapClick = useCallback((lat, lng) => {
+  const handleMapClick = useCallback(({ lat, lng }) => {
     if (!clickMode) return;
     const scene = doc.scenes[activeSceneIdx];
     if (!scene) return;
