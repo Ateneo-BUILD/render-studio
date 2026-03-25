@@ -843,6 +843,9 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push('');
   // ll() is now a method that reads the actual map object bounds at runtime
   // This guarantees labels align with the map regardless of SVG loading differences
+  // Match camera frame to map aspect ratio (with slight padding)
+  lines.push('        self.camera.frame.set_width(m.width * 1.1)');
+  lines.push('        self.camera.frame.set_height(m.height * 1.1)');
   lines.push(`        _ml = m.get_left()[0]`);
   lines.push(`        _mr = m.get_right()[0]`);
   lines.push(`        _mb = m.get_bottom()[1]`);
