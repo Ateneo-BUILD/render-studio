@@ -42,7 +42,7 @@ const TEMPLATES = {
     version: 1,
     title: 'Philippines Province Tour',
     map: 'philippines',
-    style: { bgColor: '#0a1628', landColor: '#1a365d', borderColor: '#2a4365', highlightColor: '#f6ad55', labelColor: '#ffffff' },
+    style: { bgColor: '#0f172a', landColor: '#6b9080', borderColor: '#a7c4b5', highlightColor: '#f6ad55', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'zoom', target: { lat: 14.6, lng: 121.0 }, scale: 0.4, duration: 1 },
@@ -60,7 +60,7 @@ const TEMPLATES = {
     version: 1,
     title: 'Manila to Tokyo Flight',
     map: 'world',
-    style: { bgColor: '#1a1a2e', landColor: '#16213e', borderColor: '#0f3460', highlightColor: '#e94560', labelColor: '#ffffff' },
+    style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#e94560', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'zoom', target: { lat: 25, lng: 130 }, scale: 0.3, duration: 1.5 },
@@ -77,7 +77,7 @@ const TEMPLATES = {
     version: 1,
     title: 'ASEAN Member States',
     map: 'asean',
-    style: { bgColor: '#0d1117', landColor: '#161b22', borderColor: '#30363d', highlightColor: '#58a6ff', labelColor: '#f0f6fc' },
+    style: { bgColor: '#0f172a', landColor: '#64748b', borderColor: '#94a3b8', highlightColor: '#58a6ff', labelColor: '#f0f6fc' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'highlight', regions: ['ID'], color: '#f97583', duration: 0.3 },
@@ -98,7 +98,7 @@ const TEMPLATES = {
     version: 1,
     title: 'Global Supply Chain',
     map: 'world',
-    style: { bgColor: '#1a1a2e', landColor: '#16213e', borderColor: '#0f3460', highlightColor: '#ffd60a', labelColor: '#ffffff' },
+    style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#ffd60a', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'marker', position: { lat: 31.2, lng: 121.5 }, duration: 0.3 },
@@ -117,7 +117,7 @@ const TEMPLATES = {
     version: 1,
     title: 'EU vs ASEAN',
     map: 'world',
-    style: { bgColor: '#0f0f23', landColor: '#1a1a3e', borderColor: '#2a2a5e', highlightColor: '#00d4aa', labelColor: '#ffffff' },
+    style: { bgColor: '#0f172a', landColor: '#64748b', borderColor: '#94a3b8', highlightColor: '#00d4aa', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'zoom', target: { lat: 48, lng: 15 }, scale: 0.35, duration: 1 },

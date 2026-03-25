@@ -61,7 +61,7 @@ const FILE_TEMPLATES = {
     version: 1,
     title: name.replace(/\.mapvideo$/, ''),
     map: 'world',
-    style: { bgColor: '#1a1a2e', landColor: '#16213e', borderColor: '#0f3460', highlightColor: '#e94560', labelColor: '#ffffff' },
+    style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#e94560', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'pause', duration: 2 },

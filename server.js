@@ -783,8 +783,8 @@ function buildSvgIndexMap(svgContent) {
 function compileMapvideoToManim(spec, regionIndex) {
   const style = spec.style || {};
   const bgColor   = style.bgColor || '#1a1a2e';
-  const landColor  = style.landColor || '#16213e';
-  const borderColor = style.borderColor || '#0f3460';
+  const landColor  = style.landColor || '#5b8a72';
+  const borderColor = style.borderColor || '#8fbca7';
   const hlColor    = style.highlightColor || '#e94560';
   const lblColor   = style.labelColor || '#ffffff';
   const mapFile    = (spec.map || 'world') + '.svg';
