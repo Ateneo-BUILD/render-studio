@@ -956,8 +956,9 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
 
   // Read SVG to build region index
   let regionIndex = {};
+  let svgContent = '';
   try {
-    const svgContent = await fsp.readFile(svgSrc, 'utf-8');
+    svgContent = await fsp.readFile(svgSrc, 'utf-8');
     regionIndex = buildSvgIndexMap(svgContent);
   } catch {
     return res.json({ ok: false, error: `Map "${mapName}" not found on server.` });
