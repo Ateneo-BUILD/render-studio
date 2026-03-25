@@ -925,32 +925,56 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
 
       case 'arrow': {
         const from = scene.from || { lat: 0, lng: 0 };
-        const to = scene.to || { lat: 0, lng: 0 };
+        const to   = scene.to   || { lat: 0, lng: 0 };
         const color = scene.color || hlColor;
-        const transport = scene.transport || 'arrow';
+        const transport  = scene.transport  || 'arrow';
+        const dashStyle  = scene.dashStyle  || 'solid';
+        const isDashed   = dashStyle === 'dashed';
+        const isDotted   = dashStyle === 'dotted';
+        const needsDash  = isDashed || isDotted;
+        const dashLen    = isDotted ? 0.07 : 0.18;
+        const dashRatio  = isDotted ? 0.25 : 0.5;
+        const numDashes  = isDotted ? 35 : 18;
+        const tipLen     = 0.12;   // smaller than the old 0.2
         const v = nextVar('arr');
 
-        // Create the path
+        const startPt = `ll(${from.lat}, ${from.lng})`;
+        const endPt   = `ll(${to.lat}, ${to.lng})`;
+
+        // ── Build the path ───────────────────────────────────────────────────
         if (scene.curved) {
-          lines.push(`        ${v} = ArcBetweenPoints(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), angle=TAU/4, color="${color}", stroke_width=3)`);
-          if (transport === 'arrow') lines.push(`        ${v}.add_tip(tip_length=0.2)`);
+          if (needsDash) {
+            lines.push(`        _arc_${v} = ArcBetweenPoints(${startPt}, ${endPt}, angle=TAU/4, color="${color}", stroke_width=3)`);
+            lines.push(`        ${v} = DashedVMobject(_arc_${v}, num_dashes=${numDashes}, dashed_ratio=${dashRatio})`);
+          } else {
+            lines.push(`        ${v} = ArcBetweenPoints(${startPt}, ${endPt}, angle=TAU/4, color="${color}", stroke_width=3)`);
+          }
+          if (transport === 'arrow') lines.push(`        ${v}.add_tip(tip_length=${tipLen})`);
         } else {
           if (transport === 'arrow') {
-            lines.push(`        ${v} = Arrow(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), color="${color}", buff=0.05, stroke_width=3)`);
+            if (needsDash) {
+              lines.push(`        ${v} = DashedLine(${startPt}, ${endPt}, color="${color}", buff=0, stroke_width=3, dash_length=${dashLen}, dashed_ratio=${dashRatio})`);
+              lines.push(`        ${v}.add_tip(tip_length=${tipLen})`);
+            } else {
+              lines.push(`        ${v} = Arrow(${startPt}, ${endPt}, color="${color}", buff=0, stroke_width=3, max_tip_length_to_length_ratio=0.12)`);
+            }
           } else {
-            lines.push(`        ${v} = Line(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), color="${color}", stroke_width=3)`);
+            if (needsDash) {
+              lines.push(`        ${v} = DashedLine(${startPt}, ${endPt}, color="${color}", stroke_width=3, dash_length=${dashLen}, dashed_ratio=${dashRatio})`);
+            } else {
+              lines.push(`        ${v} = Line(${startPt}, ${endPt}, color="${color}", stroke_width=3)`);
+            }
           }
         }
 
+        // ── Animate ──────────────────────────────────────────────────────────
         if (transport === 'arrow') {
-          // Classic arrow: draw the path
           lines.push(`        self.play(Create(${v}), run_time=${dur})`);
         } else {
-          // Transport: show dashed path, then animate icon along it
+          // Transport: faint path, then icon moves along it
           lines.push(`        ${v}.set_stroke(opacity=0.3)`);
           lines.push(`        self.add(${v})`);
           const iconVar = nextVar('trn');
-          // Use geometric shapes (emoji may not render in Manim)
           if (transport === 'airplane') {
             lines.push(`        ${iconVar} = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(0.12).rotate(-PI/2)`);
           } else if (transport === 'car') {
@@ -962,7 +986,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
           } else {
             lines.push(`        ${iconVar} = Dot(point=ORIGIN, color="${color}", radius=0.08)`);
           }
-          lines.push(`        ${iconVar}.move_to(ll(${from.lat}, ${from.lng}))`);
+          lines.push(`        ${iconVar}.move_to(${startPt})`);
           lines.push(`        self.play(MoveAlongPath(${iconVar}, ${v}), run_time=${dur})`);
         }
         break;

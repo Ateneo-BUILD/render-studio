@@ -125,7 +125,7 @@ export const SCENE_DEFAULTS = {
   zoom:      { type: 'zoom', target: { lat: 0, lng: 0 }, scale: 0.5, duration: 1.5 },
   highlight: { type: 'highlight', regions: [], color: '#e94560', duration: 0.5 },
   label:     { type: 'label', text: 'Label', position: { lat: 0, lng: 0 }, fontSize: 18, duration: 0.5 },
-  arrow:     { type: 'arrow', from: { lat: 0, lng: 0 }, to: { lat: 10, lng: 10 }, curved: true, color: '#e94560', transport: 'arrow', duration: 1.5 },
+  arrow:     { type: 'arrow', from: { lat: 0, lng: 0 }, to: { lat: 10, lng: 10 }, curved: true, color: '#e94560', transport: 'arrow', dashStyle: 'solid', duration: 1.5 },
   marker:    { type: 'marker', position: { lat: 0, lng: 0 }, color: '#e94560', icon: 'circle', label: '', duration: 0.3 },
   pause:     { type: 'pause', duration: 2 },
   fade_out:  { type: 'fade_out', duration: 1 },

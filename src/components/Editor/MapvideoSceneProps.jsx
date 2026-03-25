@@ -19,6 +19,12 @@ const TRANSPORT_TYPES = [
   { value: 'rocket', label: 'Rocket', icon: '🚀' },
 ];
 
+const DASH_STYLES = [
+  { value: 'solid',  label: '─────  Solid' },
+  { value: 'dashed', label: '- - -  Dashed' },
+  { value: 'dotted', label: '· · ·  Dotted' },
+];
+
 const MARKER_ICONS = [
   { value: 'circle', label: 'Circle', icon: '●' },
   { value: 'pin', label: 'Pin', icon: '📍' },
@@ -263,6 +269,14 @@ export default function MapvideoSceneProps({
             <input type="checkbox" checked={scene.curved ?? true}
               onChange={(e) => update({ curved: e.target.checked })}
             />
+          </PropRow>
+          <PropRow label="Line">
+            <select className="slides-prop-input"
+              value={scene.dashStyle || 'solid'}
+              onChange={(e) => update({ dashStyle: e.target.value })}
+            >
+              {DASH_STYLES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+            </select>
           </PropRow>
           <PropRow label="Color">
             <input type="color" className="slides-color-input"

@@ -293,27 +293,35 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
             <svg className="mapvideo-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none"
               style={{ pointerEvents: 'none' }}>
               <defs>
-                <marker id="mv-arrowhead" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
-                  <path d="M0,0 L6,2 L0,4" fill="currentColor" />
+                {/* Smaller filled triangle arrowhead; orient="auto" aligns it to the path tangent */}
+                <marker id="mv-arrowhead" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto">
+                  <path d="M0,0 L4,2 L0,4 Z" fill="currentColor" />
                 </marker>
               </defs>
               {cumState.arrows.map((a, i) => {
                 const from = latLngToPercent(a.from.lat, a.from.lng, bounds, viewBoxInfo);
                 const to = latLngToPercent(a.to.lat, a.to.lng, bounds, viewBoxInfo);
                 const color = a.color || style.highlightColor || '#e94560';
+                const showArrow = (a.transport || 'arrow') === 'arrow';
+                const dash = a.dashStyle || 'solid';
+                const dashArray = dash === 'dotted' ? '0.4 1.2' : dash === 'dashed' ? '2.5 1.5' : undefined;
                 if (a.curved) {
                   const mx = (from.x + to.x) / 2;
                   const my = Math.min(from.y, to.y) - 8;
                   return (
                     <path key={`arr-${i}`} d={`M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`}
                       fill="none" stroke={color} strokeWidth="0.4"
-                      markerEnd="url(#mv-arrowhead)" style={{ color }} />
+                      strokeDasharray={dashArray}
+                      markerEnd={showArrow ? 'url(#mv-arrowhead)' : undefined}
+                      style={{ color }} />
                   );
                 }
                 return (
                   <line key={`arr-${i}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y}
                     stroke={color} strokeWidth="0.4"
-                    markerEnd="url(#mv-arrowhead)" style={{ color }} />
+                    strokeDasharray={dashArray}
+                    markerEnd={showArrow ? 'url(#mv-arrowhead)' : undefined}
+                    style={{ color }} />
                 );
               })}
             </svg>
