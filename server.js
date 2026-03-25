@@ -841,8 +841,16 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push(`            s.set_fill("${landColor}", opacity=1)`);
   lines.push(`            s.set_stroke("${borderColor}", width=0.5)`);
   lines.push('');
-  // ll() is now a method that reads the actual map object bounds at runtime
-  // This guarantees labels align with the map regardless of SVG loading differences
+  // Define ll() first — reads actual map bounds at runtime
+  lines.push(`        _ml = m.get_left()[0]`);
+  lines.push(`        _mr = m.get_right()[0]`);
+  lines.push(`        _mb = m.get_bottom()[1]`);
+  lines.push(`        _mt = m.get_top()[1]`);
+  lines.push(`        def ll(lat, lng):`);
+  lines.push(`            x = _ml + ((lng - ${minLng}) / ${(maxLng - minLng).toFixed(6)}) * (_mr - _ml)`);
+  lines.push(`            y = _mb + ((lat - ${minLat}) / ${(maxLat - minLat).toFixed(6)}) * (_mt - _mb)`);
+  lines.push(`            return np.array([x, y, 0])`);
+  lines.push('');
   // Frame camera on the map bounds area (not the full SVG which may include context countries)
   lines.push(`        _bounds_bl = ll(${minLat}, ${minLng})`);
   lines.push(`        _bounds_tr = ll(${maxLat}, ${maxLng})`);
@@ -852,14 +860,6 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push('        self.camera.frame.set_width(_bw * 1.15)');
   lines.push('        self.camera.frame.set_height(_bh * 1.15)');
   lines.push('        self.camera.frame.move_to(_bc)');
-  lines.push(`        _ml = m.get_left()[0]`);
-  lines.push(`        _mr = m.get_right()[0]`);
-  lines.push(`        _mb = m.get_bottom()[1]`);
-  lines.push(`        _mt = m.get_top()[1]`);
-  lines.push(`        def ll(lat, lng):`);
-  lines.push(`            x = _ml + ((lng - ${minLng}) / ${(maxLng - minLng).toFixed(6)}) * (_mr - _ml)`);
-  lines.push(`            y = _mb + ((lat - ${minLat}) / ${(maxLat - minLat).toFixed(6)}) * (_mt - _mb)`);
-  lines.push(`            return np.array([x, y, 0])`);
   lines.push('');
 
   // Track created objects for fade_out
