@@ -256,7 +256,31 @@ export default function MapvideoEditor({ fileId }) {
   }, [doc, commitDoc]);
 
   const updateScene = useCallback((idx, patch) => {
-    const scenes = doc.scenes.map((s, i) => i === idx ? { ...s, ...patch } : s);
+    const current = doc.scenes[idx];
+    let scenes = doc.scenes.map((s, i) => i === idx ? { ...s, ...patch } : s);
+
+    // When a zoom target moves, shift all subsequent position-bearing scenes by the same delta
+    if (current.type === 'zoom' && patch.target && current.target) {
+      const dLat = patch.target.lat - current.target.lat;
+      const dLng = patch.target.lng - current.target.lng;
+      if (dLat !== 0 || dLng !== 0) {
+        // Find the next zoom scene (if any) — only shift scenes between this zoom and the next
+        let endIdx = scenes.length;
+        for (let i = idx + 1; i < scenes.length; i++) {
+          if (scenes[i].type === 'zoom') { endIdx = i; break; }
+        }
+        scenes = scenes.map((s, i) => {
+          if (i <= idx || i >= endIdx) return s;
+          const copy = { ...s };
+          if (copy.position) copy.position = { lat: copy.position.lat + dLat, lng: copy.position.lng + dLng };
+          if (copy.target) copy.target = { lat: copy.target.lat + dLat, lng: copy.target.lng + dLng };
+          if (copy.from) copy.from = { lat: copy.from.lat + dLat, lng: copy.from.lng + dLng };
+          if (copy.to) copy.to = { lat: copy.to.lat + dLat, lng: copy.to.lng + dLng };
+          return copy;
+        });
+      }
+    }
+
     commitDoc({ ...doc, scenes });
   }, [doc, commitDoc]);
 
