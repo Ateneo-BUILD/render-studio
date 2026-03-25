@@ -34,7 +34,7 @@ const FORMATS = {
   manim:     [['source','Source (.py)']],
   notebook:  [['pdf','PDF'],['source','Source (.notebook)']],
   rslides:   [['pdf','PDF'],['pptx','PowerPoint'],['png','PNG (current slide)'],['source','Source (.rslides)']],
-  mapvideo:  [['source','Source (.mapvideo)']],
+  mapvideo:  [['gif','GIF'],['source','Source (.mapvideo)']],
 };
 
 // ── Print CSS for SVG-based types ─────────────────────────────────────────────
@@ -563,6 +563,19 @@ export default function ExportMenu({ ext, content, filename, projectId }) {
             downloadText(doc, `${baseName}.html`, 'text/html;charset=utf-8');
           } else if (ext === 'reveal') {
             downloadText(buildRevealHtml(content), `${baseName}.html`, 'text/html;charset=utf-8');
+          }
+          break;
+        }
+
+        // ── GIF (mapvideo rendered animation) ──────────────────────────────
+        case 'gif': {
+          const gifImg = document.querySelector('.manim-output img[src$=".gif"]');
+          if (gifImg?.src) {
+            const r = await fetch(gifImg.src);
+            const blob = await r.blob();
+            downloadBlob(blob, `${baseName}.gif`);
+          } else {
+            alert('No rendered GIF found — click Render first.');
           }
           break;
         }
