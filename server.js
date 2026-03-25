@@ -786,24 +786,48 @@ function buildSvgIndexMap(svgContent) {
   return map;
 }
 
+// Map bounds matching SVG generation (2% padding each side) — must stay in sync with client
+const MAP_BOUNDS_SERVER = {
+  world:       { minLng: -187.20, minLat: -93.47, maxLng: 187.20, maxLat: 87.12 },
+  philippines: { minLng: 115.76,  minLat: 3.66,   maxLng: 128.24, maxLat: 21.34 },
+  asean:       { minLng: 88.90,   minLat: -15.90, maxLng: 146.10, maxLat: 30.90 },
+  asia:        { minLng: 21.90,   minLat: -16.80, maxLng: 183.10, maxLat: 76.80 },
+  europe:      { minLng: -26.40,  minLat: 33.24,  maxLng: 46.40,  maxLat: 72.76 },
+};
+
 /**
  * Compile a .mapvideo JSON spec into a Manim Python script string.
  */
-function compileMapvideoToManim(spec, regionIndex) {
+function compileMapvideoToManim(spec, regionIndex, svgContent) {
   const style = spec.style || {};
   const bgColor   = style.bgColor || '#1a1a2e';
   const landColor  = style.landColor || '#5b8a72';
   const borderColor = style.borderColor || '#8fbca7';
   const hlColor    = style.highlightColor || '#e94560';
   const lblColor   = style.labelColor || '#ffffff';
-  const mapFile    = (spec.map || 'world') + '.svg';
+  const mapName    = (spec.map || 'world').replace(/[^a-z0-9_-]/gi, '');
+  const mapFile    = mapName + '.svg';
+
+  // Extract SVG dimensions from the actual SVG file
+  const vbMatch = svgContent?.match(/viewBox="[^"]*\s+[^"]*\s+([0-9.]+)\s+([0-9.]+)"/);
+  const svgW = vbMatch ? parseFloat(vbMatch[1]) : 800;
+  const svgH = vbMatch ? parseFloat(vbMatch[2]) : 600;
+
+  // Use map-specific bounds so ll() coordinates match the SVG content
+  const bounds = MAP_BOUNDS_SERVER[mapName] || MAP_BOUNDS_SERVER.world;
+  const { minLng, maxLng, minLat, maxLat } = bounds;
+  const manim_width  = 14.2;
+  const manim_height = manim_width * (svgH / svgW);
 
   const lines = [];
   lines.push('from manim import *');
   lines.push('import numpy as np');
   lines.push('');
-  lines.push('def ll(lat, lng):');
-  lines.push('    return np.array([(lng / 180) * 7.1, (lat / 90) * 4.0, 0])');
+  // ll() converts lat/lng to Manim scene coordinates matching the SVG map
+  lines.push(`def ll(lat, lng):`);
+  lines.push(`    x = ((lng - ${minLng}) / ${maxLng - minLng} - 0.5) * ${manim_width.toFixed(4)}`);
+  lines.push(`    y = ((lat - ${minLat}) / ${maxLat - minLat} - 0.5) * ${manim_height.toFixed(4)}`);
+  lines.push(`    return np.array([x, y, 0])`);
   lines.push('');
   lines.push(`REGION_INDEX = ${JSON.stringify(regionIndex)}`);
   lines.push('');
@@ -939,7 +963,7 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
     return res.json({ ok: false, error: `Map "${mapName}" not found on server.` });
   }
 
-  const pythonCode = compileMapvideoToManim(parsed, regionIndex);
+  const pythonCode = compileMapvideoToManim(parsed, regionIndex, svgContent);
   const id = randomUUID();
   const tmpDir = path.join(os.tmpdir(), `rs-mapvideo-${id}`);
   await fsp.mkdir(tmpDir, { recursive: true });

@@ -1,14 +1,9 @@
 /**
  * MapvideoCanvas — Interactive SVG map with overlays for .mapvideo editor.
- *
- * Loads the SVG map, applies styling, shows cumulative state (highlights,
- * labels, markers, arrows), and supports click-to-place.
  */
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
-// ── Map bounds (equirectangular projection) ──────────────────────────────────
-// Actual padded bounds matching the SVG generation (2% padding on each side)
 const MAP_BOUNDS = {
   world:       { minLng: -187.20, minLat: -93.47, maxLng: 187.20, maxLat: 87.12 },
   philippines: { minLng: 115.76,  minLat: 3.66,   maxLng: 128.24, maxLat: 21.34 },
@@ -17,29 +12,20 @@ const MAP_BOUNDS = {
   europe:      { minLng: -26.40,  minLat: 33.24,  maxLng: 46.40,  maxLat: 72.76 },
 };
 
-/**
- * Convert lat/lng to percentage position within the current visible SVG area.
- * When zoomed, viewBox changes so we need to map through SVG coordinates.
- * @param {object} viewBoxInfo - { vbX, vbY, vbW, vbH, fullW, fullH } or null for no zoom
- */
 function latLngToPercent(lat, lng, bounds, viewBoxInfo) {
   const { minLng, maxLng, minLat, maxLat } = bounds;
   if (!viewBoxInfo) {
-    const x = ((lng - minLng) / (maxLng - minLng)) * 100;
-    const y = ((maxLat - lat) / (maxLat - minLat)) * 100;
-    return { x, y };
+    return {
+      x: ((lng - minLng) / (maxLng - minLng)) * 100,
+      y: ((maxLat - lat) / (maxLat - minLat)) * 100,
+    };
   }
   const { vbX, vbY, vbW, vbH, fullW, fullH } = viewBoxInfo;
-  // lat/lng → full SVG coordinate
   const svgX = ((lng - minLng) / (maxLng - minLng)) * fullW;
   const svgY = ((maxLat - lat) / (maxLat - minLat)) * fullH;
-  // SVG coordinate → percentage within current viewBox
-  const x = ((svgX - vbX) / vbW) * 100;
-  const y = ((svgY - vbY) / vbH) * 100;
-  return { x, y };
+  return { x: ((svgX - vbX) / vbW) * 100, y: ((svgY - vbY) / vbH) * 100 };
 }
 
-// ── Compute cumulative state up to a scene index ─────────────────────────────
 function computeCumulativeState(scenes, upToIdx) {
   const state = { highlights: {}, labels: [], markers: [], arrows: [], zoom: null };
   for (let i = 0; i <= upToIdx && i < scenes.length; i++) {
@@ -55,168 +41,243 @@ function computeCumulativeState(scenes, upToIdx) {
   return state;
 }
 
+function computeZoomViewBox(zoom, bounds, fullW, fullH) {
+  const scale = Math.max(0.05, Math.min(1, zoom.scale || 1));
+  const { lat, lng } = zoom.target;
+  const { minLng, maxLng, minLat, maxLat } = bounds;
+  const cx = ((lng - minLng) / (maxLng - minLng)) * fullW;
+  const cy = ((maxLat - lat) / (maxLat - minLat)) * fullH;
+  const vbW = fullW * scale;
+  const vbH = fullH * scale;
+  const baseX = Math.max(0, Math.min(fullW - vbW, cx - vbW / 2));
+  const baseY = Math.max(0, Math.min(fullH - vbH, cy - vbH / 2));
+  return { baseX, baseY, vbW, vbH, fullW, fullH };
+}
+
 export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapClick, onRegionIds }) {
   const [svgText, setSvgText] = useState('');
+  const [panOffset, setPanOffset] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+
   const svgWrapRef = useRef(null);
+  const containerRef = useRef(null);
+  const panOffsetRef = useRef(null);
+  const zoomVbRef = useRef(null);
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, moved: false });
+
   const mapName = doc.map || 'world';
   const bounds = MAP_BOUNDS[mapName] || MAP_BOUNDS.world;
   const style = doc.style || {};
 
-  // ── Load SVG ────────────────────────────────────────────────────────────────
+  // ── Load SVG ─────────────────────────────────────────────────────────────────
   useEffect(() => {
     setSvgText('');
     fetch(`/api/mapvideo/map/${mapName}`)
       .then(r => r.ok ? r.text() : '')
       .then(text => {
         setSvgText(text);
-        // Extract unique region IDs from paths
         const idSet = new Set();
-        const re = /\bid="([^"]+)"/g;
-        let m;
+        const re = /\bid="([^"]+)"/g; let m;
         while ((m = re.exec(text)) !== null) idSet.add(m[1]);
         onRegionIds?.([...idSet].sort());
       })
       .catch(() => setSvgText(''));
   }, [mapName, onRegionIds]);
 
-  // ── Process SVG: apply styles + highlights ──────────────────────────────────
+  // Reset pan when switching to a different scene
+  useEffect(() => {
+    panOffsetRef.current = null;
+    setPanOffset(null);
+  }, [activeSceneIdx]);
+
   const cumState = useMemo(
     () => computeCumulativeState(doc.scenes || [], activeSceneIdx),
     [doc.scenes, activeSceneIdx],
   );
 
+  // Keep zoom viewport dims in a ref for the drag handler
+  useEffect(() => {
+    if (!cumState.zoom?.target || !svgText) { zoomVbRef.current = null; return; }
+    const origVb = svgText.match(/viewBox="([^"]*)"/)?.[1];
+    if (!origVb) { zoomVbRef.current = null; return; }
+    const [, , fullW, fullH] = origVb.split(/\s+/).map(Number);
+    zoomVbRef.current = computeZoomViewBox(cumState.zoom, bounds, fullW, fullH);
+  }, [cumState.zoom, svgText, bounds]);
+
+  // ── SVG string: styles + highlights + zoom/pan viewBox ───────────────────────
+  // panOffset state is in deps so this re-runs after drag ends (to sync final position)
   const styledSvg = useMemo(() => {
     if (!svgText) return '';
     const landColor = style.landColor || '#5b8a72';
     const borderColor = style.borderColor || '#8fbca7';
+    let processed = svgText
+      .replace(/<path\b([^>]*)\bfill="[^"]*"/g, `<path$1fill="${landColor}"`)
+      .replace(/<path\b([^>]*)\bstroke="[^"]*"/g, `<path$1stroke="${borderColor}"`);
 
-    let processed = svgText;
-    processed = processed.replace(/<path\b([^>]*)\bfill="[^"]*"/g, `<path$1fill="${landColor}"`);
-    processed = processed.replace(/<path\b([^>]*)\bstroke="[^"]*"/g, `<path$1stroke="${borderColor}"`);
-
-    // Apply highlight overrides (global flag to handle duplicate IDs)
     for (const [regionId, color] of Object.entries(cumState.highlights)) {
       const re = new RegExp(`(<path\\b[^>]*\\bid="${regionId}"[^>]*\\bfill=")([^"]*)(")`, 'g');
       processed = processed.replace(re, `$1${color}$3`);
     }
 
-    // Apply zoom by adjusting viewBox
-    if (cumState.zoom && cumState.zoom.target) {
+    if (cumState.zoom?.target) {
       const vbMatch = processed.match(/viewBox="([^"]*)"/);
       if (vbMatch) {
-        const [, vb] = vbMatch;
-        const [, , origW, origH] = vb.split(/\s+/).map(Number);
-        const scale = Math.max(0.05, Math.min(1, cumState.zoom.scale || 1));
-        const { lat, lng } = cumState.zoom.target;
-        // Convert lat/lng to SVG coordinates
-        const { minLng, maxLng, minLat, maxLat } = bounds;
-        const cx = ((lng - minLng) / (maxLng - minLng)) * origW;
-        const cy = ((maxLat - lat) / (maxLat - minLat)) * origH;
-        const newW = origW * scale;
-        const newH = origH * scale;
-        const newX = Math.max(0, Math.min(origW - newW, cx - newW / 2));
-        const newY = Math.max(0, Math.min(origH - newH, cy - newH / 2));
+        const [, , origW, origH] = vbMatch[1].split(/\s+/).map(Number);
+        const { baseX, baseY, vbW, vbH } = computeZoomViewBox(cumState.zoom, bounds, origW, origH);
+        const po = panOffsetRef.current;
+        const vbX = po !== null ? Math.max(0, Math.min(origW - vbW, po.x)) : baseX;
+        const vbY = po !== null ? Math.max(0, Math.min(origH - vbH, po.y)) : baseY;
         processed = processed.replace(
           /viewBox="[^"]*"/,
-          `viewBox="${newX.toFixed(1)} ${newY.toFixed(1)} ${newW.toFixed(1)} ${newH.toFixed(1)}"`
+          `viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}"`
         );
       }
     }
-
     return processed;
-  }, [svgText, style.landColor, style.borderColor, cumState.highlights, cumState.zoom, bounds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [svgText, style.landColor, style.borderColor, cumState.highlights, cumState.zoom, bounds, panOffset]);
 
-  // Compute viewBox info for overlay positioning
+  // Overlay positioning — updated after drag ends (panOffset state)
   const viewBoxInfo = useMemo(() => {
     if (!cumState.zoom?.target || !svgText) return null;
     const origVb = svgText.match(/viewBox="([^"]*)"/)?.[1];
     if (!origVb) return null;
     const [, , fullW, fullH] = origVb.split(/\s+/).map(Number);
-    const scale = Math.max(0.05, Math.min(1, cumState.zoom.scale || 1));
-    const { lat, lng } = cumState.zoom.target;
-    const { minLng, maxLng, minLat, maxLat } = bounds;
-    const cx = ((lng - minLng) / (maxLng - minLng)) * fullW;
-    const cy = ((maxLat - lat) / (maxLat - minLat)) * fullH;
-    const vbW = fullW * scale;
-    const vbH = fullH * scale;
-    const vbX = Math.max(0, Math.min(fullW - vbW, cx - vbW / 2));
-    const vbY = Math.max(0, Math.min(fullH - vbH, cy - vbH / 2));
+    const { baseX, baseY, vbW, vbH } = computeZoomViewBox(cumState.zoom, bounds, fullW, fullH);
+    const po = panOffsetRef.current;
+    const vbX = po !== null ? Math.max(0, Math.min(fullW - vbW, po.x)) : baseX;
+    const vbY = po !== null ? Math.max(0, Math.min(fullH - vbH, po.y)) : baseY;
     return { vbX, vbY, vbW, vbH, fullW, fullH };
-  }, [cumState.zoom, svgText, bounds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cumState.zoom, svgText, bounds, panOffset]);
 
-  // ── Click handler — reads the current viewBox for accurate coordinates ─────
+  // ── Drag-to-pan: attach document listeners from mousedown ───────────────────
+  // This is the traditional, most reliable drag pattern.
+  const handleMouseDown = useCallback((e) => {
+    if (e.button !== 0 || clickMode) return;
+    const zv = zoomVbRef.current;
+    if (!zv) {
+      console.log('[PAN] no zoom — pan disabled');
+      return;
+    }
+    const svgEl = svgWrapRef.current?.querySelector('svg');
+    if (!svgEl) { console.log('[PAN] no svgEl'); return; }
+
+    console.log('[PAN] mousedown — starting drag');
+    const drag = { startX: e.clientX, startY: e.clientY, moved: false };
+    e.preventDefault(); // prevent text selection during drag
+
+    const onMove = (me) => {
+      const dx = me.clientX - drag.startX;
+      const dy = me.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (!drag.moved) { drag.moved = true; setIsDragging(true); }
+      const svgDx = (dx / rect.width) * zv.vbW;
+      const svgDy = (dy / rect.height) * zv.vbH;
+      const cur = panOffsetRef.current ?? { x: zv.baseX, y: zv.baseY };
+      const newX = Math.max(0, Math.min(zv.fullW - zv.vbW, cur.x - svgDx));
+      const newY = Math.max(0, Math.min(zv.fullH - zv.vbH, cur.y - svgDy));
+      panOffsetRef.current = { x: newX, y: newY };
+      svgEl.setAttribute('viewBox', `${newX.toFixed(1)} ${newY.toFixed(1)} ${zv.vbW.toFixed(1)} ${zv.vbH.toFixed(1)}`);
+      drag.startX = me.clientX;
+      drag.startY = me.clientY;
+    };
+
+    const onUp = () => {
+      console.log('[PAN] mouseup — moved:', drag.moved);
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      dragRef.current.moved = drag.moved;
+      setIsDragging(false);
+      if (drag.moved && panOffsetRef.current) {
+        setPanOffset({ ...panOffsetRef.current });
+      }
+    };
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [clickMode]);
+
+  // ── Click-to-place ───────────────────────────────────────────────────────────
   const handleClick = useCallback((e) => {
+    // Was this a drag? Suppress click.
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      return;
+    }
+    dragRef.current.moved = false;
     if (!clickMode || !svgWrapRef.current) return;
+
     const svgEl = svgWrapRef.current.querySelector('svg');
     if (!svgEl) return;
     const rect = svgEl.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
 
-    // Read current viewBox (may be zoomed) to get the visible SVG coordinate range
+    // Read the LIVE viewBox (may have been panned via direct DOM setAttribute)
     const vb = svgEl.getAttribute('viewBox');
     const origVb = svgText.match(/viewBox="([^"]*)"/)?.[1];
     if (!vb || !origVb) return;
-    const [vbX, vbY, vbW, vbH] = vb.split(/\s+/).map(Number);
+    const [vbX, vbY, vbW] = vb.split(/\s+/).map(Number);
     const [, , fullW, fullH] = origVb.split(/\s+/).map(Number);
+    const vbH = vb.split(/\s+/).map(Number)[3];
     const { minLng, maxLng, minLat, maxLat } = bounds;
 
-    // Map click pixel → SVG coordinate in current viewBox
     const svgX = vbX + px * vbW;
     const svgY = vbY + py * vbH;
-    // Map SVG coordinate → lat/lng using full SVG dimensions and bounds
     const lng = minLng + (svgX / fullW) * (maxLng - minLng);
     const lat = maxLat - (svgY / fullH) * (maxLat - minLat);
+
+    // Lock the current view position so updating the zoom target doesn't jump the map
+    const currentVb = svgEl.getAttribute('viewBox').split(/\s+/).map(Number);
+    panOffsetRef.current = { x: currentVb[0], y: currentVb[1] };
+    setPanOffset({ x: currentVb[0], y: currentVb[1] });
+
     onMapClick?.({ lat: +lat.toFixed(1), lng: +lng.toFixed(1) });
   }, [clickMode, bounds, onMapClick, svgText]);
 
+  const isZoomed = !!cumState.zoom?.target;
+  const cursor = clickMode ? 'crosshair' : isZoomed ? (isDragging ? 'grabbing' : 'grab') : 'default';
+
   return (
-    <div
-      className="mapvideo-canvas-area"
-      style={{ background: style.bgColor || '#0f172a' }}
-    >
+    <div className="mapvideo-canvas-area" style={{ background: style.bgColor || '#0f172a' }}>
       {!svgText ? (
         <div style={{ color: 'var(--color-dim)', fontSize: 12, textAlign: 'center', paddingTop: 40 }}>
           Loading map...
         </div>
       ) : (
         <div
+          ref={containerRef}
           className="mapvideo-svg-container"
-          style={{ cursor: clickMode ? 'crosshair' : 'default' }}
+          style={{ cursor, userSelect: 'none' }}
           onClick={handleClick}
+          onMouseDown={handleMouseDown}
         >
-          {/* SVG map + overlays wrapper — overlays positioned relative to this */}
           <div ref={svgWrapRef} className="mapvideo-svg-wrap">
             <div dangerouslySetInnerHTML={{ __html: styledSvg }} />
 
-            {/* Overlay: markers */}
             {cumState.markers.map((m, i) => {
               const pos = latLngToPercent(m.position.lat, m.position.lng, bounds, viewBoxInfo);
               return (
-                <div
-                  key={`mk-${i}`}
-                  className="mapvideo-overlay-marker"
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, background: m.color || style.highlightColor || '#e94560' }}
-                />
+                <div key={`mk-${i}`} className="mapvideo-overlay-marker"
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, background: m.color || style.highlightColor || '#e94560' }} />
               );
             })}
 
-            {/* Overlay: labels */}
             {cumState.labels.map((l, i) => {
               const pos = latLngToPercent(l.position.lat, l.position.lng, bounds, viewBoxInfo);
               return (
-                <div
-                  key={`lbl-${i}`}
-                  className="mapvideo-overlay-label"
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, color: l.color || style.labelColor || '#ffffff' }}
-                >
+                <div key={`lbl-${i}`} className="mapvideo-overlay-label"
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, color: l.color || style.labelColor || '#ffffff' }}>
                   {l.text}
                 </div>
               );
             })}
 
-            {/* Overlay: arrows */}
-            <svg className="mapvideo-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <svg className="mapvideo-overlay-svg" viewBox="0 0 100 100" preserveAspectRatio="none"
+              style={{ pointerEvents: 'none' }}>
               <defs>
                 <marker id="mv-arrowhead" markerWidth="6" markerHeight="4" refX="5" refY="2" orient="auto">
                   <path d="M0,0 L6,2 L0,4" fill="currentColor" />
@@ -230,27 +291,20 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
                   const mx = (from.x + to.x) / 2;
                   const my = Math.min(from.y, to.y) - 8;
                   return (
-                    <path
-                      key={`arr-${i}`}
-                      d={`M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`}
+                    <path key={`arr-${i}`} d={`M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`}
                       fill="none" stroke={color} strokeWidth="0.4"
-                      markerEnd="url(#mv-arrowhead)" style={{ color }}
-                    />
+                      markerEnd="url(#mv-arrowhead)" style={{ color }} />
                   );
                 }
                 return (
-                  <line
-                    key={`arr-${i}`}
-                    x1={from.x} y1={from.y} x2={to.x} y2={to.y}
+                  <line key={`arr-${i}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y}
                     stroke={color} strokeWidth="0.4"
-                    markerEnd="url(#mv-arrowhead)" style={{ color }}
-                  />
+                    markerEnd="url(#mv-arrowhead)" style={{ color }} />
                 );
               })}
             </svg>
           </div>
 
-          {/* Click mode hint */}
           {clickMode && (
             <div className="mapvideo-click-hint">
               Click on the map to set {clickMode} position
