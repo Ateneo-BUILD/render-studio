@@ -846,8 +846,6 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push(`            y = _mb + ((lat - ${minLat}) / ${(maxLat - minLat).toFixed(6)}) * (_mt - _mb)`);
   lines.push(`            return np.array([x, y, 0])`);
   lines.push('');
-  // Frame camera on the map bounds area, respecting output aspect ratio
-  // No camera manipulation — default 14.2 x 8.0 frame at ORIGIN
   lines.push('');
 
   // Track created objects for fade_out
@@ -1035,9 +1033,20 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
   const tmpDir = path.join(os.tmpdir(), `rs-mapvideo-${id}`);
   await fsp.mkdir(tmpDir, { recursive: true });
 
-  // Copy SVG map into tmpDir so Manim can access it
+  // Inject a transparent viewBox-sized rect into the SVG so Manim's bounding box
+  // matches the viewBox exactly (not just the path extents). This is critical because
+  // the editor positions labels as percentages of the viewBox, so Manim must use
+  // the same coordinate space.
   try {
-    await fsp.copyFile(svgSrc, path.join(tmpDir, `${mapName}.svg`));
+    let modifiedSvg = svgContent;
+    const vbFull = svgContent.match(/viewBox="([^"]*)"/);
+    if (vbFull) {
+      const [vbMinX, vbMinY, vbW, vbH] = vbFull[1].split(/[\s,]+/).map(Number);
+      const rect = `<rect x="${vbMinX}" y="${vbMinY}" width="${vbW}" height="${vbH}" fill="none" stroke="none" opacity="0"/>`;
+      // Insert right after the opening <svg ...> tag
+      modifiedSvg = modifiedSvg.replace(/(<svg[^>]*>)/, `$1\n${rect}`);
+    }
+    await fsp.writeFile(path.join(tmpDir, `${mapName}.svg`), modifiedSvg);
   } catch {
     await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
     return res.json({ ok: false, error: `Could not copy map "${mapName}".` });
