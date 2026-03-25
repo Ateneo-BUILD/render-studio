@@ -1,20 +1,22 @@
 /**
- * MapvideoEditor — JSON scene editor for .mapvideo files.
+ * MapvideoEditor — Visual storyboard editor for .mapvideo files.
  *
- * Same pattern as ChartEditor/ManimEditor: CodeMirror JSON editor with
- * template dropdown, AI generation panel, and save indicator.
+ * 3-panel layout: Timeline (left) | Interactive Map (center) | Properties (right)
+ * Toolbar with title, templates, AI, undo/redo.
+ * Underlying JSON format unchanged — compiles to Manim via backend.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
-import { json } from '@codemirror/lang-json';
-import { dracula } from '@uiw/codemirror-theme-dracula';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import useStore from '../../store/index.js';
-import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
+import { useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import MapvideoTimeline from './MapvideoTimeline.jsx';
+import MapvideoCanvas from './MapvideoCanvas.jsx';
+import MapvideoSceneProps from './MapvideoSceneProps.jsx';
 
+// ── AI hint ───────────────────────────────────────────────────────────────────
 const AI_SYSTEM_HINT = `You are generating a .mapvideo JSON spec for an animated map explainer video.
 Output ONLY valid JSON — no explanations, no markdown fences.
 The JSON must have: version (1), title, map (one of: world, philippines, asean, asia, europe),
@@ -36,12 +38,9 @@ Available maps: world (all countries), philippines (provinces), asean (SE Asia),
 Scale: 1.0 = full view, 0.3 = zoomed in, 0.1 = very zoomed in.`;
 
 // ── Templates ─────────────────────────────────────────────────────────────────
-
 const TEMPLATES = {
   'Philippines Province Tour': JSON.stringify({
-    version: 1,
-    title: 'Philippines Province Tour',
-    map: 'philippines',
+    version: 1, title: 'Philippines Province Tour', map: 'philippines',
     style: { bgColor: '#0f172a', landColor: '#6b9080', borderColor: '#a7c4b5', highlightColor: '#f6ad55', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
@@ -55,11 +54,8 @@ const TEMPLATES = {
       { type: 'pause', duration: 2 },
     ],
   }, null, 2),
-
   'Global Flight Route': JSON.stringify({
-    version: 1,
-    title: 'Manila to Tokyo Flight',
-    map: 'world',
+    version: 1, title: 'Manila to Tokyo Flight', map: 'world',
     style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#e94560', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
@@ -72,18 +68,13 @@ const TEMPLATES = {
       { type: 'pause', duration: 2 },
     ],
   }, null, 2),
-
   'ASEAN Trade Overview': JSON.stringify({
-    version: 1,
-    title: 'ASEAN Member States',
-    map: 'asean',
+    version: 1, title: 'ASEAN Member States', map: 'asean',
     style: { bgColor: '#0f172a', landColor: '#64748b', borderColor: '#94a3b8', highlightColor: '#58a6ff', labelColor: '#f0f6fc' },
     scenes: [
       { type: 'show_map', duration: 1 },
       { type: 'highlight', regions: ['ID'], color: '#f97583', duration: 0.3 },
       { type: 'label', text: 'Indonesia', position: { lat: -2, lng: 118 }, duration: 0.3 },
-      { type: 'highlight', regions: ['MY'], color: '#79c0ff', duration: 0.3 },
-      { type: 'label', text: 'Malaysia', position: { lat: 4, lng: 109 }, duration: 0.3 },
       { type: 'highlight', regions: ['PH'], color: '#56d364', duration: 0.3 },
       { type: 'label', text: 'Philippines', position: { lat: 13, lng: 122 }, duration: 0.3 },
       { type: 'highlight', regions: ['TH'], color: '#d2a8ff', duration: 0.3 },
@@ -93,11 +84,8 @@ const TEMPLATES = {
       { type: 'pause', duration: 2 },
     ],
   }, null, 2),
-
   'Supply Chain Map': JSON.stringify({
-    version: 1,
-    title: 'Global Supply Chain',
-    map: 'world',
+    version: 1, title: 'Global Supply Chain', map: 'world',
     style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#ffd60a', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
@@ -107,16 +95,11 @@ const TEMPLATES = {
       { type: 'label', text: 'Singapore', position: { lat: 3, lng: 105 }, duration: 0.3 },
       { type: 'arrow', from: { lat: 1.3, lng: 103.8 }, to: { lat: 51.5, lng: -0.1 }, curved: true, duration: 1.5 },
       { type: 'label', text: 'London', position: { lat: 53, lng: 1 }, duration: 0.3 },
-      { type: 'arrow', from: { lat: 51.5, lng: -0.1 }, to: { lat: 40.7, lng: -74.0 }, curved: true, duration: 1.5 },
-      { type: 'label', text: 'New York', position: { lat: 42, lng: -72 }, duration: 0.3 },
       { type: 'pause', duration: 2 },
     ],
   }, null, 2),
-
   'Regional Comparison': JSON.stringify({
-    version: 1,
-    title: 'EU vs ASEAN',
-    map: 'world',
+    version: 1, title: 'EU vs ASEAN', map: 'world',
     style: { bgColor: '#0f172a', landColor: '#64748b', borderColor: '#94a3b8', highlightColor: '#00d4aa', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
@@ -132,8 +115,34 @@ const TEMPLATES = {
   }, null, 2),
 };
 
-// ── Component ─────────────────────────────────────────────────────────────────
+// ── Scene defaults ────────────────────────────────────────────────────────────
+export const SCENE_DEFAULTS = {
+  show_map:  { type: 'show_map', duration: 1 },
+  zoom:      { type: 'zoom', target: { lat: 0, lng: 0 }, scale: 0.5, duration: 1.5 },
+  highlight: { type: 'highlight', regions: [], color: '#e94560', duration: 0.5 },
+  label:     { type: 'label', text: 'Label', position: { lat: 0, lng: 0 }, duration: 0.5 },
+  arrow:     { type: 'arrow', from: { lat: 0, lng: 0 }, to: { lat: 10, lng: 10 }, curved: true, color: '#e94560', duration: 1.5 },
+  marker:    { type: 'marker', position: { lat: 0, lng: 0 }, color: '#e94560', duration: 0.3 },
+  pause:     { type: 'pause', duration: 2 },
+  fade_out:  { type: 'fade_out', duration: 1 },
+};
 
+// ── Parse / serialize ─────────────────────────────────────────────────────────
+function parseDoc(raw) {
+  try {
+    const doc = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (doc?.scenes?.length > 0) return doc;
+  } catch { /* ignore */ }
+  return {
+    version: 1, title: 'Untitled', map: 'world',
+    style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#e94560', labelColor: '#ffffff' },
+    scenes: [{ type: 'show_map', duration: 1 }],
+  };
+}
+
+function serializeDoc(doc) { return JSON.stringify(doc, null, 2); }
+
+// ── Component ─────────────────────────────────────────────────────────────────
 export default function MapvideoEditor({ fileId }) {
   const openFiles     = useStore(s => s.openFiles);
   const updateContent = useStore(s => s.updateFileContent);
@@ -142,79 +151,241 @@ export default function MapvideoEditor({ fileId }) {
   const file    = openFiles.find(f => f.id === fileId);
   const content = file?.content ?? '';
 
-  const [aiOpen, setAiOpen] = useState(false);
+  const [doc, setDoc]                 = useState(() => parseDoc(content));
+  const [activeSceneIdx, setActiveSceneIdx] = useState(0);
+  const [clickMode, setClickMode]     = useState(null); // null | 'target' | 'position' | 'from' | 'to'
+  const [aiOpen, setAiOpen]           = useState(false);
+  const [regionIds, setRegionIds]     = useState([]);
+
+  const undoStack = useRef([]);
+  const redoStack = useRef([]);
   const extraContext = useProjectAiContext(fileId, aiOpen);
 
-  // Auto-save on change (1.5s debounce)
+  // Auto-save
   const debouncedSave = useDebounce(() => {
     if (file?.isDirty) saveFile(fileId);
   }, 1500);
-
   useEffect(() => { debouncedSave(); }, [content, debouncedSave]);
 
-  const handleChange = useCallback((val) => {
-    updateContent(fileId, val);
-  }, [fileId, updateContent]);
+  // Sync doc when content changes externally (e.g., AI apply, template)
+  const lastSerializedRef = useRef(content);
+  useEffect(() => {
+    if (content !== lastSerializedRef.current) {
+      lastSerializedRef.current = content;
+      const parsed = parseDoc(content);
+      setDoc(parsed);
+      setActiveSceneIdx(idx => Math.min(idx, Math.max(0, parsed.scenes.length - 1)));
+    }
+  }, [content]);
 
+  // ── Commit ──────────────────────────────────────────────────────────────────
+  const commitDoc = useCallback((newDoc, { skipUndo } = {}) => {
+    if (!skipUndo) {
+      undoStack.current.push(serializeDoc(doc));
+      if (undoStack.current.length > 50) undoStack.current.shift();
+      redoStack.current = [];
+    }
+    setDoc(newDoc);
+    const serialized = serializeDoc(newDoc);
+    lastSerializedRef.current = serialized;
+    updateContent(fileId, serialized);
+  }, [doc, fileId, updateContent]);
+
+  const undo = useCallback(() => {
+    if (undoStack.current.length === 0) return;
+    redoStack.current.push(serializeDoc(doc));
+    const prev = parseDoc(undoStack.current.pop());
+    setDoc(prev);
+    const s = serializeDoc(prev);
+    lastSerializedRef.current = s;
+    updateContent(fileId, s);
+    setActiveSceneIdx(idx => Math.min(idx, Math.max(0, prev.scenes.length - 1)));
+  }, [doc, fileId, updateContent]);
+
+  const redo = useCallback(() => {
+    if (redoStack.current.length === 0) return;
+    undoStack.current.push(serializeDoc(doc));
+    const next = parseDoc(redoStack.current.pop());
+    setDoc(next);
+    const s = serializeDoc(next);
+    lastSerializedRef.current = s;
+    updateContent(fileId, s);
+    setActiveSceneIdx(idx => Math.min(idx, Math.max(0, next.scenes.length - 1)));
+  }, [doc, fileId, updateContent]);
+
+  // ── Scene CRUD ──────────────────────────────────────────────────────────────
+  const addScene = useCallback((type) => {
+    const newScene = JSON.parse(JSON.stringify(SCENE_DEFAULTS[type] || SCENE_DEFAULTS.pause));
+    const newDoc = { ...doc, scenes: [...doc.scenes, newScene] };
+    commitDoc(newDoc);
+    setActiveSceneIdx(newDoc.scenes.length - 1);
+  }, [doc, commitDoc]);
+
+  const duplicateScene = useCallback((idx) => {
+    const copy = JSON.parse(JSON.stringify(doc.scenes[idx]));
+    const scenes = [...doc.scenes];
+    scenes.splice(idx + 1, 0, copy);
+    commitDoc({ ...doc, scenes });
+    setActiveSceneIdx(idx + 1);
+  }, [doc, commitDoc]);
+
+  const deleteScene = useCallback((idx) => {
+    if (doc.scenes.length <= 1) return;
+    const scenes = doc.scenes.filter((_, i) => i !== idx);
+    commitDoc({ ...doc, scenes });
+    setActiveSceneIdx(i => Math.min(i, scenes.length - 1));
+  }, [doc, commitDoc]);
+
+  const reorderScenes = useCallback((fromIdx, toIdx) => {
+    if (fromIdx === toIdx) return;
+    const scenes = [...doc.scenes];
+    const [moved] = scenes.splice(fromIdx, 1);
+    scenes.splice(toIdx, 0, moved);
+    commitDoc({ ...doc, scenes });
+    setActiveSceneIdx(toIdx);
+  }, [doc, commitDoc]);
+
+  const updateScene = useCallback((idx, patch) => {
+    const scenes = doc.scenes.map((s, i) => i === idx ? { ...s, ...patch } : s);
+    commitDoc({ ...doc, scenes });
+  }, [doc, commitDoc]);
+
+  // ── Style / meta ────────────────────────────────────────────────────────────
+  const updateStyle = useCallback((patch) => {
+    commitDoc({ ...doc, style: { ...doc.style, ...patch } });
+  }, [doc, commitDoc]);
+
+  const updateTitle = useCallback((title) => {
+    commitDoc({ ...doc, title });
+  }, [doc, commitDoc]);
+
+  const updateMap = useCallback((map) => {
+    commitDoc({ ...doc, map });
+  }, [doc, commitDoc]);
+
+  // ── Click-to-place ──────────────────────────────────────────────────────────
+  const handleMapClick = useCallback((lat, lng) => {
+    if (!clickMode) return;
+    const scene = doc.scenes[activeSceneIdx];
+    if (!scene) return;
+    let patch = {};
+    if (clickMode === 'target' && scene.type === 'zoom') {
+      patch = { target: { lat, lng } };
+    } else if (clickMode === 'position' && (scene.type === 'label' || scene.type === 'marker')) {
+      patch = { position: { lat, lng } };
+    } else if (clickMode === 'from' && scene.type === 'arrow') {
+      patch = { from: { lat, lng } };
+    } else if (clickMode === 'to' && scene.type === 'arrow') {
+      patch = { to: { lat, lng } };
+    }
+    if (Object.keys(patch).length > 0) {
+      updateScene(activeSceneIdx, patch);
+    }
+    setClickMode(null);
+  }, [clickMode, doc, activeSceneIdx, updateScene]);
+
+  // ── AI / Template handlers ──────────────────────────────────────────────────
   const handleAiApply = useCallback((generated) => {
     updateContent(fileId, generated);
   }, [fileId, updateContent]);
 
   const handleTemplateApply = useCallback((templateContent) => {
     updateContent(fileId, templateContent);
+    setActiveSceneIdx(0);
   }, [fileId, updateContent]);
 
-  // Extract title from JSON for display
-  let title = 'Map Video';
-  try { title = JSON.parse(content)?.title || title; } catch { /* ignore */ }
+  // ── Keyboard shortcuts ──────────────────────────────────────────────────────
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      if (mod && e.key === 'z' && e.shiftKey)  { e.preventDefault(); redo(); }
+      if (mod && e.key === 's') { e.preventDefault(); saveFile(fileId); }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [undo, redo, fileId, saveFile]);
 
   if (!file) return null;
 
+  const activeScene = doc.scenes[activeSceneIdx] || null;
+
   return (
-    <div className="md-editor-wrap">
-      <div className="md-editor-toolbar">
+    <div className="slides-editor-wrap">
+      {/* ── Toolbar ──────────────────────────────────────────────────────────── */}
+      <div className="slides-toolbar">
         <span className="editor-badge">
           <span className="badge-dot" style={{ background: '#06b6d4' }} />
           .mapvideo
         </span>
 
+        <input
+          className="mapvideo-title-input"
+          value={doc.title || ''}
+          onChange={(e) => updateTitle(e.target.value)}
+          placeholder="Untitled"
+        />
+
         <span className="md-toolbar-sep" />
 
-        <TemplateDropdown
-          templates={TEMPLATES}
-          onApply={handleTemplateApply}
-        />
+        <TemplateDropdown templates={TEMPLATES} onApply={handleTemplateApply} />
+
+        <span className="md-toolbar-sep" />
+
+        <button className="slides-insert-btn" onClick={undo} title="Undo (Cmd+Z)">↩</button>
+        <button className="slides-insert-btn" onClick={redo} title="Redo (Cmd+Shift+Z)">↪</button>
 
         <span className="md-toolbar-sep" />
 
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(o => !o)}
-          title="Generate map video spec with AI"
+          title="Generate with AI"
         >
           AI
         </button>
 
         <div style={{ flex: 1 }} />
-
-        <span className="save-indicator">
-          {file?.isDirty ? 'Unsaved' : 'Saved'}
-        </span>
+        <span className="save-indicator">{file?.isDirty ? 'Unsaved' : 'Saved'}</span>
       </div>
 
-      <div className="md-editor-body" style={{ display: 'flex' }}>
-        <div style={{ flex: 1, overflow: 'auto' }}>
-          <CodeMirror
-            value={content}
-            onChange={handleChange}
-            extensions={[json(), studioTheme, baseKeymap, lineWrap]}
-            theme={dracula}
-            height="100%"
-            style={{ height: '100%' }}
-          />
-        </div>
+      {/* ── Body ─────────────────────────────────────────────────────────────── */}
+      <div className="slides-editor-body">
+        <MapvideoTimeline
+          scenes={doc.scenes}
+          activeIdx={activeSceneIdx}
+          onSelect={setActiveSceneIdx}
+          onAdd={addScene}
+          onDuplicate={duplicateScene}
+          onDelete={deleteScene}
+          onReorder={reorderScenes}
+        />
 
-        {aiOpen && (
+        <MapvideoCanvas
+          doc={doc}
+          activeSceneIdx={activeSceneIdx}
+          clickMode={clickMode}
+          onMapClick={handleMapClick}
+          onRegionIds={setRegionIds}
+        />
+
+        <MapvideoSceneProps
+          scene={activeScene}
+          sceneIdx={activeSceneIdx}
+          doc={doc}
+          regionIds={regionIds}
+          onUpdateScene={updateScene}
+          onUpdateStyle={updateStyle}
+          onUpdateMap={updateMap}
+          onSetClickMode={setClickMode}
+          clickMode={clickMode}
+        />
+      </div>
+
+      {/* ── AI Panel (overlay) ───────────────────────────────────────────────── */}
+      {aiOpen && (
+        <div style={{ position: 'absolute', top: 40, right: 0, bottom: 0, width: 380, zIndex: 100 }}>
           <AIGeneratePanel
             docType="mapvideo"
             systemHint={AI_SYSTEM_HINT}
@@ -223,8 +394,8 @@ export default function MapvideoEditor({ fileId }) {
             onApply={handleAiApply}
             onClose={() => setAiOpen(false)}
           />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

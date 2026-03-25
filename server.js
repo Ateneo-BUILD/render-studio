@@ -761,6 +761,15 @@ app.get('/api/manim/output/:filename', (req, res) => {
   });
 });
 
+// ─── Map Video — serve SVG map files to frontend ─────────────────────────
+app.get('/api/mapvideo/map/:name', (req, res) => {
+  const name = req.params.name.replace(/[^a-z0-9_-]/gi, '');
+  const svgPath = path.join(__dirname, 'maps', `${name}.svg`);
+  res.sendFile(svgPath, (err) => {
+    if (err) res.status(404).json({ error: 'Map not found' });
+  });
+});
+
 // ─── Map Video (.mapvideo) — JSON-to-Manim compiler + render ─────────────
 
 /**
