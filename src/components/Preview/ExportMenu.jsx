@@ -33,7 +33,8 @@ const FORMATS = {
   drawio:    [['source','Source (.drawio)']],
   manim:     [['source','Source (.py)']],
   notebook:  [['pdf','PDF'],['source','Source (.notebook)']],
-  rslides:   [['png','PNG (current slide)'],['source','Source (.rslides)']],
+  rslides:   [['pdf','PDF'],['pptx','PowerPoint'],['png','PNG (current slide)'],['source','Source (.rslides)']],
+  mapvideo:  [['source','Source (.mapvideo)']],
 };
 
 // ── Print CSS for SVG-based types ─────────────────────────────────────────────
@@ -343,6 +344,84 @@ ${imageRef.caption ? `<figcaption class="img-caption">${escHtml(imageRef.caption
 </html>`;
 }
 
+// ── Slides (.rslides) export helpers ──────────────────────────────────────────
+
+const SLIDE_W = 1920;
+const SLIDE_H = 1080;
+
+/** Render a single slide to a PNG data URL using an offscreen StaticCanvas. */
+async function renderSlideToDataUrl(slide) {
+  const fabric = await import('fabric');
+  const canvasEl = document.createElement('canvas');
+  canvasEl.width = SLIDE_W;
+  canvasEl.height = SLIDE_H;
+  const c = new fabric.StaticCanvas(canvasEl, { width: SLIDE_W, height: SLIDE_H });
+  c.backgroundColor = slide.background || '#ffffff';
+  if (slide.fabricJSON?.objects?.length > 0) {
+    await c.loadFromJSON(slide.fabricJSON);
+    c.backgroundColor = slide.background || '#ffffff';
+  }
+  c.renderAll();
+  const dataUrl = c.toDataURL({ format: 'png', multiplier: 1 });
+  c.dispose();
+  return dataUrl;
+}
+
+/** Build a print-ready HTML doc with one slide per page (landscape). */
+async function slidesToPrintHtml(jsonContent, title) {
+  let doc;
+  try { doc = JSON.parse(jsonContent); } catch { return null; }
+  const slides = doc?.slides || [];
+  if (!slides.length) return null;
+  const images = await Promise.all(slides.map(s => renderSlideToDataUrl(s)));
+  const pages = images.map((img, i) =>
+    `<div class="slide-page"><img src="${img}" alt="Slide ${i + 1}" /></div>`
+  ).join('\n');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>${escHtml(title)}</title>
+  <style>
+    @page { size: landscape; margin: 0; }
+    body { margin: 0; padding: 0; }
+    .slide-page {
+      page-break-after: always;
+      width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: #000;
+    }
+    .slide-page:last-child { page-break-after: auto; }
+    .slide-page img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  </style>
+</head>
+<body>${pages}</body>
+</html>`;
+}
+
+/** Generate a .pptx file from slides JSON and trigger download. */
+async function slidesToPptx(jsonContent, filename) {
+  let doc;
+  try { doc = JSON.parse(jsonContent); } catch { return; }
+  const slides = doc?.slides || [];
+  if (!slides.length) return;
+
+  const PptxGenJS = (await import('pptxgenjs')).default;
+  const pptx = new PptxGenJS();
+  pptx.defineLayout({ name: 'CUSTOM_16x9', width: 10, height: 5.625 });
+  pptx.layout = 'CUSTOM_16x9';
+
+  for (const slide of slides) {
+    const dataUrl = await renderSlideToDataUrl(slide);
+    const pptxSlide = pptx.addSlide();
+    pptxSlide.background = { color: (slide.background || '#ffffff').replace('#', '') };
+    pptxSlide.addImage({ data: dataUrl, x: 0, y: 0, w: 10, h: 5.625 });
+  }
+
+  const blob = await pptx.write({ outputType: 'blob' });
+  downloadBlob(blob, filename);
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function ExportMenu({ ext, content, filename, projectId }) {
   const [open,  setOpen]  = useState(false);
@@ -408,6 +487,20 @@ export default function ExportMenu({ ext, content, filename, projectId }) {
               const blob = await domToPngBlob(el);
               downloadBlob(blob, `${baseName}.png`);
             }
+          } else if (ext === 'rslides') {
+            // Render current slide (first) to PNG via offscreen StaticCanvas
+            try {
+              const doc = JSON.parse(content);
+              const slide = doc?.slides?.[0];
+              if (slide) {
+                const dataUrl = await renderSlideToDataUrl(slide);
+                const res = await fetch(dataUrl);
+                const blob = await res.blob();
+                downloadBlob(blob, `${baseName}.png`);
+              }
+            } catch (e) {
+              alert('Could not render slide: ' + e.message);
+            }
           } else {
             const svgEl = getPreviewSvg();
             if (svgEl) {
@@ -433,6 +526,11 @@ export default function ExportMenu({ ext, content, filename, projectId }) {
           } else if (ext === 'reveal') {
             printHtml(buildRevealHtml(content, { forPrint: true }), baseName);
 
+          } else if (ext === 'rslides') {
+            const html = await slidesToPrintHtml(content, baseName);
+            if (html) printHtml(html, baseName);
+            else alert('No slides to export.');
+
           } else {
             // SVG-based types: embed SVG in a print-ready page
             const svgEl = getPreviewSvg();
@@ -449,6 +547,12 @@ export default function ExportMenu({ ext, content, filename, projectId }) {
               }
             }
           }
+          break;
+        }
+
+        // ── PPTX (slides only) ──────────────────────────────────────────────
+        case 'pptx': {
+          await slidesToPptx(content, `${baseName}.pptx`);
           break;
         }
 

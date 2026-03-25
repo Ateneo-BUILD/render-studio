@@ -8,6 +8,7 @@ import ChartPreview from './ChartPreview.jsx';
 import QrPreview from './QrPreview.jsx';
 import TimelinePreview from './TimelinePreview.jsx';
 import RevealPreview from './RevealPreview.jsx';
+import MapvideoPreview from './MapvideoPreview.jsx';
 import ExportMenu from './ExportMenu.jsx';
 import { getProjectFileUrl } from '../../api.js';
 import { getLatestGeneratedImage, parseImageAsset } from '../../utils/imageAssets.js';
@@ -93,6 +94,7 @@ export default function PreviewPanel() {
   const isExcalidraw  = ext === 'excalidraw';
   const isDrawio      = ext === 'drawio';
   const isRslides     = ext === 'rslides';
+  const isMapvideo    = ext === 'mapvideo';
   const isTimeline    = ext === 'timeline';
   const isReveal      = ext === 'reveal';
   const isImageAsset  = ext === 'image';
@@ -115,6 +117,7 @@ export default function PreviewPanel() {
     : isExcalidraw ? 'Canvas'
     : isDrawio     ? 'Diagram'
     : isTimeline   ? 'Timeline'
+    : isMapvideo   ? 'Map Animation'
     : isRslides    ? 'Slides'
     : isReveal     ? 'Slides'
     : isImageAsset || isBinaryImage ? 'Image'
@@ -162,6 +165,9 @@ export default function PreviewPanel() {
 
         ) : isMermaid ? (
           <MermaidPreview content={content} />
+
+        ) : isMapvideo ? (
+          <MapvideoPreview content={content} />
 
         ) : isManim ? (
           <ManimPreview content={content} />

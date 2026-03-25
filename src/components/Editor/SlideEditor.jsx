@@ -29,7 +29,7 @@ function parseSlides(raw) {
   return {
     version: 1, width: 1920, height: 1080,
     slides: [{
-      id: nanoid(), label: 'Slide 1', background: '#0c1428',
+      id: nanoid(), label: 'Slide 1', background: '#ffffff',
       fabricJSON: { version: '6.0.0', objects: [] }, richObjects: [],
     }],
   };
@@ -111,7 +111,7 @@ export default function SlideEditor({ fileId }) {
     const updatedDoc = saveCanvasToDoc();
     const newSlide = {
       id: nanoid(), label: `Slide ${updatedDoc.slides.length + 1}`,
-      background: '#0c1428',
+      background: '#ffffff',
       fabricJSON: { version: '6.0.0', objects: [] }, richObjects: [],
     };
     const newDoc = { ...updatedDoc, slides: [...updatedDoc.slides, newSlide] };
@@ -299,6 +299,7 @@ export default function SlideEditor({ fileId }) {
           background={activeSlide.background}
           onBackgroundChange={setSlideBackground}
           onCanvasChange={handleCanvasChange}
+          onEditRichObject={handleDoubleClick}
         />
       </div>
 

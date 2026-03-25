@@ -42,6 +42,13 @@ const SlideCanvas = forwardRef(function SlideCanvas(
     try {
       if (json && json.objects && json.objects.length > 0) {
         await c.loadFromJSON(json);
+        // Restore custom properties that Fabric.js doesn't deserialize automatically
+        const objects = c.getObjects();
+        json.objects.forEach((jsonObj, i) => {
+          if (jsonObj.richObjectId && objects[i]) {
+            objects[i].richObjectId = jsonObj.richObjectId;
+          }
+        });
       } else {
         c.clear();
       }
@@ -144,7 +151,7 @@ const SlideCanvas = forwardRef(function SlideCanvas(
     <div ref={containerRef} className="slides-canvas-area">
       <div
         className="slides-canvas-container"
-        style={{ background: background || '#0c1428' }}
+        style={{ background: background || '#ffffff' }}
       >
         <canvas ref={canvasElRef} />
       </div>

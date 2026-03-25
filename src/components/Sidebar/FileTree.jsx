@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import {
   FileText, GitBranch, Network, Clock, QrCode,
   Pencil as PencilIcon, Share2, Plus, Trash2, Play,
-  File, BookOpen, Clapperboard, BarChart2, Layers, Image as ImageIcon, Presentation,
+  File, BookOpen, Clapperboard, BarChart2, Layers, Image as ImageIcon, Presentation, Globe,
 } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
@@ -24,6 +24,7 @@ const FILE_TYPE_ICONS = {
   notebook:   (p) => <Layers   size={13} className="file-icon notebook" />,
   image:      (p) => <ImageIcon size={13} className="file-icon image" />,
   rslides:    (p) => <Presentation size={13} className="file-icon rslides" />,
+  mapvideo:   (p) => <Globe size={13} className="file-icon mapvideo" />,
   png:        (p) => <ImageIcon size={13} className="file-icon image" />,
   jpg:        (p) => <ImageIcon size={13} className="file-icon image" />,
   jpeg:       (p) => <ImageIcon size={13} className="file-icon image" />,
@@ -50,6 +51,7 @@ const FILE_TYPES = [
   { ext: 'notebook',   label: 'Notebook' },
   { ext: 'image',      label: 'Image Asset' },
   { ext: 'rslides',    label: 'Slides' },
+  { ext: 'mapvideo',   label: 'Map Video' },
 ];
 
 export default function FileTree({ projectId }) {

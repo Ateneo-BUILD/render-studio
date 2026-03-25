@@ -761,6 +761,229 @@ app.get('/api/manim/output/:filename', (req, res) => {
   });
 });
 
+// ─── Map Video (.mapvideo) — JSON-to-Manim compiler + render ─────────────
+
+/**
+ * Parse an SVG file and build a {id: index} mapping of path elements.
+ * Used to let the generated Manim script target specific countries by ISO code.
+ */
+function buildSvgIndexMap(svgContent) {
+  const map = {};
+  const re = /<path\b[^>]*\bid="([^"]+)"[^>]*/gi;
+  let match, idx = 0;
+  while ((match = re.exec(svgContent)) !== null) {
+    map[match[1]] = idx++;
+  }
+  return map;
+}
+
+/**
+ * Compile a .mapvideo JSON spec into a Manim Python script string.
+ */
+function compileMapvideoToManim(spec, regionIndex) {
+  const style = spec.style || {};
+  const bgColor   = style.bgColor || '#1a1a2e';
+  const landColor  = style.landColor || '#16213e';
+  const borderColor = style.borderColor || '#0f3460';
+  const hlColor    = style.highlightColor || '#e94560';
+  const lblColor   = style.labelColor || '#ffffff';
+  const mapFile    = (spec.map || 'world') + '.svg';
+
+  const lines = [];
+  lines.push('from manim import *');
+  lines.push('import numpy as np');
+  lines.push('');
+  lines.push('def ll(lat, lng):');
+  lines.push('    return np.array([(lng / 180) * 7.1, (lat / 90) * 4.0, 0])');
+  lines.push('');
+  lines.push(`REGION_INDEX = ${JSON.stringify(regionIndex)}`);
+  lines.push('');
+  lines.push('class MapVideoScene(MovingCameraScene):');
+  lines.push('    def construct(self):');
+  lines.push(`        self.camera.background_color = "${bgColor}"`);
+  lines.push(`        m = SVGMobject("${mapFile}")`);
+  lines.push('        m.set_width(14.2)');
+  lines.push('        m.move_to(ORIGIN)');
+  lines.push('        for s in m.submobjects:');
+  lines.push(`            s.set_fill("${landColor}", opacity=1)`);
+  lines.push(`            s.set_stroke("${borderColor}", width=0.5)`);
+  lines.push('');
+
+  // Track created objects for fade_out
+  let varIdx = 0;
+  const nextVar = (prefix) => `${prefix}_${varIdx++}`;
+
+  for (const scene of (spec.scenes || [])) {
+    const dur = scene.duration || 1;
+    switch (scene.type) {
+      case 'show_map':
+        lines.push(`        self.play(FadeIn(m), run_time=${dur})`);
+        break;
+
+      case 'zoom': {
+        const t = scene.target || { lat: 0, lng: 0 };
+        const s = scene.scale || 0.5;
+        const frameW = (s * 14.2).toFixed(2);
+        lines.push(`        self.play(self.camera.frame.animate.set_width(${frameW}).move_to(ll(${t.lat}, ${t.lng})), run_time=${dur})`);
+        break;
+      }
+
+      case 'highlight': {
+        const regions = scene.regions || [];
+        const color = scene.color || hlColor;
+        if (regions.length === 1) {
+          lines.push(`        _ri = REGION_INDEX.get("${regions[0]}")`);
+          lines.push(`        if _ri is not None and _ri < len(m.submobjects):`);
+          lines.push(`            self.play(m.submobjects[_ri].animate.set_fill("${color}", opacity=1), run_time=${dur})`);
+        } else if (regions.length > 1) {
+          const codes = regions.map(r => `"${r}"`).join(', ');
+          lines.push(`        _anims = []`);
+          lines.push(`        for _code in [${codes}]:`);
+          lines.push(`            _ri = REGION_INDEX.get(_code)`);
+          lines.push(`            if _ri is not None and _ri < len(m.submobjects):`);
+          lines.push(`                _anims.append(m.submobjects[_ri].animate.set_fill("${color}", opacity=1))`);
+          lines.push(`        if _anims:`);
+          lines.push(`            self.play(*_anims, run_time=${dur})`);
+        }
+        break;
+      }
+
+      case 'label': {
+        const p = scene.position || { lat: 0, lng: 0 };
+        const text = (scene.text || '').replace(/"/g, '\\"');
+        const color = scene.color || lblColor;
+        const v = nextVar('lbl');
+        lines.push(`        ${v} = Text("${text}", font_size=24, color="${color}")`);
+        lines.push(`        ${v}.move_to(ll(${p.lat}, ${p.lng}))`);
+        lines.push(`        self.play(Write(${v}), run_time=${dur})`);
+        break;
+      }
+
+      case 'arrow': {
+        const from = scene.from || { lat: 0, lng: 0 };
+        const to = scene.to || { lat: 0, lng: 0 };
+        const color = scene.color || hlColor;
+        const v = nextVar('arr');
+        if (scene.curved) {
+          lines.push(`        ${v} = ArcBetweenPoints(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), angle=TAU/4, color="${color}", stroke_width=3)`);
+          lines.push(`        ${v}.add_tip(tip_length=0.2)`);
+        } else {
+          lines.push(`        ${v} = Arrow(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), color="${color}", buff=0.05, stroke_width=3)`);
+        }
+        lines.push(`        self.play(Create(${v}), run_time=${dur})`);
+        break;
+      }
+
+      case 'marker': {
+        const p = scene.position || { lat: 0, lng: 0 };
+        const color = scene.color || hlColor;
+        const v = nextVar('mk');
+        lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=0.12)`);
+        lines.push(`        self.play(FadeIn(${v}, scale=0.5), run_time=${dur})`);
+        break;
+      }
+
+      case 'pause':
+        lines.push(`        self.wait(${dur})`);
+        break;
+
+      case 'fade_out':
+        lines.push(`        self.play(*[FadeOut(mob) for mob in self.mobjects], run_time=${dur})`);
+        break;
+    }
+  }
+
+  // Ensure at least one statement in construct
+  if ((spec.scenes || []).length === 0) {
+    lines.push('        self.wait(1)');
+  }
+
+  return lines.join('\n') + '\n';
+}
+
+app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
+  const { spec } = req.body;
+  let parsed;
+  try {
+    parsed = JSON.parse(spec || '{}');
+  } catch {
+    return res.status(400).json({ error: 'Invalid JSON spec' });
+  }
+  if (!parsed.scenes?.length) return res.status(400).json({ error: 'No scenes defined' });
+
+  // Check Manim availability
+  try {
+    await execFileAsync(MANIM_BIN, ['--version'], { env: MANIM_SAFE_ENV });
+  } catch {
+    return res.json({ ok: false, missing: true });
+  }
+
+  const mapName = (parsed.map || 'world').replace(/[^a-z0-9_-]/gi, '');
+  const svgSrc = path.join(__dirname, 'maps', `${mapName}.svg`);
+
+  // Read SVG to build region index
+  let regionIndex = {};
+  try {
+    const svgContent = await fsp.readFile(svgSrc, 'utf-8');
+    regionIndex = buildSvgIndexMap(svgContent);
+  } catch {
+    return res.json({ ok: false, error: `Map "${mapName}" not found on server.` });
+  }
+
+  const pythonCode = compileMapvideoToManim(parsed, regionIndex);
+  const id = randomUUID();
+  const tmpDir = path.join(os.tmpdir(), `rs-mapvideo-${id}`);
+  await fsp.mkdir(tmpDir, { recursive: true });
+
+  // Copy SVG map into tmpDir so Manim can access it
+  try {
+    await fsp.copyFile(svgSrc, path.join(tmpDir, `${mapName}.svg`));
+  } catch {
+    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+    return res.json({ ok: false, error: `Could not copy map "${mapName}".` });
+  }
+
+  const sceneFile = path.join(tmpDir, 'scene.py');
+  await fsp.writeFile(sceneFile, pythonCode, 'utf-8');
+
+  try {
+    await execFileAsync(MANIM_BIN, [
+      'render', '-ql', '--format', 'gif',
+      '--media_dir', tmpDir,
+      sceneFile, 'MapVideoScene',
+    ], {
+      timeout: 180_000,
+      env: { ...MANIM_SAFE_ENV, TMPDIR: tmpDir },
+      cwd: tmpDir,
+    });
+
+    // Find output GIF (reuse walk pattern)
+    const walk = async (dir) => {
+      const entries = await fsp.readdir(dir, { withFileTypes: true });
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) { const r = await walk(full); if (r) return r; }
+        else if (e.name.endsWith('.gif')) return full;
+      }
+      return null;
+    };
+    const gifPath = await walk(tmpDir);
+
+    if (!gifPath) {
+      await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+      return res.json({ ok: false, error: 'No output file found after render.' });
+    }
+
+    const outFile = `${id}.gif`;
+    await fsp.copyFile(gifPath, path.join(MANIM_OUTPUT_DIR, outFile));
+    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+    res.json({ ok: true, url: `/api/manim/output/${outFile}` });
+  } catch (e) {
+    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+    res.json({ ok: false, error: e.stderr || e.message || 'Render failed' });
+  }
+});
+
 // ─── Gemini AI proxy ──────────────────────────────────────────────────────
 // Proxies /api/ai/* → Gemini OpenAI-compatible endpoint.
 // The frontend never sees GEMINI_API_KEY.

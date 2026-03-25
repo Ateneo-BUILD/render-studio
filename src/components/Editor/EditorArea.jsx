@@ -13,6 +13,7 @@ import RevealEditor from './RevealEditor.jsx';
 import NotebookEditor from './NotebookEditor.jsx';
 import ImageAssetEditor from './ImageAssetEditor.jsx';
 import SlideEditor from './SlideEditor.jsx';
+import MapvideoEditor from './MapvideoEditor.jsx';
 
 /**
  * Returns the appropriate editor component for a given file.
@@ -32,6 +33,7 @@ function EditorFor({ file }) {
   if (ext === 'notebook')    return <NotebookEditor    fileId={file.id} />;
   if (ext === 'image')       return <ImageAssetEditor  fileId={file.id} />;
   if (ext === 'rslides')     return <SlideEditor       fileId={file.id} />;
+  if (ext === 'mapvideo')    return <MapvideoEditor    fileId={file.id} />;
 
   // Legacy renderers for types not yet integrated inline
   const rendererPaths = {

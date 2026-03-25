@@ -21,7 +21,7 @@ function SlideThumbnail({ slide, index, isActive, onClick, onDuplicate, onDelete
     ctx.clearRect(0, 0, THUMB_W, THUMB_H);
 
     // Background
-    ctx.fillStyle = slide.background || '#0c1428';
+    ctx.fillStyle = slide.background || '#ffffff';
     ctx.fillRect(0, 0, THUMB_W, THUMB_H);
 
     // Draw simple representations of objects

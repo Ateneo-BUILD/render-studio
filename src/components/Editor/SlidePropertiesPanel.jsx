@@ -13,7 +13,7 @@ function PropRow({ label, children }) {
   );
 }
 
-export default function SlidePropertiesPanel({ selectedObj, canvasRef, background, onBackgroundChange, onCanvasChange }) {
+export default function SlidePropertiesPanel({ selectedObj, canvasRef, background, onBackgroundChange, onCanvasChange, onEditRichObject }) {
   const [props, setProps] = useState({
     left: 0, top: 0, width: 0, height: 0, angle: 0,
     fill: '', stroke: '', strokeWidth: 0, opacity: 100,
@@ -84,13 +84,13 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
           <input
             type="color"
             className="slides-color-input"
-            value={background || '#0c1428'}
+            value={background || '#ffffff'}
             onChange={(e) => onBackgroundChange(e.target.value)}
           />
           <input
             type="text"
             className="slides-prop-input"
-            value={background || '#0c1428'}
+            value={background || '#ffffff'}
             onChange={(e) => onBackgroundChange(e.target.value)}
           />
         </PropRow>
@@ -174,8 +174,15 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
           {selectedObj.richObjectId && (
             <div className="slides-prop-group">
               <div className="slides-prop-label">Rich Object</div>
-              <div style={{ fontSize: 11, color: 'var(--color-dim)' }}>
-                Double-click to edit source
+              <button
+                className="slides-insert-btn"
+                style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
+                onClick={() => onEditRichObject?.(selectedObj)}
+              >
+                Edit Source
+              </button>
+              <div style={{ fontSize: 10, color: 'var(--color-dim)', marginTop: 4 }}>
+                or double-click the object
               </div>
             </div>
           )}

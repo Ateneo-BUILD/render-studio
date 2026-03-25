@@ -34,6 +34,7 @@ WORKDIR /app
 COPY --from=frontend /app/node_modules ./node_modules
 COPY --from=frontend /app/dist ./dist
 COPY package.json server.js driveStorage.js ./
+COPY maps/ ./maps/
 
 ENV NODE_ENV=production
 CMD ["node", "server.js"]

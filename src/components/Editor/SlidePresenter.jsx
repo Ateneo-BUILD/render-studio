@@ -32,11 +32,11 @@ export default function SlidePresenter({ slides, startIdx, onExit }) {
     });
 
     // Set background
-    c.backgroundColor = slide.background || '#0c1428';
+    c.backgroundColor = slide.background || '#ffffff';
 
     if (slide.fabricJSON?.objects?.length > 0) {
       await c.loadFromJSON(slide.fabricJSON);
-      c.backgroundColor = slide.background || '#0c1428';
+      c.backgroundColor = slide.background || '#ffffff';
     }
     c.renderAll();
 

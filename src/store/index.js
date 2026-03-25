@@ -52,14 +52,24 @@ const FILE_TEMPLATES = {
     slides: [{
       id: 's1',
       label: 'Title Slide',
-      background: '#0c1428',
+      background: '#ffffff',
       fabricJSON: { version: '6.0.0', objects: [] },
       richObjects: [],
     }],
   }, null, 2) + '\n',
+  mapvideo:  (name) => JSON.stringify({
+    version: 1,
+    title: name.replace(/\.mapvideo$/, ''),
+    map: 'world',
+    style: { bgColor: '#1a1a2e', landColor: '#16213e', borderColor: '#0f3460', highlightColor: '#e94560', labelColor: '#ffffff' },
+    scenes: [
+      { type: 'show_map', duration: 1 },
+      { type: 'pause', duration: 2 },
+    ],
+  }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';
