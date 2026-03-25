@@ -11,6 +11,22 @@ import { SCENE_DEFAULTS } from './MapvideoEditor.jsx';
 const SCENE_TYPES = ['show_map', 'zoom', 'highlight', 'label', 'arrow', 'marker', 'pause', 'fade_out'];
 const MAP_OPTIONS = ['world', 'philippines', 'asean', 'asia', 'europe'];
 
+const TRANSPORT_TYPES = [
+  { value: 'arrow', label: 'Arrow', icon: '➡' },
+  { value: 'airplane', label: 'Airplane', icon: '✈' },
+  { value: 'car', label: 'Car', icon: '🚗' },
+  { value: 'boat', label: 'Boat/Ship', icon: '🚢' },
+  { value: 'rocket', label: 'Rocket', icon: '🚀' },
+];
+
+const MARKER_ICONS = [
+  { value: 'circle', label: 'Circle', icon: '●' },
+  { value: 'pin', label: 'Pin', icon: '📍' },
+  { value: 'star', label: 'Star', icon: '⭐' },
+  { value: 'flag', label: 'Flag', icon: '🚩' },
+  { value: 'diamond', label: 'Diamond', icon: '◆' },
+];
+
 function PropRow({ label, children }) {
   return (
     <div className="slides-prop-row">
@@ -191,6 +207,14 @@ export default function MapvideoSceneProps({
       {scene.type === 'arrow' && (
         <div className="slides-prop-group">
           <div className="slides-prop-label">Arrow</div>
+          <PropRow label="Transport">
+            <select className="slides-prop-input"
+              value={scene.transport || 'arrow'}
+              onChange={(e) => update({ transport: e.target.value })}
+            >
+              {TRANSPORT_TYPES.map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
+            </select>
+          </PropRow>
           <PropRow label="From Lat">
             <input type="number" className="slides-prop-input" step={0.1}
               value={scene.from?.lat ?? 0}
@@ -247,6 +271,21 @@ export default function MapvideoSceneProps({
       {scene.type === 'marker' && (
         <div className="slides-prop-group">
           <div className="slides-prop-label">Marker</div>
+          <PropRow label="Icon">
+            <select className="slides-prop-input"
+              value={scene.icon || 'circle'}
+              onChange={(e) => update({ icon: e.target.value })}
+            >
+              {MARKER_ICONS.map(m => <option key={m.value} value={m.value}>{m.icon} {m.label}</option>)}
+            </select>
+          </PropRow>
+          <PropRow label="Label">
+            <input type="text" className="slides-prop-input"
+              value={scene.label || ''}
+              placeholder="Optional label..."
+              onChange={(e) => update({ label: e.target.value })}
+            />
+          </PropRow>
           <PropRow label="Lat">
             <input type="number" className="slides-prop-input" step={0.1}
               value={scene.position?.lat ?? 0}

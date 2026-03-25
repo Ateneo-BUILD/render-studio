@@ -12,6 +12,15 @@ const SCENE_ICONS = {
   arrow: '\u27A1', marker: '\u{1F4CD}', pause: '\u23F8', fade_out: '\u{1F311}',
 };
 
+const TRANSPORT_ICONS = { arrow: '\u27A1', airplane: '\u2708', car: '\u{1F697}', boat: '\u{1F6A2}', rocket: '\u{1F680}' };
+const MARKER_TYPE_ICONS = { circle: '\u{1F4CD}', pin: '\u{1F4CC}', star: '\u2B50', flag: '\u{1F6A9}', diamond: '\u25C6' };
+
+function getSceneIcon(scene) {
+  if (scene.type === 'arrow') return TRANSPORT_ICONS[scene.transport] || TRANSPORT_ICONS.arrow;
+  if (scene.type === 'marker') return MARKER_TYPE_ICONS[scene.icon] || MARKER_TYPE_ICONS.circle;
+  return SCENE_ICONS[scene.type] || '?';
+}
+
 const SCENE_TYPES = ['show_map', 'zoom', 'highlight', 'label', 'arrow', 'marker', 'pause', 'fade_out'];
 
 function sceneSummary(scene) {
@@ -19,8 +28,11 @@ function sceneSummary(scene) {
     case 'zoom': return `Zoom ${scene.target ? `(${scene.target.lat?.toFixed?.(0) ?? 0}, ${scene.target.lng?.toFixed?.(0) ?? 0})` : ''}`;
     case 'highlight': return `${(scene.regions || []).slice(0, 3).join(', ')}${(scene.regions || []).length > 3 ? '...' : ''}`;
     case 'label': return `"${(scene.text || '').slice(0, 15)}"`;
-    case 'arrow': return 'Arrow path';
-    case 'marker': return 'Marker';
+    case 'arrow': {
+      const name = { arrow: 'Arrow', airplane: 'Flight', car: 'Drive', boat: 'Voyage', rocket: 'Launch' }[scene.transport] || 'Arrow';
+      return `${name} path`;
+    }
+    case 'marker': return scene.label ? `"${scene.label.slice(0, 12)}"` : (scene.icon || 'circle');
     case 'show_map': return 'Show Map';
     case 'pause': return `Pause ${scene.duration}s`;
     case 'fade_out': return 'Fade Out';
@@ -77,7 +89,7 @@ export default function MapvideoTimeline({ scenes, activeIdx, onSelect, onAdd, o
             onDrop={(e) => handleDrop(e, idx)}
             onDragEnd={handleDragEnd}
           >
-            <span className="mapvideo-scene-icon">{SCENE_ICONS[scene.type] || '?'}</span>
+            <span className="mapvideo-scene-icon">{getSceneIcon(scene)}</span>
             <div className="mapvideo-scene-info">
               <span className="mapvideo-scene-type">{scene.type.replace(/_/g, ' ')}</span>
               <span className="mapvideo-scene-summary">{sceneSummary(scene)}</span>

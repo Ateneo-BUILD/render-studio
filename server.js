@@ -896,23 +896,79 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         const from = scene.from || { lat: 0, lng: 0 };
         const to = scene.to || { lat: 0, lng: 0 };
         const color = scene.color || hlColor;
+        const transport = scene.transport || 'arrow';
         const v = nextVar('arr');
+
+        // Create the path
         if (scene.curved) {
           lines.push(`        ${v} = ArcBetweenPoints(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), angle=TAU/4, color="${color}", stroke_width=3)`);
-          lines.push(`        ${v}.add_tip(tip_length=0.2)`);
+          if (transport === 'arrow') lines.push(`        ${v}.add_tip(tip_length=0.2)`);
         } else {
-          lines.push(`        ${v} = Arrow(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), color="${color}", buff=0.05, stroke_width=3)`);
+          if (transport === 'arrow') {
+            lines.push(`        ${v} = Arrow(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), color="${color}", buff=0.05, stroke_width=3)`);
+          } else {
+            lines.push(`        ${v} = Line(ll(${from.lat}, ${from.lng}), ll(${to.lat}, ${to.lng}), color="${color}", stroke_width=3)`);
+          }
         }
-        lines.push(`        self.play(Create(${v}), run_time=${dur})`);
+
+        if (transport === 'arrow') {
+          // Classic arrow: draw the path
+          lines.push(`        self.play(Create(${v}), run_time=${dur})`);
+        } else {
+          // Transport: show dashed path, then animate icon along it
+          lines.push(`        ${v}.set_stroke(opacity=0.3)`);
+          lines.push(`        self.add(${v})`);
+          const iconVar = nextVar('trn');
+          // Use geometric shapes (emoji may not render in Manim)
+          if (transport === 'airplane') {
+            lines.push(`        ${iconVar} = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(0.12).rotate(-PI/2)`);
+          } else if (transport === 'car') {
+            lines.push(`        ${iconVar} = Square(color="${color}", fill_color="${color}", fill_opacity=1, side_length=0.18)`);
+          } else if (transport === 'boat') {
+            lines.push(`        ${iconVar} = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(0.12)`);
+          } else if (transport === 'rocket') {
+            lines.push(`        ${iconVar} = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(0.14).rotate(-PI/2)`);
+          } else {
+            lines.push(`        ${iconVar} = Dot(point=ORIGIN, color="${color}", radius=0.08)`);
+          }
+          lines.push(`        ${iconVar}.move_to(ll(${from.lat}, ${from.lng}))`);
+          lines.push(`        self.play(MoveAlongPath(${iconVar}, ${v}), run_time=${dur})`);
+        }
         break;
       }
 
       case 'marker': {
         const p = scene.position || { lat: 0, lng: 0 };
         const color = scene.color || hlColor;
+        const icon = scene.icon || 'circle';
         const v = nextVar('mk');
-        lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=0.12)`);
+
+        if (icon === 'star') {
+          lines.push(`        ${v} = Star(n=5, outer_radius=0.15, inner_radius=0.07, color="${color}", fill_color="${color}", fill_opacity=1).move_to(ll(${p.lat}, ${p.lng}))`);
+        } else if (icon === 'pin') {
+          lines.push(`        _pc = Dot(point=ORIGIN, color="${color}", radius=0.1)`);
+          lines.push(`        _pt = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(0.06).next_to(_pc, DOWN, buff=0)`);
+          lines.push(`        ${v} = VGroup(_pc, _pt).move_to(ll(${p.lat}, ${p.lng}))`);
+        } else if (icon === 'flag') {
+          lines.push(`        _pole = Line(ORIGIN, UP*0.3, color="${color}", stroke_width=2)`);
+          lines.push(`        _fg = Polygon(UP*0.3, UP*0.3+RIGHT*0.2, UP*0.15+RIGHT*0.2, UP*0.15, color="${color}", fill_color="${color}", fill_opacity=1)`);
+          lines.push(`        ${v} = VGroup(_pole, _fg).move_to(ll(${p.lat}, ${p.lng}))`);
+        } else if (icon === 'diamond') {
+          lines.push(`        ${v} = Square(side_length=0.18, color="${color}", fill_color="${color}", fill_opacity=1).rotate(PI/4).move_to(ll(${p.lat}, ${p.lng}))`);
+        } else {
+          // Default circle
+          lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=0.12)`);
+        }
         lines.push(`        self.play(FadeIn(${v}, scale=0.5), run_time=${dur})`);
+
+        // Optional label
+        if (scene.label) {
+          const lblVar = nextVar('mlbl');
+          const escapedLabel = scene.label.replace(/"/g, '\\"');
+          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=16, color="${color}")`);
+          lines.push(`        ${lblVar}.next_to(${v}, UP, buff=0.1)`);
+          lines.push(`        self.play(FadeIn(${lblVar}), run_time=0.3)`);
+        }
         break;
       }
 

@@ -12,6 +12,9 @@ const MAP_BOUNDS = {
   europe:      { minLng: -26.40,  minLat: 33.24,  maxLng: 46.40,  maxLat: 72.76 },
 };
 
+const TRANSPORT_EMOJI = { airplane: '✈', car: '🚗', boat: '⛵', rocket: '🚀' };
+const MARKER_EMOJI = { pin: '📍', star: '⭐', flag: '🚩', diamond: '◆' };
+
 function latLngToPercent(lat, lng, bounds, viewBoxInfo) {
   const { minLng, maxLng, minLat, maxLat } = bounds;
   if (!viewBoxInfo) {
@@ -260,9 +263,20 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
 
             {cumState.markers.map((m, i) => {
               const pos = latLngToPercent(m.position.lat, m.position.lng, bounds, viewBoxInfo);
+              const color = m.color || style.highlightColor || '#e94560';
+              const icon = m.icon || 'circle';
+              const emoji = MARKER_EMOJI[icon];
               return (
-                <div key={`mk-${i}`} className="mapvideo-overlay-marker"
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, background: m.color || style.highlightColor || '#e94560' }} />
+                <div key={`mk-${i}`} style={{ position: 'absolute', left: `${pos.x}%`, top: `${pos.y}%`, pointerEvents: 'none' }}>
+                  {emoji ? (
+                    <div className="mapvideo-overlay-marker-icon" style={{ color }}>{emoji}</div>
+                  ) : (
+                    <div className="mapvideo-overlay-marker" style={{ background: color }} />
+                  )}
+                  {m.label && (
+                    <div className="mapvideo-overlay-marker-label">{m.label}</div>
+                  )}
+                </div>
               );
             })}
 
@@ -303,6 +317,27 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
                 );
               })}
             </svg>
+
+            {/* Transport icons on arrow paths */}
+            {cumState.arrows.map((a, i) => {
+              const t = a.transport || 'arrow';
+              if (t === 'arrow') return null;
+              const emoji = TRANSPORT_EMOJI[t];
+              if (!emoji) return null;
+              const from = latLngToPercent(a.from.lat, a.from.lng, bounds, viewBoxInfo);
+              const to = latLngToPercent(a.to.lat, a.to.lng, bounds, viewBoxInfo);
+              // Position at ~60% along the path
+              const px = from.x + (to.x - from.x) * 0.6;
+              const py = a.curved
+                ? (from.y + to.y) / 2 * 0.6 + Math.min(from.y, to.y) * 0.4 - 3
+                : from.y + (to.y - from.y) * 0.6;
+              return (
+                <div key={`tr-${i}`} className="mapvideo-transport-icon"
+                  style={{ left: `${px}%`, top: `${py}%` }}>
+                  {emoji}
+                </div>
+              );
+            })}
           </div>
 
           {clickMode && (

@@ -28,8 +28,8 @@ Scene types:
 - zoom: camera zoom. { type: "zoom", target: { lat, lng }, scale: 0.3, duration: 1.5 }
 - highlight: highlight countries by ISO code. { type: "highlight", regions: ["PH", "JP"], color: "#e94560", duration: 0.5 }
 - label: add text at position. { type: "label", text: "Manila", position: { lat, lng }, duration: 0.5 }
-- arrow: animated arrow. { type: "arrow", from: { lat, lng }, to: { lat, lng }, curved: true, duration: 1.5 }
-- marker: place a dot. { type: "marker", position: { lat, lng }, duration: 0.3 }
+- arrow: animated arrow/route. { type: "arrow", from: { lat, lng }, to: { lat, lng }, curved: true, transport: "arrow"|"airplane"|"car"|"boat"|"rocket", duration: 1.5 }
+- marker: place an icon. { type: "marker", position: { lat, lng }, icon: "circle"|"pin"|"star"|"flag"|"diamond", label: "optional text", duration: 0.3 }
 - pause: hold view. { type: "pause", duration: 2 }
 - fade_out: fade everything. { type: "fade_out", duration: 1 }
 
@@ -62,7 +62,7 @@ const TEMPLATES = {
       { type: 'zoom', target: { lat: 25, lng: 130 }, scale: 0.3, duration: 1.5 },
       { type: 'highlight', regions: ['PH'], color: '#e94560', duration: 0.5 },
       { type: 'label', text: 'Manila', position: { lat: 14.6, lng: 121.0 }, duration: 0.5 },
-      { type: 'arrow', from: { lat: 14.6, lng: 121.0 }, to: { lat: 35.7, lng: 139.7 }, curved: true, duration: 1.5 },
+      { type: 'arrow', from: { lat: 14.6, lng: 121.0 }, to: { lat: 35.7, lng: 139.7 }, curved: true, transport: 'airplane', duration: 1.5 },
       { type: 'highlight', regions: ['JP'], color: '#4cc9f0', duration: 0.5 },
       { type: 'label', text: 'Tokyo', position: { lat: 35.7, lng: 139.7 }, duration: 0.5 },
       { type: 'pause', duration: 2 },
@@ -89,11 +89,11 @@ const TEMPLATES = {
     style: { bgColor: '#0f172a', landColor: '#5b8a72', borderColor: '#8fbca7', highlightColor: '#ffd60a', labelColor: '#ffffff' },
     scenes: [
       { type: 'show_map', duration: 1 },
-      { type: 'marker', position: { lat: 31.2, lng: 121.5 }, duration: 0.3 },
+      { type: 'marker', position: { lat: 31.2, lng: 121.5 }, icon: 'pin', label: 'Shanghai', duration: 0.3 },
       { type: 'label', text: 'Shanghai', position: { lat: 33, lng: 123 }, duration: 0.3 },
-      { type: 'arrow', from: { lat: 31.2, lng: 121.5 }, to: { lat: 1.3, lng: 103.8 }, curved: true, duration: 1 },
+      { type: 'arrow', from: { lat: 31.2, lng: 121.5 }, to: { lat: 1.3, lng: 103.8 }, curved: true, transport: 'boat', duration: 1 },
       { type: 'label', text: 'Singapore', position: { lat: 3, lng: 105 }, duration: 0.3 },
-      { type: 'arrow', from: { lat: 1.3, lng: 103.8 }, to: { lat: 51.5, lng: -0.1 }, curved: true, duration: 1.5 },
+      { type: 'arrow', from: { lat: 1.3, lng: 103.8 }, to: { lat: 51.5, lng: -0.1 }, curved: true, transport: 'boat', duration: 1.5 },
       { type: 'label', text: 'London', position: { lat: 53, lng: 1 }, duration: 0.3 },
       { type: 'pause', duration: 2 },
     ],
@@ -121,8 +121,8 @@ export const SCENE_DEFAULTS = {
   zoom:      { type: 'zoom', target: { lat: 0, lng: 0 }, scale: 0.5, duration: 1.5 },
   highlight: { type: 'highlight', regions: [], color: '#e94560', duration: 0.5 },
   label:     { type: 'label', text: 'Label', position: { lat: 0, lng: 0 }, duration: 0.5 },
-  arrow:     { type: 'arrow', from: { lat: 0, lng: 0 }, to: { lat: 10, lng: 10 }, curved: true, color: '#e94560', duration: 1.5 },
-  marker:    { type: 'marker', position: { lat: 0, lng: 0 }, color: '#e94560', duration: 0.3 },
+  arrow:     { type: 'arrow', from: { lat: 0, lng: 0 }, to: { lat: 10, lng: 10 }, curved: true, color: '#e94560', transport: 'arrow', duration: 1.5 },
+  marker:    { type: 'marker', position: { lat: 0, lng: 0 }, color: '#e94560', icon: 'circle', label: '', duration: 0.3 },
   pause:     { type: 'pause', duration: 2 },
   fade_out:  { type: 'fade_out', duration: 1 },
 };
