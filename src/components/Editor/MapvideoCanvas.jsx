@@ -284,7 +284,7 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
               const pos = latLngToPercent(l.position.lat, l.position.lng, bounds, viewBoxInfo);
               return (
                 <div key={`lbl-${i}`} className="mapvideo-overlay-label"
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, color: l.color || style.labelColor || '#ffffff' }}>
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, color: l.color || style.labelColor || '#ffffff', fontSize: `${(l.fontSize || 18) * 0.6}px` }}>
                   {l.text}
                 </div>
               );

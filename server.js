@@ -886,9 +886,11 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         const p = scene.position || { lat: 0, lng: 0 };
         const text = (scene.text || '').replace(/"/g, '\\"');
         const color = scene.color || lblColor;
+        const fontSize = scene.fontSize || 18;
         const v = nextVar('lbl');
-        lines.push(`        ${v} = Text("${text}", font_size=24, font="${fontName}", color="${color}")`);
-        lines.push(`        ${v}.move_to(ll(${p.lat}, ${p.lng}))`);
+        lines.push(`        ${v} = Text("${text}", font_size=${fontSize}, font="${fontName}", color="${color}")`);
+        // Position text so bottom-center is at the coordinate (matches editor CSS translate(-50%, -100%))
+        lines.push(`        ${v}.next_to(ll(${p.lat}, ${p.lng}), UP, buff=0.02)`);
         lines.push(`        self.play(Write(${v}), run_time=${dur})`);
         break;
       }
@@ -966,8 +968,8 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         if (scene.label) {
           const lblVar = nextVar('mlbl');
           const escapedLabel = scene.label.replace(/"/g, '\\"');
-          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=16, font="${fontName}", color="${color}")`);
-          lines.push(`        ${lblVar}.next_to(${v}, UP, buff=0.1)`);
+          lines.push(`        ${lblVar} = Text("${escapedLabel}", font_size=14, font="${fontName}", color="${color}")`);
+          lines.push(`        ${lblVar}.next_to(${v}, DOWN, buff=0.05)`);
           lines.push(`        self.play(FadeIn(${lblVar}), run_time=0.3)`);
         }
         break;

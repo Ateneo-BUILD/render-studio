@@ -193,6 +193,12 @@ export default function MapvideoSceneProps({
               onChange={(e) => update({ color: e.target.value })}
             />
           </PropRow>
+          <PropRow label="Size">
+            <input type="number" className="slides-prop-input"
+              value={scene.fontSize || 18} min={8} max={48} step={1}
+              onChange={(e) => update({ fontSize: parseInt(e.target.value) || 18 })}
+            />
+          </PropRow>
           <button
             className={`slides-insert-btn${clickMode === 'position' ? ' active' : ''}`}
             style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
