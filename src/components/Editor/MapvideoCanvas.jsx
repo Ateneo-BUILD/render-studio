@@ -25,7 +25,7 @@ function latLngToPercent(lat, lng, bounds) {
 
 // ── Compute cumulative state up to a scene index ─────────────────────────────
 function computeCumulativeState(scenes, upToIdx) {
-  const state = { highlights: {}, labels: [], markers: [], arrows: [] };
+  const state = { highlights: {}, labels: [], markers: [], arrows: [], zoom: null };
   for (let i = 0; i <= upToIdx && i < scenes.length; i++) {
     const s = scenes[i];
     if (s.type === 'highlight') {
@@ -34,6 +34,7 @@ function computeCumulativeState(scenes, upToIdx) {
     if (s.type === 'label' && s.position) state.labels.push(s);
     if (s.type === 'marker' && s.position) state.markers.push(s);
     if (s.type === 'arrow' && s.from && s.to) state.arrows.push(s);
+    if (s.type === 'zoom' && s.target) state.zoom = s;
   }
   return state;
 }
@@ -83,8 +84,31 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
       processed = processed.replace(re, `$1${color}$3`);
     }
 
+    // Apply zoom by adjusting viewBox
+    if (cumState.zoom && cumState.zoom.target) {
+      const vbMatch = processed.match(/viewBox="([^"]*)"/);
+      if (vbMatch) {
+        const [, vb] = vbMatch;
+        const [, , origW, origH] = vb.split(/\s+/).map(Number);
+        const scale = Math.max(0.05, Math.min(1, cumState.zoom.scale || 1));
+        const { lat, lng } = cumState.zoom.target;
+        // Convert lat/lng to SVG coordinates
+        const { minLng, maxLng, minLat, maxLat } = bounds;
+        const cx = ((lng - minLng) / (maxLng - minLng)) * origW;
+        const cy = ((maxLat - lat) / (maxLat - minLat)) * origH;
+        const newW = origW * scale;
+        const newH = origH * scale;
+        const newX = Math.max(0, Math.min(origW - newW, cx - newW / 2));
+        const newY = Math.max(0, Math.min(origH - newH, cy - newH / 2));
+        processed = processed.replace(
+          /viewBox="[^"]*"/,
+          `viewBox="${newX.toFixed(1)} ${newY.toFixed(1)} ${newW.toFixed(1)} ${newH.toFixed(1)}"`
+        );
+      }
+    }
+
     return processed;
-  }, [svgText, style.landColor, style.borderColor, cumState.highlights]);
+  }, [svgText, style.landColor, style.borderColor, cumState.highlights, cumState.zoom, bounds]);
 
   // ── Click handler — uses the actual SVG element for accurate coordinates ───
   const handleClick = useCallback((e) => {
