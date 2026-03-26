@@ -113,9 +113,14 @@ export default function MapvideoCanvas({ doc, activeSceneIdx, clickMode, onMapCl
     if (!svgText) return '';
     const landColor = style.landColor || '#5b8a72';
     const borderColor = style.borderColor || '#8fbca7';
+    // Replace existing fill/stroke attributes, or inject them if absent
     let processed = svgText
       .replace(/<path\b([^>]*)\bfill="[^"]*"/g, `<path$1fill="${landColor}"`)
       .replace(/<path\b([^>]*)\bstroke="[^"]*"/g, `<path$1stroke="${borderColor}"`);
+    // For paths that had no fill/stroke (e.g. mapshaper output without -style), inject defaults
+    processed = processed
+      .replace(/<path\b(?=[^>]*>)(?![^>]*\bfill=)/g, `<path fill="${landColor}" stroke="${borderColor}" stroke-width="0.5" `)
+      .replace(/<path\b(?=[^>]*>)(?![^>]*\bstroke=)/g, `<path stroke="${borderColor}" stroke-width="0.5" `);
 
     for (const [regionId, color] of Object.entries(cumState.highlights)) {
       const re = new RegExp(`(<path\\b[^>]*\\bid="${regionId}"[^>]*\\bfill=")([^"]*)(")`, 'g');
