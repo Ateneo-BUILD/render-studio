@@ -146,6 +146,46 @@ function parseDoc(raw) {
 
 function serializeDoc(doc) { return JSON.stringify(doc, null, 2); }
 
+// ── Is this a brand-new blank file? ──────────────────────────────────────────
+// A "blank" mapvideo has only the two default scenes (show_map + pause) and title "Untitled"
+function isBlankDoc(doc) {
+  if (!doc) return false;
+  if ((doc.title || '').toLowerCase() !== 'untitled' && doc.title !== '') return false;
+  const scenes = doc.scenes || [];
+  if (scenes.length !== 2) return false;
+  return scenes[0]?.type === 'show_map' && scenes[1]?.type === 'pause';
+}
+
+// ── First-run overlay ─────────────────────────────────────────────────────────
+function FirstRunOverlay({ onDismiss, onUseTemplate, templates }) {
+  return (
+    <div className="mapvideo-firstrun-overlay">
+      <div className="mapvideo-firstrun-card">
+        <div className="mapvideo-firstrun-icon">🗺</div>
+        <h3>New Map Video</h3>
+        <p>
+          Build animated map explainers — zoom, highlight countries, draw routes, and export to GIF or MP4.
+          Start with a template or build from scratch.
+        </p>
+        <div className="mapvideo-firstrun-templates">
+          {Object.keys(templates).map(name => (
+            <button
+              key={name}
+              className="mapvideo-firstrun-tpl-btn"
+              onClick={() => onUseTemplate(templates[name])}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <button className="mapvideo-firstrun-scratch" onClick={onDismiss}>
+          Start from scratch →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function MapvideoEditor({ fileId }) {
   const openFiles     = useStore(s => s.openFiles);
@@ -160,6 +200,7 @@ export default function MapvideoEditor({ fileId }) {
   const [clickMode, setClickMode]     = useState(null); // null | 'target' | 'position' | 'from' | 'to'
   const [aiOpen, setAiOpen]           = useState(false);
   const [regionIds, setRegionIds]     = useState([]);
+  const [showFirstRun, setShowFirstRun] = useState(() => isBlankDoc(parseDoc(content)));
 
   const undoStack = useRef([]);
   const redoStack = useRef([]);
@@ -330,6 +371,7 @@ export default function MapvideoEditor({ fileId }) {
   const handleTemplateApply = useCallback((templateContent) => {
     updateContent(fileId, templateContent);
     setActiveSceneIdx(0);
+    setShowFirstRun(false);
   }, [fileId, updateContent]);
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────────
@@ -420,6 +462,15 @@ export default function MapvideoEditor({ fileId }) {
           clickMode={clickMode}
         />
       </div>
+
+      {/* ── First-run overlay ────────────────────────────────────────────────── */}
+      {showFirstRun && (
+        <FirstRunOverlay
+          templates={TEMPLATES}
+          onDismiss={() => setShowFirstRun(false)}
+          onUseTemplate={handleTemplateApply}
+        />
+      )}
 
       {/* ── AI Panel (overlay) ───────────────────────────────────────────────── */}
       {aiOpen && (

@@ -22,7 +22,7 @@ import path from 'path';
 import os from 'os';
 import crypto, { randomUUID } from 'crypto';
 import { fileURLToPath } from 'url';
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import express from 'express';
 import cookieSession from 'cookie-session';
@@ -1046,76 +1046,158 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   return lines.join('\n') + '\n';
 }
 
+// Quality flag map: preset name → manim -q flag
+const QUALITY_FLAGS = { draft: 'l', standard: 'm', presentation: 'h', hd: 'k' };
+
+// Parse common Manim errors into plain English
+function friendlyManimError(raw, mapName) {
+  if (!raw) return 'Render failed with no output.';
+  const keyMatch = raw.match(/KeyError:\s*'([^']+)'/);
+  if (keyMatch) return `Region code "${keyMatch[1]}" was not found in the "${mapName}" map. Check your highlight or marker scenes.`;
+  if (raw.includes('AttributeError')) return 'A scene has an invalid property. Check all scene parameters.';
+  if (raw.includes('TypeError')) return 'A scene parameter has an unexpected type — check that numbers and strings are correct.';
+  if (raw.includes('IndentationError') || raw.includes('SyntaxError')) return 'An internal code generation error occurred. Please report this.';
+  if (raw.includes('timed out') || raw.includes('SIGTERM')) return 'Render timed out (3 min limit). Try reducing scene count or duration, or use Draft quality.';
+  if (raw.includes('FileNotFoundError')) return 'A required file was missing during render.';
+  // Return last non-empty line as fallback
+  const lastLine = raw.split('\n').map(l => l.trim()).filter(Boolean).pop() || raw.slice(-200);
+  return lastLine;
+}
+
 app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
-  const { spec, format: reqFormat } = req.body;
+  const { spec, format: reqFormat, quality: reqQuality } = req.body;
   const outputFormat = reqFormat === 'mp4' ? 'mp4' : 'gif';
+  const qualityFlag  = QUALITY_FLAGS[reqQuality] ?? 'l';
+
+  // ── Set up SSE stream ─────────────────────────────────────────────────────
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('X-Accel-Buffering', 'no'); // prevent nginx from buffering SSE
+  res.flushHeaders();
+
+  const send = (event) => {
+    try { res.write(`data: ${JSON.stringify(event)}\n\n`); } catch { /* client disconnected */ }
+  };
+
+  // ── Validate spec ─────────────────────────────────────────────────────────
   let parsed;
   try {
     parsed = JSON.parse(spec || '{}');
   } catch {
-    return res.status(400).json({ error: 'Invalid JSON spec' });
+    send({ type: 'error', message: 'Invalid JSON spec.' });
+    return res.end();
   }
-  if (!parsed.scenes?.length) return res.status(400).json({ error: 'No scenes defined' });
+  if (!parsed.scenes?.length) {
+    send({ type: 'error', message: 'No scenes defined in the spec. Add at least one scene.' });
+    return res.end();
+  }
 
-  // Check Manim availability
+  // ── Check Manim ───────────────────────────────────────────────────────────
   try {
     await execFileAsync(MANIM_BIN, ['--version'], { env: MANIM_SAFE_ENV });
   } catch {
-    return res.json({ ok: false, missing: true });
+    send({ type: 'missing' });
+    return res.end();
   }
 
-  const mapName = (parsed.map || 'world').replace(/[^a-z0-9_-]/gi, '');
-  const svgSrc = path.join(__dirname, 'maps', `${mapName}.svg`);
+  send({ type: 'status', message: 'Setting up render environment…' });
 
-  // Read SVG to build region index
+  const mapName = (parsed.map || 'world').replace(/[^a-z0-9_-]/gi, '');
+  const svgSrc  = path.join(__dirname, 'maps', `${mapName}.svg`);
+
   let regionIndex = {};
-  let svgContent = '';
+  let svgContent  = '';
   try {
-    svgContent = await fsp.readFile(svgSrc, 'utf-8');
+    svgContent  = await fsp.readFile(svgSrc, 'utf-8');
     regionIndex = buildSvgIndexMap(svgContent);
   } catch {
-    return res.json({ ok: false, error: `Map "${mapName}" not found on server.` });
+    send({ type: 'error', message: `Map "${mapName}" not found on server.` });
+    return res.end();
   }
 
   const pythonCode = compileMapvideoToManim(parsed, regionIndex, svgContent);
-  const id = randomUUID();
+  const id     = randomUUID();
   const tmpDir = path.join(os.tmpdir(), `rs-mapvideo-${id}`);
   await fsp.mkdir(tmpDir, { recursive: true });
 
-  // Inject a transparent viewBox-sized rect into the SVG so Manim's bounding box
-  // matches the viewBox exactly (not just the path extents). This is critical because
-  // the editor positions labels as percentages of the viewBox, so Manim must use
-  // the same coordinate space.
+  // Inject transparent viewBox rect so Manim bounding box matches the editor's
   try {
     let modifiedSvg = svgContent;
     const vbFull = svgContent.match(/viewBox="([^"]*)"/);
     if (vbFull) {
       const [vbMinX, vbMinY, vbW, vbH] = vbFull[1].split(/[\s,]+/).map(Number);
       const rect = `<rect x="${vbMinX}" y="${vbMinY}" width="${vbW}" height="${vbH}" fill="none" stroke="none" opacity="0"/>`;
-      // Insert right after the opening <svg ...> tag
       modifiedSvg = modifiedSvg.replace(/(<svg[^>]*>)/, `$1\n${rect}`);
     }
     await fsp.writeFile(path.join(tmpDir, `${mapName}.svg`), modifiedSvg);
   } catch {
     await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-    return res.json({ ok: false, error: `Could not copy map "${mapName}".` });
+    send({ type: 'error', message: `Could not prepare map "${mapName}".` });
+    return res.end();
   }
 
   const sceneFile = path.join(tmpDir, 'scene.py');
   await fsp.writeFile(sceneFile, pythonCode, 'utf-8');
 
+  send({ type: 'status', message: `Compiling ${parsed.scenes.length} scene${parsed.scenes.length !== 1 ? 's' : ''}…` });
+
+  // ── Spawn Manim and stream progress ──────────────────────────────────────
   try {
-    await execFileAsync(MANIM_BIN, [
-      'render', '-ql', '--format', outputFormat,
-      '--media_dir', tmpDir,
-      sceneFile, 'MapVideoScene',
-    ], {
-      timeout: 180_000,
-      env: { ...MANIM_SAFE_ENV, TMPDIR: tmpDir },
-      cwd: tmpDir,
+    await new Promise((resolve, reject) => {
+      const child = spawn(MANIM_BIN, [
+        'render', `-q${qualityFlag}`, '--format', outputFormat,
+        '--media_dir', tmpDir,
+        sceneFile, 'MapVideoScene',
+      ], {
+        env: { ...MANIM_SAFE_ENV, TMPDIR: tmpDir },
+        cwd: tmpDir,
+      });
+
+      let stderrBuf = '';
+
+      // Manim emits progress to stderr
+      child.stderr.on('data', (chunk) => {
+        const text = chunk.toString();
+        stderrBuf += text;
+
+        for (const line of text.split('\n')) {
+          const t = line.trim();
+          if (!t) continue;
+
+          // "Animation 2 :  45%|████..." — extract animation index + percent
+          const progMatch = t.match(/Animation\s+(\d+)\s*:\s*(\d+)%/);
+          if (progMatch) {
+            send({ type: 'progress', animation: parseInt(progMatch[1], 10), percent: parseInt(progMatch[2], 10) });
+            continue;
+          }
+          // Status lines: strip log-level prefix (e.g. "INFO     Rendering …")
+          if (/Rendering|Rendered|Animation|Writing/.test(t)) {
+            const clean = t.replace(/^[A-Z]+\s+/, '');
+            send({ type: 'log', text: clean });
+          }
+        }
+      });
+
+      child.stdout.on('data', (chunk) => {
+        const t = chunk.toString().trim();
+        if (t) send({ type: 'log', text: t });
+      });
+
+      const timer = setTimeout(() => {
+        child.kill('SIGTERM');
+        reject(new Error('timed out'));
+      }, 180_000);
+
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve(stderrBuf);
+        else reject(new Error(stderrBuf || `Manim exited with code ${code}`));
+      });
+
+      child.on('error', (err) => { clearTimeout(timer); reject(err); });
     });
 
-    // Find output file (.gif or .mp4)
+    // ── Find output file ──────────────────────────────────────────────────
     const walk = async (dir) => {
       const entries = await fsp.readdir(dir, { withFileTypes: true });
       for (const e of entries) {
@@ -1129,16 +1211,21 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
 
     if (!outputPath) {
       await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-      return res.json({ ok: false, error: 'No output file found after render.' });
+      send({ type: 'error', message: 'No output file found after render.' });
+      return res.end();
     }
 
     const outFile = `${id}.${outputFormat}`;
     await fsp.copyFile(outputPath, path.join(MANIM_OUTPUT_DIR, outFile));
     await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-    res.json({ ok: true, url: `/api/manim/output/${outFile}` });
+    send({ type: 'done', url: `/api/manim/output/${outFile}` });
+    res.end();
+
   } catch (e) {
     await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-    res.json({ ok: false, error: e.stderr || e.message || 'Render failed' });
+    const raw = e.message || '';
+    send({ type: 'error', message: friendlyManimError(raw, mapName), raw: raw.slice(-3000) });
+    res.end();
   }
 });
 

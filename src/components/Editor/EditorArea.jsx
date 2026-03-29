@@ -1,6 +1,7 @@
 import { Layers } from 'lucide-react';
 import useStore from '../../store/index.js';
 import FileTabs from './FileTabs.jsx';
+import GalleryHome from './GalleryHome.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import MermaidEditor from './MermaidEditor.jsx';
 import ManimEditor from './ManimEditor.jsx';
@@ -93,22 +94,7 @@ export default function EditorArea() {
 
       <div className="editor-host">
         {!activeFile ? (
-          <div className="editor-placeholder">
-            <Layers size={48} strokeWidth={1} style={{ color: 'var(--color-dim)' }} />
-            <h2>Render Studio</h2>
-            {!hasProjects ? (
-              <p>
-                Create your first project using the <strong>+</strong> button in the sidebar,
-                then add files to start working.
-              </p>
-            ) : !activeProjectId ? (
-              <p>Select a project from the sidebar to browse its files.</p>
-            ) : (
-              <p>
-                Open a file from the project panel, or create a new one with the <strong>+</strong> button.
-              </p>
-            )}
-          </div>
+          <GalleryHome />
         ) : (
           <EditorFor file={activeFile} />
         )}

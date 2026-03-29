@@ -348,6 +348,7 @@ function NotebookCell({
   cell, index, total,
   onChangeSource, onRun,
   onDelete, onMoveUp, onMoveDown, onTypeChange,
+  onReorder,
   notebookContext,
   projectId,
   projectFiles,
@@ -359,6 +360,7 @@ function NotebookCell({
   const [aiOpen,     setAiOpen]     = useState(false);
   const [running,    setRunning]    = useState(false);
   const [runError,   setRunError]   = useState('');
+  const [dragOver,   setDragOver]   = useState(false);
 
   /**
    * Run the cell:
@@ -404,8 +406,46 @@ function NotebookCell({
 
   const lineCount = (cell.source || '').split('\n').length;
 
+  // ── Drag-and-drop reorder ───────────────────────────────────────────────────
+  const handleDragStart = useCallback((e) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+  }, [index]);
+
+  const handleDragOver = useCallback((e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOver(true);
+  }, []);
+
+  const handleDragLeave = useCallback(() => setDragOver(false), []);
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const fromIndex = parseInt(e.dataTransfer.getData('text/plain'), 10);
+    if (!Number.isNaN(fromIndex) && fromIndex !== index) {
+      onReorder(fromIndex, index);
+    }
+  }, [index, onReorder]);
+
   return (
-    <div className="notebook-cell">
+    <div
+      className={`notebook-cell${dragOver ? ' drag-over' : ''}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+
+      {/* ── Drag handle ─────────────────────────────────────────────────── */}
+      <div
+        className="cell-drag-handle"
+        draggable
+        onDragStart={handleDragStart}
+        title="Drag to reorder"
+      >
+        ⠿
+      </div>
 
       {/* ── Left execution-count gutter (Jupyter-style) ── */}
       <div className="cell-exec-gutter">
@@ -666,6 +706,14 @@ export default function NotebookEditor({ fileId }) {
     commitNb({ ...nb, cells });
   }, [nb, commitNb]);
 
+  const reorderCell = useCallback((fromIndex, toIndex) => {
+    if (fromIndex === toIndex) return;
+    const cells = [...nb.cells];
+    const [moved] = cells.splice(fromIndex, 1);
+    cells.splice(toIndex, 0, moved);
+    commitNb({ ...nb, cells });
+  }, [nb, commitNb]);
+
   const addCell = useCallback((type = 'md') => {
     commitNb({ ...nb, cells: [...nb.cells, { id: nanoid(), type, source: '' }] });
   }, [nb, commitNb]);
@@ -712,6 +760,7 @@ export default function NotebookEditor({ fileId }) {
               onMoveUp={() => moveCell(cell.id, -1)}
               onMoveDown={() => moveCell(cell.id, +1)}
               onTypeChange={(type) => changeType(cell.id, type)}
+              onReorder={reorderCell}
               projectId={projectId}
               projectFiles={projectFiles}
               onGenerateImage={(prompt) => runImageCell(cell.id, prompt)}
