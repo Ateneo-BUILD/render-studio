@@ -730,7 +730,13 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
   const tmpDir = path.join(os.tmpdir(), `rs-manim-${id}`);
   await fsp.mkdir(tmpDir, { recursive: true });
   const sceneFile = path.join(tmpDir, 'scene.py');
-  await fsp.writeFile(sceneFile, content, 'utf-8');
+
+  // Strip API arguments unsupported by installed Manim version
+  const sanitized = content
+    .replace(/,?\s*col_widths\s*=\s*\[[^\]]*\]/g, '')   // Table(col_widths=[...])
+    .replace(/,?\s*row_heights\s*=\s*\[[^\]]*\]/g, '');  // Table(row_heights=[...])
+
+  await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
   try {
     await execFileAsync(MANIM_BIN, [
