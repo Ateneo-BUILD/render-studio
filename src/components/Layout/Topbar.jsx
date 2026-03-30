@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User } from 'lucide-react';
+import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import { getImageGenStatus, migrateLocalProjects } from '../../api.js';
@@ -7,6 +7,8 @@ import { getImageGenStatus, migrateLocalProjects } from '../../api.js';
 export default function Topbar() {
   const theme = useStore((s) => s.theme);
   const setTheme = useStore((s) => s.setTheme);
+  const rightPanelMode = useStore((s) => s.rightPanelMode);
+  const setRightPanelMode = useStore((s) => s.setRightPanelMode);
   const activeProjectId = useStore((s) => s.activeProjectId);
   const projects = useStore((s) => s.projects);
   const activeFileId = useStore((s) => s.activeFileId);
@@ -97,6 +99,14 @@ export default function Topbar() {
           Save
         </button>
       )}
+
+      <button
+        className={`topbar-icon-btn${rightPanelMode === 'assets' ? ' active' : ''}`}
+        onClick={() => setRightPanelMode(rightPanelMode === 'assets' ? 'preview' : 'assets')}
+        title="Asset Panel"
+      >
+        <LayoutGrid size={15} />
+      </button>
 
       <button
         className="topbar-btn"

@@ -181,6 +181,8 @@ const useStore = create(
 
       async openProject(id, openReadme = false) {
         set({ activeProjectId: id, lastActiveProjectId: id, projectFiles: [] });
+        // Load image assets in the background whenever a project opens
+        get().loadProjectAssets(id);
         try {
           const files = await api.getProjectTree(id);
           set({ projectFiles: files });
@@ -288,6 +290,47 @@ const useStore = create(
         });
       },
 
+      // ── Asset Panel ───────────────────────────────────────────────────────
+      rightPanelMode: 'preview',   // 'preview' | 'assets' — persisted
+      setRightPanelMode: (mode) => set({ rightPanelMode: mode }),
+
+      projectAssets: [],           // [{name, displayName, url}]
+      projectAssetsStatus: 'idle', // 'idle' | 'loading' | 'error'
+
+      async loadProjectAssets(projectId) {
+        set({ projectAssetsStatus: 'loading', projectAssets: [] });
+        try {
+          const assets = await api.getProjectAssets(projectId);
+          set({ projectAssets: assets, projectAssetsStatus: 'idle' });
+        } catch {
+          set({ projectAssetsStatus: 'error' });
+        }
+      },
+
+      async insertImageAsset(projectId, imageName) {
+        const { activeFileId, openFiles } = get();
+        const file = openFiles.find(f => f.id === activeFileId);
+        if (!file || !file.name.endsWith('.infographic')) return;
+
+        let doc;
+        try { doc = JSON.parse(file.content); } catch { return; }
+
+        const x = Math.round(((doc.width  || 1200) / 2) - 200);
+        const y = Math.round(((doc.height ||  630) / 2) - 150);
+        const newEl = {
+          id: Math.random().toString(36).slice(2, 9),
+          type: 'image',
+          x, y, w: 400, h: 300,
+          data: {
+            src: `/api/projects/${projectId}/files/${encodeURIComponent(imageName)}/raw`,
+            fit: 'contain',
+          },
+        };
+        doc.elements = [...(doc.elements || []), newEl];
+        get().updateFileContent(activeFileId, JSON.stringify(doc, null, 2) + '\n');
+        get().saveFile(activeFileId);
+      },
+
       // ── Tools ─────────────────────────────────────────────────────────
       activeTool: null,   // 'image-processor' | null
       setActiveTool: (tool) => set({ activeTool: tool }),
@@ -312,6 +355,7 @@ const useStore = create(
         lastActiveProjectId: s.lastActiveProjectId,
         lastActiveFileId: s.activeFileId,
         recentColors: s.recentColors,
+        rightPanelMode: s.rightPanelMode,
       }),
     }
   )

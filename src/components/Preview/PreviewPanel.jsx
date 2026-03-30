@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import useStore from '../../store/index.js';
+import AssetPanel from '../Assets/AssetPanel.jsx';
 import MermaidPreview from './MermaidPreview.jsx';
 import ManimPreview from './ManimPreview.jsx';
 import ChartPreview from './ChartPreview.jsx';
@@ -81,6 +82,7 @@ function ImagePreview({ src, alt }) {
 export default function PreviewPanel() {
   const [tab, setTab] = useState('preview'); // 'preview' | 'outline'
 
+  const rightPanelMode = useStore(s => s.rightPanelMode);
   const openFiles    = useStore(s => s.openFiles);
   const activeFileId = useStore(s => s.activeFileId);
 
@@ -122,6 +124,10 @@ export default function PreviewPanel() {
     : isReveal     ? 'Slides'
     : isImageAsset || isBinaryImage ? 'Image'
     : 'Panel';
+
+  if (rightPanelMode === 'assets') {
+    return <AssetPanel />;
+  }
 
   return (
     <aside className="preview-panel">

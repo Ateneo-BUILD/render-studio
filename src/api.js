@@ -59,6 +59,8 @@ export const deleteFile       = (id, name)     =>
 export const getProjectFileUrl = (id, name) =>
   `${BASE}/projects/${id}/files/${encodeURIComponent(name)}/raw`;
 
+export const getProjectAssets  = (id)           => req('GET', `/projects/${id}/assets`);
+
 export const getImageGenStatus = () =>
   req('GET', '/imagegen/status');
 

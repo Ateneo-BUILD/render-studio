@@ -35,7 +35,7 @@ const DEFAULTS = {
     id: uid(), type: 'map',
     x, y, w: 560, h: 460,
     data: {
-      map: 'world', colorScale: 'blues', nullColor: '#334155', unit: '',
+      map: 'world', colorScale: 'blues', nullColor: '#e2e8f0', unit: '',
       values: {},
       dataSource: { type: 'manual' },
     },
@@ -44,11 +44,11 @@ const DEFAULTS = {
     id: uid(), type: 'chart',
     x, y, w: 460, h: 360,
     data: {
-      chartType: 'bar', title: 'Chart Title', barColor: '#38bdf8', labelColor: '#94a3b8',
+      chartType: 'bar', title: 'Chart Title', barColor: '#2563eb', labelColor: '#374151',
       data: [
-        { label: 'A', value: 100, color: '#38bdf8' },
-        { label: 'B', value: 80,  color: '#818cf8' },
-        { label: 'C', value: 60,  color: '#34d399' },
+        { label: 'A', value: 100, color: '#2563eb' },
+        { label: 'B', value: 80,  color: '#7c3aed' },
+        { label: 'C', value: 60,  color: '#16a34a' },
       ],
     },
   }),
@@ -57,7 +57,7 @@ const DEFAULTS = {
     x, y, w: 600, h: 56,
     data: {
       content: 'Title', fontSize: 36, fontWeight: '700',
-      color: '#f8fafc', align: 'left', fontFamily: 'system-ui',
+      color: '#0f172a', align: 'left', fontFamily: 'system-ui',
     },
   }),
   legend: (x, y) => ({
@@ -65,7 +65,7 @@ const DEFAULTS = {
     x, y, w: 300, h: 56,
     data: {
       style: 'gradient', title: 'Scale', colorRange: ['#c6e8ff', '#08306b'],
-      minLabel: 'Low', maxLabel: 'High', labelColor: '#94a3b8',
+      minLabel: 'Low', maxLabel: 'High', labelColor: '#374151',
     },
   }),
 };

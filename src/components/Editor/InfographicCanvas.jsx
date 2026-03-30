@@ -17,6 +17,7 @@ import MapElement       from './elements/MapElement.jsx';
 import ChartElement     from './elements/ChartElement.jsx';
 import TextElement      from './elements/TextElement.jsx';
 import LegendElement    from './elements/LegendElement.jsx';
+import ImageElement     from './elements/ImageElement.jsx';
 
 // ── Snap helpers ──────────────────────────────────────────────────────────────
 
@@ -116,6 +117,7 @@ function ElementWidget({ el, scale, selected, onSelect, onMove, onMoveEnd, onRes
       case 'chart':  return <ChartElement  data={el.data} w={el.w} h={el.h} />;
       case 'text':   return <TextElement   data={el.data} />;
       case 'legend': return <LegendElement data={el.data} />;
+      case 'image':  return <ImageElement  data={el.data} w={el.w} h={el.h} />;
       default:       return <div style={{ color: '#ef4444', fontSize: 11 }}>Unknown: {el.type}</div>;
     }
   })();

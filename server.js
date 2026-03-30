@@ -449,6 +449,23 @@ app.get('/api/projects/:id/tree', async (req, res) => {
   } catch (e) { res.status(404).json({ error: e.message }); }
 });
 
+// GET /api/projects/:id/assets  — image files only, for the Asset Panel
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg']);
+app.get('/api/projects/:id/assets', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    const files = await drive.listFiles(driveApi, req.params.id);
+    const images = files
+      .filter(f => IMAGE_EXTS.has((f.name || '').split('.').pop()?.toLowerCase()))
+      .map(f => ({
+        name: f.name,
+        displayName: f.name.replace(/\.[^.]+$/, ''),
+        url: `/api/projects/${req.params.id}/files/${encodeURIComponent(f.name)}/raw`,
+      }));
+    res.json(images);
+  } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
 // GET /api/projects/:id/files/:filename
 app.get('/api/projects/:id/files/:filename', async (req, res) => {
   try {
