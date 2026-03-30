@@ -25,6 +25,7 @@ const FILE_TYPE_ICONS = {
   image:      (p) => <ImageIcon size={13} className="file-icon image" />,
   rslides:    (p) => <Presentation size={13} className="file-icon rslides" />,
   mapvideo:   (p) => <Globe size={13} className="file-icon mapvideo" />,
+  infographic:(p) => <Layers size={13} className="file-icon notebook" />,
   png:        (p) => <ImageIcon size={13} className="file-icon image" />,
   jpg:        (p) => <ImageIcon size={13} className="file-icon image" />,
   jpeg:       (p) => <ImageIcon size={13} className="file-icon image" />,
@@ -52,6 +53,7 @@ const FILE_TYPES = [
   { ext: 'image',      label: 'Image Asset' },
   { ext: 'rslides',    label: 'Slides' },
   { ext: 'mapvideo',   label: 'Map Video' },
+  { ext: 'infographic', label: 'Infographic' },
 ];
 
 export default function FileTree({ projectId }) {
