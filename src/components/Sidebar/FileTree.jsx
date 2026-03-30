@@ -38,22 +38,22 @@ function fileIcon(type) {
 }
 
 const FILE_TYPES = [
+  { ext: 'infographic', label: 'Infographic' },
+  { ext: 'rslides',    label: 'Slides' },
+  { ext: 'chart',      label: 'Chart' },
+  { ext: 'mapvideo',   label: 'Map Video' },
   { ext: 'md',         label: 'Markdown' },
-  { ext: 'tex',        label: 'LaTeX' },
+  { ext: 'notebook',   label: 'Notebook' },
+  { ext: 'timeline',   label: 'Timeline' },
   { ext: 'mermaid',    label: 'Mermaid' },
   { ext: 'mindmap',    label: 'Mindmap' },
   { ext: 'excalidraw', label: 'Whiteboard' },
   { ext: 'reveal',     label: 'Reveal' },
-  { ext: 'timeline',   label: 'Timeline' },
   { ext: 'drawio',     label: 'Draw.io' },
   { ext: 'qr',         label: 'QR Code' },
   { ext: 'manim',      label: 'Manim' },
-  { ext: 'chart',      label: 'Chart' },
-  { ext: 'notebook',   label: 'Notebook' },
   { ext: 'image',      label: 'Image Asset' },
-  { ext: 'rslides',    label: 'Slides' },
-  { ext: 'mapvideo',   label: 'Map Video' },
-  { ext: 'infographic', label: 'Infographic' },
+  { ext: 'tex',        label: 'LaTeX' },
 ];
 
 export default function FileTree({ projectId }) {
