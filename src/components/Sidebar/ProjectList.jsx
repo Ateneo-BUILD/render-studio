@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ChevronRight, Plus, Pencil, Trash2, FolderOpen } from 'lucide-react';
+import { ChevronRight, Plus, Pencil, Trash2, FolderOpen, LayoutGrid } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ContextMenu from '../common/ContextMenu.jsx';
@@ -13,6 +13,7 @@ export default function ProjectList() {
   const renameProject = useStore(s => s.renameProject);
   const deleteProject = useStore(s => s.deleteProject);
   const openProject = useStore(s => s.openProject);
+  const goHome      = useCallback(() => useStore.setState({ activeProjectId: null, activeFileId: null, projectFiles: [] }), []);
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
@@ -51,6 +52,15 @@ export default function ProjectList() {
       {/* ── Section header ───────────────────────────────────────────── */}
       <div className="sidebar-header">
         <span className="sidebar-title">Projects</span>
+        {activeProjectId && (
+          <button
+            className="sidebar-icon-btn"
+            title="Back to gallery"
+            onClick={goHome}
+          >
+            <LayoutGrid size={13} />
+          </button>
+        )}
         <button
           className="sidebar-icon-btn"
           title="New project"
@@ -82,7 +92,7 @@ export default function ProjectList() {
             <div key={project.id}>
               <div
                 className={`project-row${isActive ? ' active' : ''}`}
-                onClick={() => openProject(project.id, false)}
+                onClick={() => isActive ? goHome() : openProject(project.id, false)}
                 onContextMenu={(e) => openCtxMenu(e, project.id)}
               >
                 <span className={`project-chevron${isActive ? ' open' : ''}`}>
