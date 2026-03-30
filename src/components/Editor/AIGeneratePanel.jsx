@@ -168,7 +168,7 @@ export default function AIGeneratePanel({
     setStatus('connected');
     const mods = await listModels();
     setModels(mods);
-    if (mods.length > 0) setSelectedModel(mods[0]);
+    if (mods.length > 0) setSelectedModel(mods[0].id);
   }, []);
 
   useEffect(() => { connectToAI(); }, [connectToAI]);
@@ -355,7 +355,7 @@ export default function AIGeneratePanel({
             >
               {models.length === 0
                 ? <option>Loading…</option>
-                : models.map(m => <option key={m} value={m}>{m}</option>)}
+                : models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>
 

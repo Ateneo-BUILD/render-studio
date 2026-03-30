@@ -32,14 +32,15 @@ export async function checkOllama() {
 /**
  * Returns available model id strings.
  */
+/** Returns [{id, name}] for all available models. */
 export async function listModels() {
   try {
     const r = await fetch(`${AI_BASE}/models`, { signal: AbortSignal.timeout(4000) });
-    if (!r.ok) return [DEFAULT_MODEL];
+    if (!r.ok) return [{ id: DEFAULT_MODEL, name: DEFAULT_MODEL }];
     const { models } = await r.json();
-    return (models || []).map(m => m.id);
+    return (models || []).map(m => ({ id: m.id, name: m.name || m.id }));
   } catch {
-    return [DEFAULT_MODEL];
+    return [{ id: DEFAULT_MODEL, name: DEFAULT_MODEL }];
   }
 }
 
