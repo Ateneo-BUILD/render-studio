@@ -9,8 +9,9 @@ import useStore from '../../store/index.js';
 import ImagesTab    from './ImagesTab.jsx';
 import BrandTab     from './BrandTab.jsx';
 import TemplatesTab from './TemplatesTab.jsx';
+import DataTab      from './DataTab.jsx';
 
-const TABS = ['Images', 'Brand', 'Templates'];
+const TABS = ['Images', 'Brand', 'Templates', 'Data'];
 
 export default function AssetPanel() {
   const [activeTab, setActiveTab] = useState('Images');
@@ -43,6 +44,7 @@ export default function AssetPanel() {
         {activeTab === 'Images'    && <ImagesTab />}
         {activeTab === 'Brand'     && <BrandTab />}
         {activeTab === 'Templates' && <TemplatesTab />}
+        {activeTab === 'Data'      && <DataTab />}
       </div>
     </aside>
   );

@@ -8,6 +8,7 @@ import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
 import ReelExport from './ReelExport.jsx';
+import DataBindDialog from './DataBindDialog.jsx';
 
 // ── Chart templates ──────────────────────────────────────────────────────────
 
@@ -240,8 +241,11 @@ export default function ChartEditor({ fileId }) {
 
   const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
 
-  const [aiOpen,   setAiOpen]   = useState(false);
-  const [reelOpen, setReelOpen] = useState(false);
+  const [aiOpen,       setAiOpen]       = useState(false);
+  const [reelOpen,     setReelOpen]     = useState(false);
+  const [bindOpen,     setBindOpen]     = useState(false);
+  const projectFiles = useStore(s => s.projectFiles);
+  const dsFiles = projectFiles.filter(f => f.name.endsWith('.datasource'));
   const extraContext = useProjectAiContext(fileId, aiOpen);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
@@ -339,12 +343,33 @@ export default function ChartEditor({ fileId }) {
         )}
 
         <span className="md-toolbar-sep" />
+        <button
+          className="editor-template-btn"
+          onClick={() => setBindOpen(true)}
+          title="Import data from a CSV datasource"
+        >
+          ⬆ Data
+        </button>
+
+        <span className="md-toolbar-sep" />
         <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
           {isDirty ? '● unsaved' : '✓ saved'}
         </span>
         <span className="md-toolbar-spacer" />
         <span style={{ fontSize: '11px', color: 'var(--color-dim)' }}>{file.name}</span>
       </div>
+
+      {/* Data bind dialog */}
+      {bindOpen && (
+        <DataBindDialog
+          fileType="bar"
+          projectId={activeProjectId}
+          dsFiles={dsFiles}
+          currentTitle={parsedSpec?.title ?? ''}
+          onApply={(json) => { updateContent(fileId, json); saveFile(fileId); }}
+          onClose={() => setBindOpen(false)}
+        />
+      )}
 
       {/* AI panel */}
       {aiOpen && (

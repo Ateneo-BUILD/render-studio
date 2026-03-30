@@ -8,6 +8,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import DataBindDialog from './DataBindDialog.jsx';
 
 // ── Timeline templates ────────────────────────────────────────────────────────
 
@@ -98,6 +99,10 @@ export default function TimelineEditor({ fileId }) {
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [aiOpen,       setAiOpen]       = useState(false);
+  const [bindOpen,     setBindOpen]     = useState(false);
+  const activeProjectId = useStore(s => s.activeProjectId);
+  const projectFiles    = useStore(s => s.projectFiles);
+  const dsFiles = projectFiles.filter(f => f.name.endsWith('.datasource'));
   const dropdownRef = useRef(null);
   const extraContext = useProjectAiContext(fileId, aiOpen);
 
@@ -199,12 +204,33 @@ export default function TimelineEditor({ fileId }) {
         </button>
 
         <span className="md-toolbar-sep" />
+        <button
+          className="editor-template-btn"
+          onClick={() => setBindOpen(true)}
+          title="Import data from a CSV datasource"
+        >
+          ⬆ Data
+        </button>
+
+        <span className="md-toolbar-sep" />
         <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
           {isDirty ? '● unsaved' : '✓ saved'}
         </span>
         <span className="md-toolbar-spacer" />
         <span style={{ fontSize: '11px', color: 'var(--color-dim)' }}>{file.name}</span>
       </div>
+
+      {/* Data bind dialog */}
+      {bindOpen && (
+        <DataBindDialog
+          fileType="timeline"
+          projectId={activeProjectId}
+          dsFiles={dsFiles}
+          currentTitle=""
+          onApply={(json) => { updateContent(fileId, json); saveFile(fileId); }}
+          onClose={() => setBindOpen(false)}
+        />
+      )}
 
       {/* AI panel */}
       {aiOpen && (
