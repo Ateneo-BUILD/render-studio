@@ -3616,6 +3616,7 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   flex: 1;
   overflow: auto;
   padding: 24px;
+  position: relative;
   background: repeating-linear-gradient(
     45deg,
     var(--bg-1) 0px,
@@ -3635,6 +3636,46 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   overflow: hidden;
   flex-shrink: 0;
 }
+
+/* ── Snap badge ──────────────────────────────────────────────────────────── */
+.ig-snap-badge {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3px 10px 3px 7px;
+  font-size: 10px;
+  color: var(--color-dim);
+  pointer-events: none;
+  z-index: 20;
+  user-select: none;
+  white-space: nowrap;
+}
+.ig-snap-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--color-dim);
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.ig-snap-dot.on { background: var(--cyan); }
+
+/* ── Smart guide lines ────────────────────────────────────────────────────── */
+.ig-guide {
+  position: absolute;
+  background: #f472b6;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.85;
+}
+.ig-guide-v { top: 0; bottom: 0; width: 1px; }
+.ig-guide-h { left: 0; right: 0; height: 1px; }
 
 /* ── Properties Panel ─────────────────────────────────────────────────────── */
 
