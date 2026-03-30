@@ -176,6 +176,7 @@ const useStore = create(
       // ── Active project + file tree ─────────────────────────────────────
       activeProjectId: null,
       lastActiveProjectId: null, // persisted
+      lastActiveFileId: null,    // persisted — restored on next openProject
       projectFiles: [],          // {name, type}[]
 
       async openProject(id, openReadme = false) {
@@ -183,6 +184,19 @@ const useStore = create(
         try {
           const files = await api.getProjectTree(id);
           set({ projectFiles: files });
+
+          // Restore last active file for this project (on refresh)
+          const { lastActiveFileId } = get();
+          if (lastActiveFileId) {
+            const slash = lastActiveFileId.indexOf('/');
+            const fProjectId = lastActiveFileId.slice(0, slash);
+            const fname      = lastActiveFileId.slice(slash + 1);
+            if (fProjectId === id && files.find(f => f.name === fname)) {
+              await get().openFile(id, fname);
+              return;
+            }
+          }
+          // Fallback: open README for new projects
           if (openReadme) {
             const readme = files.find(f => f.name === 'README.md');
             if (readme) await get().openFile(id, readme.name);
@@ -286,6 +300,7 @@ const useStore = create(
       partialize: (s) => ({
         theme: s.theme,
         lastActiveProjectId: s.lastActiveProjectId,
+        lastActiveFileId: s.activeFileId,
       }),
     }
   )
