@@ -4,6 +4,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { dracula } from '@uiw/codemirror-theme-dracula';
 import { shallow } from 'zustand/shallow';
+import { Layers } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
@@ -29,12 +30,41 @@ export default function MarkdownEditor({ fileId }) {
     };
   }, [fileId]);
   const { content, isDirty, name } = useStore(fileSelector, shallow);
-  const updateContent = useStore(s => s.updateFileContent);
-  const saveFile      = useStore(s => s.saveFile);
-  const appTheme      = useStore(s => s.theme);
+  const updateContent  = useStore(s => s.updateFileContent);
+  const saveFile       = useStore(s => s.saveFile);
+  const appTheme       = useStore(s => s.theme);
+  const projectFiles   = useStore(s => s.projectFiles);
 
-  const [aiOpen, setAiOpen] = useState(false);
-  const editorRef = useRef(null);
+  const infographicFiles = projectFiles.filter(f => f.name.endsWith('.infographic'));
+
+  const [aiOpen, setAiOpen]         = useState(false);
+  const [igPickerOpen, setIgPickerOpen] = useState(false);
+  const igPickerRef = useRef(null);
+  const editorRef   = useRef(null);
+
+  // Close picker on outside click
+  useEffect(() => {
+    if (!igPickerOpen) return;
+    const handler = (e) => {
+      if (igPickerRef.current && !igPickerRef.current.contains(e.target)) {
+        setIgPickerOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
+  }, [igPickerOpen]);
+
+  const insertInfographic = useCallback((filename) => {
+    const view = editorRef.current;
+    if (!view) return;
+    const from = view.state.selection.main.from;
+    const line = view.state.doc.lineAt(from);
+    const prefix = from === line.from ? '' : '\n';
+    const block = `${prefix}\`\`\`infographic\n${filename}\n\`\`\`\n`;
+    view.dispatch({ changes: { from, insert: block } });
+    view.focus();
+    setIgPickerOpen(false);
+  }, []);
   const extraContext = useProjectAiContext(fileId, aiOpen);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
@@ -109,6 +139,38 @@ export default function MarkdownEditor({ fileId }) {
         >
           ✨ AI
         </button>
+
+        <span className="md-toolbar-sep" />
+
+        {/* Insert Infographic */}
+        <div className="md-ig-picker-wrap" ref={igPickerRef}>
+          <button
+            className={`editor-template-btn${igPickerOpen ? ' active' : ''}`}
+            onClick={() => setIgPickerOpen(v => !v)}
+            title="Insert infographic block"
+          >
+            <Layers size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+            Infographic
+          </button>
+          {igPickerOpen && (
+            <div className="md-ig-picker">
+              {infographicFiles.length === 0 ? (
+                <div className="md-ig-picker-empty">No infographics in project</div>
+              ) : (
+                infographicFiles.map(f => (
+                  <button
+                    key={f.id}
+                    className="md-ig-picker-item"
+                    onClick={() => insertInfographic(f.name)}
+                  >
+                    <Layers size={11} style={{ flexShrink: 0, opacity: 0.6 }} />
+                    {f.name}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
 
         <span className="md-toolbar-sep" />
         <div className="md-toolbar-group" aria-label="Markdown formatting">
