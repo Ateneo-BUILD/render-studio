@@ -1364,6 +1364,7 @@ app.get('/api/ai/models', (req, res) => {
     models.push({ id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' });
   }
   if (process.env.GEMINI_API_KEY) {
+    models.push({ id: 'gemini-2.5-pro',   name: 'Gemini 2.5 Pro'   });
     models.push({ id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' });
   }
   res.json({ models });
