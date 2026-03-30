@@ -61,7 +61,7 @@ const FILE_TEMPLATES = {
     version: 1,
     title: name.replace(/\.infographic$/, ''),
     width: 1200, height: 630,
-    background: '#0f172a',
+    background: '#ffffff',
     elements: [],
   }, null, 2) + '\n',
   mapvideo:  (name) => JSON.stringify({
