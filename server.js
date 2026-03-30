@@ -320,6 +320,7 @@ app.get('/auth/google', (req, res) => {
       'email',
       'profile',
       'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/spreadsheets.readonly',
     ],
     hd: 'ateneo.edu', // restrict to Ateneo Google Workspace
     state,
@@ -679,6 +680,86 @@ app.post('/api/migrate/upload-local', async (req, res) => {
   }
 
   res.json({ migrated: results, total: results.length });
+});
+
+// ─── Google Sheets datasource API ────────────────────────────────────────────
+
+/** Extract spreadsheet ID from any Sheets URL. */
+function parseSheetUrl(url) {
+  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
+/** Build a Sheets v4 client using the session's OAuth tokens. */
+function getSheets(req) {
+  const encBlob = req.session.tokens;
+  if (typeof encBlob !== 'string') throw new Error('Session tokens missing');
+  const tokens = decryptTokens(encBlob);
+  if (!tokens) throw new Error('Session tokens missing');
+  const auth = new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    process.env.OAUTH_REDIRECT_URI,
+  );
+  auth.setCredentials(tokens);
+  auth.on('tokens', (newTokens) => {
+    req.session.tokens = encryptTokens({ ...tokens, ...newTokens });
+  });
+  return google.sheets({ version: 'v4', auth });
+}
+
+/**
+ * POST /api/projects/:id/datasources/sheets
+ * Body: { url: string, sheetName?: string }
+ * Fetches a Google Sheet and returns { title, columns, rows }.
+ */
+app.post('/api/projects/:id/datasources/sheets', requireAuth, async (req, res) => {
+  const { url, sheetName } = req.body ?? {};
+  if (!url) return res.status(400).json({ error: 'url required' });
+
+  const spreadsheetId = parseSheetUrl(url);
+  if (!spreadsheetId) return res.status(400).json({ error: 'Could not parse spreadsheet ID from URL' });
+
+  try {
+    const sheets = getSheets(req);
+
+    // Get spreadsheet metadata for title + sheet names
+    const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'properties,sheets.properties' });
+    const spreadsheetTitle = meta.data.properties?.title ?? 'Sheet';
+    const sheetsList = meta.data.sheets?.map(s => s.properties?.title) ?? [];
+    const targetSheet = sheetName ?? sheetsList[0] ?? 'Sheet1';
+
+    // Fetch all values from the target sheet
+    const resp = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: targetSheet,
+    });
+
+    const values = resp.data.values ?? [];
+    if (values.length === 0) return res.status(422).json({ error: 'Sheet is empty' });
+
+    const columns = values[0].map(h => String(h).trim());
+    const rows = values.slice(1)
+      .filter(row => row.some(v => v !== '' && v != null))
+      .map(row =>
+        columns.map((_, ci) => {
+          const val = String(row[ci] ?? '').trim();
+          const num = Number(val.replace(/,/g, ''));
+          return val !== '' && !isNaN(num) ? num : val;
+        })
+      );
+
+    res.json({
+      title: spreadsheetTitle,
+      sheetName: targetSheet,
+      sheets: sheetsList,
+      columns,
+      rows,
+    });
+  } catch (e) {
+    const status = e.code === 403 ? 403 : e.code === 404 ? 404 : 502;
+    res.status(status).json({ error: e.message ?? 'Failed to fetch sheet' });
+  }
 });
 
 // ─── Manim render API ────────────────────────────────────────────────────────

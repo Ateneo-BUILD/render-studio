@@ -3921,6 +3921,33 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 .data-ds-preview-wrap { overflow-x: auto; }
 .data-ds-footer { margin-top: 6px; }
 
+/* Google Sheets connect row */
+.data-tab-sheets {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex; flex-direction: column; gap: 6px;
+  flex-shrink: 0;
+}
+.data-sheets-row { display: flex; gap: 6px; }
+.data-sheets-input {
+  flex: 1; padding: 5px 8px;
+  border: 1px solid var(--color-border); border-radius: 5px;
+  background: var(--color-bg); color: var(--color-text);
+  font-size: 11px;
+}
+.data-sheets-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--color-border); border-radius: 5px;
+  background: var(--color-surface); color: var(--color-text);
+  font-size: 11px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.data-sheets-btn:hover:not(:disabled) { background: var(--color-hover); }
+.data-sheets-btn:disabled { opacity: 0.45; cursor: default; }
+.data-sheets-picker {
+  display: flex; align-items: center; gap: 6px;
+}
+.data-sheets-picker-label { font-size: 11px; color: var(--color-dim); flex-shrink: 0; }
+
 /* ── DataBind dialog ───────────────────────────────────────────────────────── */
 .ds-bind-dialog { min-width: 480px; max-width: 640px; }
 
