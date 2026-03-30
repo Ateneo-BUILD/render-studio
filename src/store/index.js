@@ -57,6 +57,13 @@ const FILE_TEMPLATES = {
       richObjects: [],
     }],
   }, null, 2) + '\n',
+  infographic: (name) => JSON.stringify({
+    version: 1,
+    title: name.replace(/\.infographic$/, ''),
+    width: 1200, height: 760,
+    background: '#0f172a',
+    elements: [],
+  }, null, 2) + '\n',
   mapvideo:  (name) => JSON.stringify({
     version: 1,
     title: name.replace(/\.mapvideo$/, ''),
@@ -69,7 +76,7 @@ const FILE_TEMPLATES = {
   }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';

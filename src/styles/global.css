@@ -3583,3 +3583,176 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   display: inline-block;
   flex-shrink: 0;
 }
+
+/* ── Infographic Editor ───────────────────────────────────────────────────── */
+
+.ig-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-1);
+}
+
+.ig-template-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.ig-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Canvas wrapper — scrollable, centers the canvas */
+.infographic-canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--bg-1) 0px,
+    var(--bg-1) 10px,
+    var(--bg-2) 10px,
+    var(--bg-2) 20px
+  );
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+/* Logical canvas box (scaled via transform) */
+.infographic-canvas {
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* ── Properties Panel ─────────────────────────────────────────────────────── */
+
+.ig-props-panel {
+  width: 240px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-2);
+  overflow-y: auto;
+  overflow-x: hidden;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.ig-prop-section {
+  padding: 6px 12px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ig-prop-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 6px 12px 2px;
+}
+
+.ig-prop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.ig-prop-label {
+  font-size: 10px;
+  color: var(--color-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ig-prop-input {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--color-fg);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  padding: 3px 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ig-prop-input:focus { outline: none; border-color: var(--cyan); }
+
+.ig-prop-textarea {
+  resize: vertical;
+  min-height: 52px;
+  max-height: 120px;
+  font-family: var(--font-mono);
+}
+
+.ig-prop-color-swatch {
+  width: 22px; height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  padding: 1px;
+  cursor: pointer;
+  background: none;
+  flex-shrink: 0;
+}
+
+.ig-icon-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--color-dim);
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ig-icon-btn:hover { color: #ef4444; border-color: #ef4444; }
+
+.ig-add-row-btn {
+  background: none;
+  border: 1px dashed var(--border);
+  color: var(--color-dim);
+  font-size: 10px;
+  font-family: var(--font-mono);
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 4px;
+}
+.ig-add-row-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+.ig-fetch-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--cyan);
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  padding: 4px 10px;
+  cursor: pointer;
+  margin-top: 4px;
+}
+.ig-fetch-btn:disabled { opacity: 0.5; cursor: default; }
+
+.ig-fetch-status {
+  font-size: 10px;
+  color: var(--color-dim);
+  margin-top: 4px;
+  word-break: break-word;
+}
