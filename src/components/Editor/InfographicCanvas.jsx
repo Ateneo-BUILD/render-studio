@@ -101,12 +101,13 @@ export default function InfographicCanvas({ doc, selectedId, onSelect, onUpdateE
     <div
       ref={wrapRef}
       className="infographic-canvas-wrap"
-      onClick={() => onSelect(null)}
+      onPointerDown={() => onSelect(null)}
     >
       {/* Actual canvas at logical size, scaled to fit */}
       <div
         ref={canvasRef}
         className="infographic-canvas"
+        onPointerDown={e => e.stopPropagation()}
         style={{
           width:  doc.width,
           height: doc.height,
