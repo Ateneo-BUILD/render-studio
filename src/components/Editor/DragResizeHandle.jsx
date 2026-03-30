@@ -16,25 +16,26 @@ const CURSOR = {
 };
 
 export default function DragResizeHandle({ x, y, w, h, scale, onMove, onResize, onDelete }) {
-  const dragRef = useRef(null); // { type: 'move'|anchor, startX, startY, startEl }
+  const dragRef    = useRef(null);
+  // Always-current callback refs — prevents stale closures inside the drag listener
+  const onMoveRef   = useRef(onMove);
+  const onResizeRef = useRef(onResize);
+  onMoveRef.current   = onMove;
+  onResizeRef.current = onResize;
 
   const startDrag = useCallback((e, type) => {
     e.stopPropagation();
     e.preventDefault();
-    dragRef.current = {
-      type,
-      startX: e.clientX,
-      startY: e.clientY,
-    };
+    dragRef.current = { type, startX: e.clientX, startY: e.clientY };
 
     const onMove_ = (me) => {
       const { type, startX, startY } = dragRef.current;
       const dx = (me.clientX - startX) / scale;
       const dy = (me.clientY - startY) / scale;
       if (type === 'move') {
-        onMove(dx, dy);
+        onMoveRef.current(dx, dy);
       } else {
-        onResize(type, dx, dy);
+        onResizeRef.current(type, dx, dy);
       }
       dragRef.current.startX = me.clientX;
       dragRef.current.startY = me.clientY;
@@ -47,7 +48,7 @@ export default function DragResizeHandle({ x, y, w, h, scale, onMove, onResize, 
 
     window.addEventListener('pointermove', onMove_);
     window.addEventListener('pointerup',   onUp);
-  }, [scale, onMove, onResize]);
+  }, [scale]); // scale is safe: doesn't change mid-drag
 
   const S = 7; // handle size px
 
