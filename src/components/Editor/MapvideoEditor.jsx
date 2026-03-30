@@ -187,10 +187,23 @@ function FirstRunOverlay({ onDismiss, onUseTemplate, templates }) {
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
+// Map brand tokens → mapvideo style fields
+function brandToMapvideoStyle(brand) {
+  return {
+    bgColor:        brand.background,
+    landColor:      brand.surface,
+    borderColor:    brand.border,
+    highlightColor: brand.primary,
+    labelColor:     brand.text,
+  };
+}
+
 export default function MapvideoEditor({ fileId }) {
-  const openFiles     = useStore(s => s.openFiles);
-  const updateContent = useStore(s => s.updateFileContent);
-  const saveFile      = useStore(s => s.saveFile);
+  const openFiles       = useStore(s => s.openFiles);
+  const updateContent   = useStore(s => s.updateFileContent);
+  const saveFile        = useStore(s => s.saveFile);
+  const projects        = useStore(s => s.projects);
+  const activeProjectId = useStore(s => s.activeProjectId);
 
   const file    = openFiles.find(f => f.id === fileId);
   const content = file?.content ?? '';
@@ -390,6 +403,7 @@ export default function MapvideoEditor({ fileId }) {
   if (!file) return null;
 
   const activeScene = doc.scenes[activeSceneIdx] || null;
+  const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
 
   return (
     <div className="slides-editor-wrap">
@@ -425,6 +439,23 @@ export default function MapvideoEditor({ fileId }) {
         >
           AI
         </button>
+
+        {projectBrand && (
+          <>
+            <span className="md-toolbar-sep" />
+            <button
+              className="editor-template-btn brand-apply-btn"
+              onClick={() => updateStyle(brandToMapvideoStyle(projectBrand))}
+              title="Apply project brand colors to this map"
+            >
+              <span
+                className="brand-apply-dot"
+                style={{ background: projectBrand.primary }}
+              />
+              Brand
+            </button>
+          </>
+        )}
 
         <div style={{ flex: 1 }} />
         <span className="save-indicator">{file?.isDirty ? 'Unsaved' : 'Saved'}</span>

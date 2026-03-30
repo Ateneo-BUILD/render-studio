@@ -144,6 +144,13 @@ const useStore = create(
         }));
       },
 
+      async setBrand(id, brand) {
+        const updated = await api.updateProject(id, { brand });
+        set(s => ({
+          projects: s.projects.map(p => p.id === id ? { ...p, brand: updated.brand } : p),
+        }));
+      },
+
       async deleteProject(id) {
         await api.deleteProject(id);
         set(s => {

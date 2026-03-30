@@ -193,15 +193,51 @@ Supported chart types:
 
 // ── Component ────────────────────────────────────────────────────────────────
 
+// Map brand tokens → chart bar colors (primary, secondary, accent as first 3 bars)
+function brandToChartColors(brand, doc) {
+  try {
+    const parsed = JSON.parse(doc);
+    if (parsed.type === 'bar' && Array.isArray(parsed.data)) {
+      const palette = [brand.primary, brand.secondary, brand.accent, brand.surface, brand.border];
+      const data = parsed.data.map((item, i) => ({
+        ...item,
+        color: palette[i % palette.length],
+      }));
+      return JSON.stringify({ ...parsed, data }, null, 2);
+    }
+    if (parsed.type === 'racingbar') {
+      // Apply palette to labels across all frames
+      const labels = [...new Set(
+        (parsed.frames || []).flatMap(f => (f.data || []).map(d => d.label))
+      )];
+      const palette = [brand.primary, brand.secondary, brand.accent, brand.surface, brand.border];
+      const colorMap = Object.fromEntries(labels.map((l, i) => [l, palette[i % palette.length]]));
+      const frames = (parsed.frames || []).map(frame => ({
+        ...frame,
+        data: (frame.data || []).map(d => ({ ...d, color: colorMap[d.label] })),
+      }));
+      return JSON.stringify({ ...parsed, frames }, null, 2);
+    }
+    if (parsed.type === 'voronoi') {
+      return JSON.stringify({ ...parsed, color: brand.primary, bgColor: brand.background }, null, 2);
+    }
+  } catch { /* invalid JSON — leave unchanged */ }
+  return doc;
+}
+
 export default function ChartEditor({ fileId }) {
-  const openFiles     = useStore(s => s.openFiles);
-  const updateContent = useStore(s => s.updateFileContent);
-  const saveFile      = useStore(s => s.saveFile);
-  const appTheme      = useStore(s => s.theme);
+  const openFiles       = useStore(s => s.openFiles);
+  const updateContent   = useStore(s => s.updateFileContent);
+  const saveFile        = useStore(s => s.saveFile);
+  const appTheme        = useStore(s => s.theme);
+  const projects        = useStore(s => s.projects);
+  const activeProjectId = useStore(s => s.activeProjectId);
 
   const file    = openFiles.find(f => f.id === fileId);
   const content = file?.content ?? '';
   const isDirty = file?.isDirty ?? false;
+
+  const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
 
   const [aiOpen, setAiOpen] = useState(false);
   const extraContext = useProjectAiContext(fileId, aiOpen);
@@ -230,6 +266,13 @@ export default function ChartEditor({ fileId }) {
     saveFile(fileId);
     setAiOpen(false);
   };
+
+  const handleApplyBrand = useCallback(() => {
+    if (!projectBrand) return;
+    const branded = brandToChartColors(projectBrand, content);
+    updateContent(fileId, branded);
+    saveFile(fileId);
+  }, [projectBrand, content, fileId, updateContent, saveFile]);
 
   if (!file) return null;
 
@@ -260,6 +303,20 @@ export default function ChartEditor({ fileId }) {
         >
           ✨ AI
         </button>
+
+        {projectBrand && (
+          <>
+            <span className="md-toolbar-sep" />
+            <button
+              className="editor-template-btn brand-apply-btn"
+              onClick={handleApplyBrand}
+              title="Apply project brand colors to this chart"
+            >
+              <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
+              Brand
+            </button>
+          </>
+        )}
 
         <span className="md-toolbar-sep" />
         <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>

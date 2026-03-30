@@ -156,11 +156,32 @@ const TEMPLATES = {
     2016 : TikTok`,
 };
 
+// Build a Mermaid %%{init}%% block from brand tokens
+function brandToMermaidInit(brand) {
+  return `%%{init: {'theme': 'base', 'themeVariables': {
+  'primaryColor': '${brand.primary}',
+  'primaryTextColor': '${brand.text}',
+  'primaryBorderColor': '${brand.border}',
+  'lineColor': '${brand.secondary}',
+  'secondaryColor': '${brand.secondary}',
+  'tertiaryColor': '${brand.background}',
+  'background': '${brand.background}',
+  'mainBkg': '${brand.surface}',
+  'nodeBorder': '${brand.border}',
+  'clusterBkg': '${brand.surface}',
+  'titleColor': '${brand.text}',
+  'edgeLabelBackground': '${brand.background}',
+  'fontFamily': '${brand.font}'
+}}}%%`;
+}
+
 export default function MermaidEditor({ fileId }) {
-  const openFiles     = useStore(s => s.openFiles);
-  const updateContent = useStore(s => s.updateFileContent);
-  const saveFile      = useStore(s => s.saveFile);
-  const appTheme      = useStore(s => s.theme);
+  const openFiles       = useStore(s => s.openFiles);
+  const updateContent   = useStore(s => s.updateFileContent);
+  const saveFile        = useStore(s => s.saveFile);
+  const appTheme        = useStore(s => s.theme);
+  const projects        = useStore(s => s.projects);
+  const activeProjectId = useStore(s => s.activeProjectId);
 
   const file    = openFiles.find(f => f.id === fileId);
   const content = file?.content ?? '';
@@ -189,11 +210,23 @@ export default function MermaidEditor({ fileId }) {
     return () => document.removeEventListener('keydown', handler);
   }, [fileId, saveFile]);
 
+  const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
+
   const handleAiApply = (generated) => {
     updateContent(fileId, generated);
     saveFile(fileId);
     setAiOpen(false);
   };
+
+  const handleApplyBrand = useCallback(() => {
+    if (!projectBrand) return;
+    const initBlock = brandToMermaidInit(projectBrand);
+    // Remove any existing %%{init}%% block, then prepend the new one
+    const stripped = content.replace(/^%%\{init:[\s\S]*?%%\n?/m, '').trimStart();
+    const newContent = `${initBlock}\n${stripped}`;
+    updateContent(fileId, newContent);
+    saveFile(fileId);
+  }, [projectBrand, content, fileId, updateContent, saveFile]);
 
   return (
     <div className="md-editor-wrap">
@@ -220,6 +253,20 @@ export default function MermaidEditor({ fileId }) {
         >
           ✨ AI
         </button>
+
+        {projectBrand && (
+          <>
+            <span className="md-toolbar-sep" />
+            <button
+              className="editor-template-btn brand-apply-btn"
+              onClick={handleApplyBrand}
+              title="Apply project brand theme to this diagram"
+            >
+              <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
+              Brand
+            </button>
+          </>
+        )}
 
         <span className="md-toolbar-sep" />
         <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>

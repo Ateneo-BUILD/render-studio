@@ -178,6 +178,54 @@ const GALLERY_ITEMS = [
   },
 ];
 
+// ── Brand injection ───────────────────────────────────────────────────────────
+
+function applyBrandToContent(item, brand) {
+  if (!brand) return item.content;
+
+  if (item.category === 'Map Video') {
+    try {
+      const doc = JSON.parse(item.content);
+      doc.style = {
+        bgColor: brand.background,
+        landColor: brand.surface,
+        borderColor: brand.border,
+        highlightColor: brand.primary,
+        labelColor: brand.text,
+      };
+      return JSON.stringify(doc, null, 2);
+    } catch { return item.content; }
+  }
+
+  if (item.category === 'Chart') {
+    try {
+      const doc = JSON.parse(item.content);
+      const palette = [brand.primary, brand.secondary, brand.accent, brand.surface, brand.border];
+      if (doc.type === 'bar' && Array.isArray(doc.data)) {
+        doc.data = doc.data.map((d, i) => ({ ...d, color: palette[i % palette.length] }));
+      }
+      return JSON.stringify(doc, null, 2);
+    } catch { return item.content; }
+  }
+
+  if (item.category === 'Diagram' && item.filename.endsWith('.mermaid')) {
+    const initBlock = `%%{init: {'theme': 'base', 'themeVariables': {
+  'primaryColor': '${brand.primary}',
+  'primaryTextColor': '${brand.text}',
+  'primaryBorderColor': '${brand.border}',
+  'lineColor': '${brand.secondary}',
+  'secondaryColor': '${brand.secondary}',
+  'tertiaryColor': '${brand.background}',
+  'background': '${brand.background}',
+  'mainBkg': '${brand.surface}',
+  'fontFamily': '${brand.font}'
+}}}%%`;
+    return `${initBlock}\n${item.content}`;
+  }
+
+  return item.content;
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function GalleryHome() {
@@ -191,6 +239,8 @@ export default function GalleryHome() {
   const updateFileContent = useStore(s => s.updateFileContent);
   const saveFile        = useStore(s => s.saveFile);
   const openProject     = useStore(s => s.openProject);
+
+  const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
 
   const handleUseTemplate = useCallback(async (item) => {
     setCreating(item.id);
@@ -214,9 +264,10 @@ export default function GalleryHome() {
       // createFile creates with default template content and opens the file
       await createFile(projectId, item.filename);
 
-      // Immediately overwrite content with gallery template
+      // Immediately overwrite content with gallery template (brand-aware)
       const fileId = `${projectId}/${item.filename}`;
-      updateFileContent(fileId, item.content);
+      const finalContent = applyBrandToContent(item, useStore.getState().projects.find(p => p.id === projectId)?.brand ?? null);
+      updateFileContent(fileId, finalContent);
       saveFile(fileId);
     } catch (e) {
       setErrorMsg(e.message || 'Failed to create file.');
@@ -290,7 +341,9 @@ export default function GalleryHome() {
 
       <div className="gallery-footer">
         {activeProjectId
-          ? 'Open a file from the sidebar, or use a template above to get started.'
+          ? projectBrand
+            ? '✦ Brand active — templates will use your project colors automatically.'
+            : 'Open a file from the sidebar, or use a template above to get started.'
           : 'No project selected — templates will create one automatically, or use + in the sidebar.'}
       </div>
     </div>
