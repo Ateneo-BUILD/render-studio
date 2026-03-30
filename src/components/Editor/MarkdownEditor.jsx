@@ -39,20 +39,7 @@ export default function MarkdownEditor({ fileId }) {
 
   const [aiOpen, setAiOpen]         = useState(false);
   const [igPickerOpen, setIgPickerOpen] = useState(false);
-  const igPickerRef = useRef(null);
   const editorRef   = useRef(null);
-
-  // Close picker on outside click
-  useEffect(() => {
-    if (!igPickerOpen) return;
-    const handler = (e) => {
-      if (igPickerRef.current && !igPickerRef.current.contains(e.target)) {
-        setIgPickerOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
-  }, [igPickerOpen]);
 
   const insertInfographic = useCallback((filename) => {
     const view = editorRef.current;
@@ -143,34 +130,14 @@ export default function MarkdownEditor({ fileId }) {
         <span className="md-toolbar-sep" />
 
         {/* Insert Infographic */}
-        <div className="md-ig-picker-wrap" ref={igPickerRef}>
-          <button
-            className={`editor-template-btn${igPickerOpen ? ' active' : ''}`}
-            onClick={() => setIgPickerOpen(v => !v)}
-            title="Insert infographic block"
-          >
-            <Layers size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Infographic
-          </button>
-          {igPickerOpen && (
-            <div className="md-ig-picker">
-              {infographicFiles.length === 0 ? (
-                <div className="md-ig-picker-empty">No infographics in project</div>
-              ) : (
-                infographicFiles.map(f => (
-                  <button
-                    key={f.id}
-                    className="md-ig-picker-item"
-                    onClick={() => insertInfographic(f.name)}
-                  >
-                    <Layers size={11} style={{ flexShrink: 0, opacity: 0.6 }} />
-                    {f.name}
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-        </div>
+        <button
+          className={`editor-template-btn${igPickerOpen ? ' active' : ''}`}
+          onClick={() => setIgPickerOpen(v => !v)}
+          title="Insert infographic block"
+        >
+          <Layers size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+          Infographic
+        </button>
 
         <span className="md-toolbar-sep" />
         <div className="md-toolbar-group" aria-label="Markdown formatting">
@@ -200,6 +167,28 @@ export default function MarkdownEditor({ fileId }) {
           {name}
         </span>
       </div>
+
+      {/* Infographic picker panel */}
+      {igPickerOpen && (
+        <div className="md-ig-panel">
+          <span className="md-ig-panel-label">Insert infographic</span>
+          {infographicFiles.length === 0 ? (
+            <span className="md-ig-picker-empty">No infographics in project</span>
+          ) : (
+            infographicFiles.map(f => (
+              <button
+                key={f.name}
+                className="md-ig-picker-item"
+                onClick={() => insertInfographic(f.name)}
+              >
+                <Layers size={11} style={{ flexShrink: 0, opacity: 0.6 }} />
+                {f.name}
+              </button>
+            ))
+          )}
+          <button className="md-ig-panel-close" onClick={() => setIgPickerOpen(false)}>✕</button>
+        </div>
+      )}
 
       {/* AI panel */}
       {aiOpen && (
