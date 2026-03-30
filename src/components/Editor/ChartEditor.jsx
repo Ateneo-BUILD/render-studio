@@ -7,6 +7,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import ReelExport from './ReelExport.jsx';
 
 // ── Chart templates ──────────────────────────────────────────────────────────
 
@@ -239,7 +240,8 @@ export default function ChartEditor({ fileId }) {
 
   const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
 
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpen,   setAiOpen]   = useState(false);
+  const [reelOpen, setReelOpen] = useState(false);
   const extraContext = useProjectAiContext(fileId, aiOpen);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
@@ -274,6 +276,11 @@ export default function ChartEditor({ fileId }) {
     saveFile(fileId);
   }, [projectBrand, content, fileId, updateContent, saveFile]);
 
+  // Detect racingbar type for Reel button
+  let parsedSpec = null;
+  try { parsedSpec = JSON.parse(content); } catch {}
+  const isRacingBar = parsedSpec?.type === 'racingbar';
+
   if (!file) return null;
 
   return (
@@ -303,6 +310,19 @@ export default function ChartEditor({ fileId }) {
         >
           ✨ AI
         </button>
+
+        {isRacingBar && (
+          <>
+            <span className="md-toolbar-sep" />
+            <button
+              className={`editor-template-btn${reelOpen ? ' active' : ''}`}
+              onClick={() => setReelOpen(v => !v)}
+              title="Export as animated reel (FB Reels, Instagram, TikTok)"
+            >
+              🎬 Reel
+            </button>
+          </>
+        )}
 
         {projectBrand && (
           <>
@@ -348,6 +368,11 @@ export default function ChartEditor({ fileId }) {
           basicSetup={{ tabSize: 2 }}
         />
       </div>
+
+      {/* Reel export modal */}
+      {reelOpen && parsedSpec && (
+        <ReelExport spec={parsedSpec} onClose={() => setReelOpen(false)} />
+      )}
     </div>
   );
 }
