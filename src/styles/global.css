@@ -3921,6 +3921,55 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 .data-ds-preview-wrap { overflow-x: auto; }
 .data-ds-footer { margin-top: 6px; }
 
+/* Section tabs (CSV / Sheets / API) */
+.data-section-tabs {
+  display: flex; border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.data-section-tab {
+  flex: 1; padding: 6px 4px; font-size: 11px;
+  background: none; border: none; cursor: pointer;
+  color: var(--color-dim); border-bottom: 2px solid transparent;
+  margin-bottom: -1px; transition: color 0.12s;
+}
+.data-section-tab:hover { color: var(--color-text); }
+.data-section-tab.active { color: var(--color-text); border-bottom-color: var(--color-accent, #6366f1); }
+
+/* API connector section */
+.data-api-section { display: flex; flex-direction: column; flex-shrink: 0; }
+.data-conn-list { display: flex; flex-direction: column; gap: 3px; padding: 8px; }
+.data-conn-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px; border: 1px solid var(--color-border);
+  border-radius: 6px; background: var(--color-surface);
+  cursor: pointer; text-align: left; width: 100%;
+  transition: background 0.1s;
+}
+.data-conn-item:hover:not(.unavailable) { background: var(--color-hover); }
+.data-conn-item.unavailable { opacity: 0.45; cursor: default; }
+.data-conn-info { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.data-conn-name { font-size: 12px; color: var(--color-text); font-weight: 500; }
+.data-conn-category { font-size: 10px; color: var(--color-dim); }
+.data-conn-badge {
+  font-size: 9px; padding: 1px 5px;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: 3px; color: var(--color-dim); flex-shrink: 0;
+}
+
+.data-conn-form, .data-conn-result { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.data-conn-form-header { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.data-conn-back {
+  background: none; border: none; font-size: 11px; color: var(--color-dim);
+  cursor: pointer; padding: 0; white-space: nowrap;
+}
+.data-conn-back:hover { color: var(--color-text); }
+.data-conn-form-title { font-size: 12px; font-weight: 600; }
+.data-conn-desc { font-size: 11px; color: var(--color-dim); line-height: 1.4; }
+.data-conn-field { display: flex; flex-direction: column; gap: 3px; }
+.data-conn-field-label { font-size: 11px; color: var(--color-dim); font-weight: 500; }
+.data-conn-hint { font-size: 10px; color: var(--color-dim); opacity: 0.7; }
+.data-conn-save-row { display: flex; gap: 6px; }
+
 /* Google Sheets connect row */
 .data-tab-sheets {
   padding: 8px 10px;
