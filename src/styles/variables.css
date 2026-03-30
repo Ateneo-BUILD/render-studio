@@ -1,83 +1,114 @@
 /*
  * Render Studio — Design Tokens
- * Mirrors the Render Hub color palette and extends it for the IDE layout.
+ * Overhauled by Lena Vasquez, 2026-03-30
+ *
+ * Changes from original:
+ *  - Inter font (consistent, readable, professional)
+ *  - Dark theme: proper layer differentiation (was: near-identical navy blobs)
+ *  - Light theme: clean neutral grays (was: blue-washed, unpleasant)
+ *  - Added --bg-1/2/3, --border, --color-fg aliases used by component CSS
+ *  - Better border opacity, tighter radius scale
  */
+
+@import url('https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap');
 
 :root {
   /* Brand */
-  --blue:  #2563eb;
-  --cyan:  #06b6d4;
-  --accent-grad: linear-gradient(90deg, var(--blue), var(--cyan));
+  --blue:        #2563eb;
+  --cyan:        #06b6d4;
+  --accent-grad: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
 
-  /* Dark theme (default) */
-  --color-bg:           #070d1a;
-  --color-topbar:       #080f1e;
-  --color-sidebar:      #090e1c;
-  --color-sidebar-sect: #0b1122;
-  --color-editor:       #0c1428;
-  --color-panel:        #0a1020;
-  --color-surface:      rgba(15, 23, 42, 0.75);
-  --color-surface-2:    rgba(20, 30, 56, 0.85);
-  --color-border:       rgba(148, 163, 184, 0.12);
-  --color-border-focus: rgba(37, 99, 235, 0.55);
-  --color-text:         #e2e8f0;
-  --color-muted:        #94a3b8;
-  --color-dim:          #475569;
-  --color-hover:        rgba(255, 255, 255, 0.04);
-  --color-active:       rgba(37, 99, 235, 0.16);
+  /* ── Dark theme (default) ──────────────────────────────────────────────── */
+  /* Layers go darkest (editor/canvas) → lightest (topbar/menus) so depth reads correctly */
+  --color-bg:           #060a14;   /* page shell */
+  --color-topbar:       #0e1525;   /* topbar — visibly lighter than bg */
+  --color-sidebar:      #090d1a;   /* sidebar — between bg and topbar */
+  --color-sidebar-sect: #0c1120;   /* sidebar section headers */
+  --color-editor:       #070a12;   /* editor canvas — deepest */
+  --color-panel:        #0d1222;   /* right panels */
+  --color-surface:      rgba(255, 255, 255, 0.04);   /* cards / raised */
+  --color-surface-2:    rgba(255, 255, 255, 0.07);   /* elevated cards / modals */
+  --color-border:       rgba(148, 163, 184, 0.16);   /* subtle borders */
+  --color-border-focus: rgba(37, 99, 235, 0.65);
+  --color-text:         #e2e8f0;   /* primary text */
+  --color-muted:        #8ba0bb;   /* secondary text */
+  --color-dim:          #4a5e78;   /* tertiary / disabled */
+  --color-hover:        rgba(255, 255, 255, 0.05);
+  --color-active:       rgba(37, 99, 235, 0.18);
   --color-active-bdr:   var(--blue);
-  --color-danger:       #ef4444;
-  --color-danger-soft:  rgba(239, 68, 68, 0.15);
-  --color-success:      #22c55e;
-  --color-warn:         #f59e0b;
+  --color-danger:       #f87171;
+  --color-danger-soft:  rgba(248, 113, 113, 0.12);
+  --color-success:      #34d399;
+  --color-warn:         #fbbf24;
 
-  /* Tab / badge */
-  --color-tab-inactive: rgba(15, 23, 42, 0.55);
-  --color-tab-active:   rgba(37, 99, 235, 0.18);
-  --color-tab-active-t: #c7d8ff;
+  /* Tab */
+  --color-tab-inactive: rgba(255, 255, 255, 0.02);
+  --color-tab-active:   rgba(37, 99, 235, 0.16);
+  --color-tab-active-t: #93c5fd;
 
   /* Scrollbar */
-  --scrollbar-track: transparent;
-  --scrollbar-thumb: rgba(148, 163, 184, 0.15);
-  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.30);
+  --scrollbar-track:        transparent;
+  --scrollbar-thumb:        rgba(148, 163, 184, 0.13);
+  --scrollbar-thumb-hover:  rgba(148, 163, 184, 0.26);
 
-  /* Layout */
-  --topbar-h:      48px;
-  --sidebar-w:     240px;
-  --panel-w:       300px;
-  --tab-h:         36px;
+  /* ── Aliases for component CSS ─────────────────────────────────────────── */
+  /* These token names are used in newer component CSS (infographic, tools, brand) */
+  --bg-1:      #070a12;    /* editor/page base */
+  --bg-2:      #0d1222;    /* panels */
+  --bg-3:      #141e32;    /* cards / raised surfaces */
+  --border:    rgba(148, 163, 184, 0.16);
+  --color-fg:  #e2e8f0;
 
-  /* Typography */
-  --font-ui:   "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, monospace;
+  /* ── Layout ────────────────────────────────────────────────────────────── */
+  --topbar-h:  46px;
+  --sidebar-w: 240px;
+  --panel-w:   300px;
+  --tab-h:     34px;
 
-  /* Spacing */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  /* ── Typography ────────────────────────────────────────────────────────── */
+  --font-ui:   'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+
+  /* ── Radius ────────────────────────────────────────────────────────────── */
+  --r-sm:  5px;
+  --r-md:  8px;
+  --r-lg:  12px;
 }
 
 /* ── Light theme ──────────────────────────────────────────────────────────── */
+/* Clean neutral — no blue wash */
 [data-theme="light"] {
-  --color-bg:           #f0f4ff;
-  --color-topbar:       #e6eeff;
-  --color-sidebar:      #e8f0fe;
-  --color-sidebar-sect: #dce8ff;
+  --color-bg:           #f3f5f8;
+  --color-topbar:       #ffffff;
+  --color-sidebar:      #eef0f4;
+  --color-sidebar-sect: #e6e9ee;
   --color-editor:       #ffffff;
-  --color-panel:        #f5f8ff;
-  --color-surface:      rgba(255, 255, 255, 0.90);
-  --color-surface-2:    rgba(240, 248, 255, 0.95);
-  --color-border:       rgba(59, 91, 154, 0.15);
-  --color-border-focus: rgba(37, 99, 235, 0.45);
-  --color-text:         #10203f;
-  --color-muted:        #4a6291;
-  --color-dim:          #8099c0;
-  --color-hover:        rgba(0, 0, 0, 0.03);
-  --color-active:       rgba(37, 99, 235, 0.10);
+  --color-panel:        #f7f9fc;
+  --color-surface:      rgba(0, 0, 0, 0.03);
+  --color-surface-2:    rgba(0, 0, 0, 0.05);
+  --color-border:       rgba(15, 23, 42, 0.10);
+  --color-border-focus: rgba(37, 99, 235, 0.5);
+  --color-text:         #111827;
+  --color-muted:        #4b5563;
+  --color-dim:          #9ca3af;
+  --color-hover:        rgba(0, 0, 0, 0.04);
+  --color-active:       rgba(37, 99, 235, 0.08);
   --color-active-bdr:   var(--blue);
-  --color-tab-inactive: rgba(255, 255, 255, 0.55);
-  --color-tab-active:   rgba(37, 99, 235, 0.10);
-  --color-tab-active-t: #1e40af;
-  --scrollbar-thumb:       rgba(59, 91, 154, 0.18);
-  --scrollbar-thumb-hover: rgba(59, 91, 154, 0.32);
+  --color-danger:       #dc2626;
+  --color-danger-soft:  rgba(220, 38, 38, 0.08);
+  --color-success:      #16a34a;
+  --color-warn:         #d97706;
+
+  --color-tab-inactive: rgba(0, 0, 0, 0.02);
+  --color-tab-active:   rgba(37, 99, 235, 0.08);
+  --color-tab-active-t: #1d4ed8;
+
+  --scrollbar-thumb:       rgba(0, 0, 0, 0.14);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.26);
+
+  --bg-1:   #ffffff;
+  --bg-2:   #f3f5f8;
+  --bg-3:   #e9ecf2;
+  --border: rgba(15, 23, 42, 0.10);
+  --color-fg: #111827;
 }
