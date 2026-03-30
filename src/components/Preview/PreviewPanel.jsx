@@ -3,6 +3,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import useStore from '../../store/index.js';
 import AssetPanel from '../Assets/AssetPanel.jsx';
+import EmbeddedInfographic from '../Editor/EmbeddedInfographic.jsx';
 import MermaidPreview from './MermaidPreview.jsx';
 import ManimPreview from './ManimPreview.jsx';
 import ChartPreview from './ChartPreview.jsx';
@@ -55,19 +56,52 @@ function OutlineView({ content }) {
   );
 }
 
-function MarkdownPreview({ content }) {
-  const html = useMemo(() => {
-    if (!content) return '';
-    const raw = marked.parse(content);
-    return DOMPurify.sanitize(raw);
-  }, [content]);
+/**
+ * Split markdown into alternating text and infographic segments.
+ *
+ * Detects fenced blocks:
+ *   ```infographic
+ *   filename.infographic
+ *   ```
+ */
+function splitMarkdown(content) {
+  const segments = [];
+  const RE = /^```infographic\n([\s\S]*?)\n```/gm;
+  let last = 0;
+  let match;
+  while ((match = RE.exec(content)) !== null) {
+    if (match.index > last) {
+      segments.push({ type: 'md', text: content.slice(last, match.index) });
+    }
+    segments.push({ type: 'infographic', filename: match[1].trim() });
+    last = match.index + match[0].length;
+  }
+  if (last < content.length) {
+    segments.push({ type: 'md', text: content.slice(last) });
+  }
+  return segments;
+}
+
+function MarkdownPreview({ content, projectId }) {
+  const segments = useMemo(() => splitMarkdown(content || ''), [content]);
 
   return (
-    <div
-      className="md-preview"
-      // eslint-disable-next-line react/no-danger
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <div className="md-preview">
+      {segments.map((seg, i) => {
+        if (seg.type === 'infographic') {
+          return (
+            <EmbeddedInfographic
+              key={i}
+              filename={seg.filename}
+              projectId={projectId}
+            />
+          );
+        }
+        const html = DOMPurify.sanitize(marked.parse(seg.text));
+        // eslint-disable-next-line react/no-danger
+        return <div key={i} dangerouslySetInnerHTML={{ __html: html }} />;
+      })}
+    </div>
   );
 }
 
@@ -208,7 +242,7 @@ export default function PreviewPanel() {
         ) : isMarkdown ? (
           tab === 'outline'
             ? <OutlineView content={content} />
-            : <MarkdownPreview content={content} />
+            : <MarkdownPreview content={content} projectId={activeFile.projectId} />
 
         ) : (isImageAsset || isBinaryImage) && previewSrc ? (
           <ImagePreview

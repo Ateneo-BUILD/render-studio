@@ -156,7 +156,7 @@ function ElementWidget({ el, scale, selected, onSelect, onMove, onMoveEnd, onRes
   );
 }
 
-export default function InfographicCanvas({ doc, selectedId, onSelect, onUpdateElement, onDeleteElement, canvasRef }) {
+export default function InfographicCanvas({ doc, selectedId, onSelect, onUpdateElement, onDeleteElement, canvasRef, readOnly = false }) {
   const wrapRef        = useRef(null);
   const [scale, setScale]   = useState(1);
   const [gridOn, setGridOn] = useState(true);
@@ -176,8 +176,9 @@ export default function InfographicCanvas({ doc, selectedId, onSelect, onUpdateE
     return () => ro.disconnect();
   }, [doc.width]);
 
-  // G key toggles grid snap
+  // G key toggles grid snap (disabled in readOnly mode)
   useEffect(() => {
+    if (readOnly) return;
     const handler = (e) => {
       if (e.key === 'g' || e.key === 'G') {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -186,7 +187,7 @@ export default function InfographicCanvas({ doc, selectedId, onSelect, onUpdateE
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [readOnly]);
 
   const handleMove = useCallback((id, dx, dy) => {
     const el = doc.elements.find(e => e.id === id);
@@ -237,14 +238,17 @@ export default function InfographicCanvas({ doc, selectedId, onSelect, onUpdateE
   return (
     <div
       ref={wrapRef}
-      className="infographic-canvas-wrap"
-      onPointerDown={() => onSelect(null)}
+      className={`infographic-canvas-wrap${readOnly ? ' read-only' : ''}`}
+      onPointerDown={readOnly ? undefined : () => onSelect(null)}
+      style={readOnly ? { padding: 0, overflow: 'hidden', background: 'transparent' } : undefined}
     >
-      {/* Grid / snap indicator */}
-      <div className="ig-snap-badge" title="Press G to toggle grid snap">
-        <span className={`ig-snap-dot${gridOn ? ' on' : ''}`} />
-        Grid {gridOn ? 'on' : 'off'} (G)
-      </div>
+      {/* Grid / snap indicator — hidden in readOnly */}
+      {!readOnly && (
+        <div className="ig-snap-badge" title="Press G to toggle grid snap">
+          <span className={`ig-snap-dot${gridOn ? ' on' : ''}`} />
+          Grid {gridOn ? 'on' : 'off'} (G)
+        </div>
+      )}
 
       {/* Actual canvas at logical size, scaled to fit */}
       <div
