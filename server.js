@@ -766,187 +766,107 @@ app.post('/api/projects/:id/datasources/sheets', requireAuth, async (req, res) =
 //
 // MCP-inspired connector architecture: each connector declares its identity,
 // parameter schema, and a transform function (raw API response → {columns, rows}).
-// API keys live in env vars — never sent to the client.
+// Connectors marked envVar: null are open/keyless — always available.
 //
+const BMM_API = 'https://bmm-api.jbilagan.workers.dev';
+
 const API_CONNECTORS = [
   {
-    id: 'breathe-metro-manila',
-    name: 'Breathe Metro Manila',
-    description: 'Real-time air quality for Metro Manila stations via AQICN/WAQI.',
+    id: 'breathe-metro-manila-aqi',
+    name: 'Breathe Metro Manila — AQI',
+    description: 'Real-time PM2.5 air quality from Clarity sensors across Metro Manila.',
     category: 'Environment',
-    envVar: 'AQICN_TOKEN',
+    envVar: null, // proxied through bmm-api — no key needed here
     params: [
       {
-        id: 'mode',
-        label: 'Mode',
-        type: 'select',
-        options: [
-          { value: 'bounds', label: 'All Metro Manila Stations' },
-          { value: 'city',   label: 'Single City Feed' },
-        ],
-        default: 'bounds',
+        id: 'lat',
+        label: 'Latitude',
+        type: 'text',
+        default: '14.5995',
+        hint: 'Center point latitude (default: Manila City Hall)',
       },
       {
-        id: 'city',
-        label: 'City / Station',
+        id: 'lon',
+        label: 'Longitude',
         type: 'text',
-        default: 'manila',
-        hint: 'e.g. manila, quezon-city, makati (used in City mode)',
-        visibleWhen: { param: 'mode', value: 'city' },
+        default: '120.9842',
+        hint: 'Center point longitude',
+      },
+      {
+        id: 'nearby',
+        label: 'Nearby stations',
+        type: 'select',
+        options: [
+          { value: '0',  label: 'Nearest only' },
+          { value: '3',  label: 'Nearest + 3 nearby' },
+          { value: '5',  label: 'Nearest + 5 nearby' },
+          { value: '10', label: 'Nearest + 10 nearby' },
+        ],
+        default: '5',
       },
     ],
     async fetch(params) {
-      const token = process.env.AQICN_TOKEN;
-      if (!token) throw new Error('AQICN_TOKEN not configured');
-
-      let url;
-      if (params.mode === 'city') {
-        const city = encodeURIComponent(params.city || 'manila');
-        url = `https://api.waqi.info/feed/${city}/?token=${token}`;
-        const r = await fetch(url);
-        const data = await r.json();
-        if (data.status !== 'ok') throw new Error(data.data || 'AQICN error');
-        const d = data.data;
-        const cols = ['station', 'aqi', 'pm25', 'pm10', 'o3', 'no2', 'co', 'temp', 'humidity', 'wind', 'lat', 'lon', 'updatedAt'];
-        const row = [
-          d.city?.name ?? params.city,
-          d.aqi ?? '',
-          d.iaqi?.pm25?.v ?? '',
-          d.iaqi?.pm10?.v ?? '',
-          d.iaqi?.o3?.v ?? '',
-          d.iaqi?.no2?.v ?? '',
-          d.iaqi?.co?.v ?? '',
-          d.iaqi?.t?.v ?? '',
-          d.iaqi?.h?.v ?? '',
-          d.iaqi?.w?.v ?? '',
-          d.city?.geo?.[0] ?? '',
-          d.city?.geo?.[1] ?? '',
-          d.time?.s ?? '',
-        ];
-        return { columns: cols, rows: [row] };
-      } else {
-        // Metro Manila bounding box
-        url = `https://api.waqi.info/map/bounds/?latlng=14.35,120.90,14.80,121.10&token=${token}`;
-        const r = await fetch(url);
-        const data = await r.json();
-        if (data.status !== 'ok') throw new Error(data.data || 'AQICN error');
-        const cols = ['station', 'aqi', 'lat', 'lon'];
-        const rows = data.data.map(s => [
-          s.station?.name ?? '',
-          s.aqi ?? '',
-          s.lat ?? '',
-          s.lon ?? '',
-        ]);
-        return { columns: cols, rows };
-      }
-    },
-  },
-
-  {
-    id: 'tomtom-traffic-flow',
-    name: 'TomTom Traffic Flow',
-    description: 'Real-time road segment speed and flow data for any point.',
-    category: 'Traffic',
-    envVar: 'TOMTOM_API_KEY',
-    params: [
-      {
-        id: 'point',
-        label: 'Coordinates (lat,lon)',
-        type: 'text',
-        default: '14.5547,121.0244',
-        hint: 'Latitude and longitude of the road segment (e.g. EDSA Makati)',
-      },
-      {
-        id: 'zoom',
-        label: 'Zoom Level',
-        type: 'select',
-        options: [
-          { value: '10', label: '10 — City' },
-          { value: '14', label: '14 — Street' },
-          { value: '18', label: '18 — Intersection' },
-        ],
-        default: '14',
-      },
-    ],
-    async fetch(params) {
-      const key = process.env.TOMTOM_API_KEY;
-      if (!key) throw new Error('TOMTOM_API_KEY not configured');
-
-      const point = params.point || '14.5547,121.0244';
-      const zoom = params.zoom || '14';
-      const url = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/${zoom}/json?key=${key}&point=${encodeURIComponent(point)}&unit=KMPH`;
-
-      const r = await fetch(url);
+      const lat    = encodeURIComponent(params.lat    || '14.5995');
+      const lon    = encodeURIComponent(params.lon    || '120.9842');
+      const nearby = encodeURIComponent(params.nearby || '5');
+      const r = await fetch(`${BMM_API}/aqi/nearest?lat=${lat}&lon=${lon}&nearby=${nearby}`);
       const data = await r.json();
-      if (!r.ok || !data.flowSegmentData) {
-        throw new Error(data.detailedError?.message || data.message || 'TomTom API error');
-      }
+      if (!r.ok) throw new Error(data.error || 'BMM API error');
 
-      const d = data.flowSegmentData;
-      const cols = ['road', 'currentSpeed_kmh', 'freeFlowSpeed_kmh', 'currentTravelTime_s', 'freeFlowTravelTime_s', 'confidence', 'roadClosure'];
-      const rows = [[
-        d.frc ?? '',
-        d.currentSpeed ?? '',
-        d.freeFlowSpeed ?? '',
-        d.currentTravelTime ?? '',
-        d.freeFlowTravelTime ?? '',
-        d.confidence ?? '',
-        d.roadClosure ?? false,
-      ]];
+      const cols = ['sensor_name', 'aqi', 'category', 'pm25', 'trend', 'distance_km', 'lat', 'lon', 'timestamp'];
+      const allSensors = [data.nearest, ...(data.nearby ?? [])].filter(Boolean);
+      const rows = allSensors.map(s => [
+        s.sensor_name ?? '',
+        s.aqi ?? '',
+        s.category ?? '',
+        s.pm25 ?? '',
+        s.trend ?? '',
+        s.distance_km ?? '',
+        s.lat ?? '',
+        s.lon ?? '',
+        s.timestamp ?? '',
+      ]);
       return { columns: cols, rows };
     },
   },
 
   {
-    id: 'tomtom-traffic-incidents',
-    name: 'TomTom Traffic Incidents',
-    description: 'Active traffic incidents (accidents, closures, congestion) for a bounding box.',
+    id: 'breathe-metro-manila-traffic',
+    name: 'Breathe Metro Manila — Traffic',
+    description: 'Real-time TomTom traffic flow for any Metro Manila road segment.',
     category: 'Traffic',
-    envVar: 'TOMTOM_API_KEY',
+    envVar: null, // proxied through bmm-api — no key needed here
     params: [
       {
-        id: 'bbox',
-        label: 'Bounding Box (S,W,N,E)',
+        id: 'lat',
+        label: 'Latitude',
         type: 'text',
-        default: '14.45,120.95,14.75,121.15',
-        hint: 'South,West,North,East — e.g. 14.45,120.95,14.75,121.15 for Metro Manila',
+        default: '14.5547',
+        hint: 'Latitude of the road segment (default: EDSA–Makati)',
+      },
+      {
+        id: 'lon',
+        label: 'Longitude',
+        type: 'text',
+        default: '121.0244',
+        hint: 'Longitude of the road segment',
       },
     ],
     async fetch(params) {
-      const key = process.env.TOMTOM_API_KEY;
-      if (!key) throw new Error('TOMTOM_API_KEY not configured');
-
-      const bbox = params.bbox || '14.45,120.95,14.75,121.15';
-      const [s, w, n, e] = bbox.split(',').map(v => v.trim());
-      const bboxParam = `${s}%2C${w}%2C${n}%2C${e}`;
-      const url = `https://api.tomtom.com/traffic/services/5/incidentDetails?key=${key}&bbox=${bboxParam}&fields={incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code,iconCategory},startTime,endTime,from,to,length,delay,roadNumbers,timeValidity}}}`;
-
-      const r = await fetch(url);
+      const lat = encodeURIComponent(params.lat || '14.5547');
+      const lon = encodeURIComponent(params.lon || '121.0244');
+      const r = await fetch(`${BMM_API}/traffic?lat=${lat}&lon=${lon}`);
       const data = await r.json();
-      if (!r.ok) {
-        throw new Error(data.detailedError?.message || data.message || 'TomTom API error');
-      }
+      if (!r.ok) throw new Error(data.error || 'BMM Traffic API error');
 
-      const incidents = data.incidents ?? [];
-      const cols = ['id', 'type', 'category', 'severity', 'description', 'from', 'to', 'roadNumbers', 'startTime', 'endTime', 'delay_s', 'length_m'];
-      const rows = incidents.map(inc => {
-        const p = inc.properties ?? {};
-        const evt = (p.events ?? [])[0] ?? {};
-        return [
-          p.id ?? '',
-          inc.type ?? '',
-          p.iconCategory ?? '',
-          p.magnitudeOfDelay ?? '',
-          evt.description ?? '',
-          p.from ?? '',
-          p.to ?? '',
-          (p.roadNumbers ?? []).join(', '),
-          p.startTime ?? '',
-          p.endTime ?? '',
-          p.delay ?? '',
-          p.length ?? '',
-        ];
-      });
+      const cols = ['jam_factor', 'label', 'current_speed_kmh', 'free_flow_speed_kmh', 'confidence'];
+      const rows = [[
+        data.jam_factor ?? '',
+        data.label ?? '',
+        data.current_speed_kmh ?? '',
+        data.free_flow_speed_kmh ?? '',
+        data.confidence ?? '',
+      ]];
       return { columns: cols, rows };
     },
   },
@@ -959,7 +879,7 @@ app.get('/api/connectors', requireAuth, (req, res) => {
     name: c.name,
     description: c.description,
     category: c.category,
-    available: !!process.env[c.envVar],
+    available: c.envVar === null || !!process.env[c.envVar],
     params: c.params,
   }));
   res.json(list);
@@ -969,7 +889,7 @@ app.get('/api/connectors', requireAuth, (req, res) => {
 app.post('/api/connectors/:id/fetch', requireAuth, async (req, res) => {
   const connector = API_CONNECTORS.find(c => c.id === req.params.id);
   if (!connector) return res.status(404).json({ error: 'Unknown connector' });
-  if (!process.env[connector.envVar]) {
+  if (connector.envVar !== null && !process.env[connector.envVar]) {
     return res.status(503).json({ error: `${connector.name} requires ${connector.envVar} to be set` });
   }
   try {
