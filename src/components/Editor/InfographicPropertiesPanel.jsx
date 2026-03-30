@@ -374,17 +374,34 @@ export default function InfographicPropertiesPanel({ doc, selectedElement, onUpd
             <Field label="Title">
               <TextInput value={doc.title} onChange={v => onUpdateCanvas({ title: v })} />
             </Field>
-            <Field label="Width (px)">
-              <TextInput type="number" value={doc.width} min={400} max={3840}
-                         onChange={v => onUpdateCanvas({ width: v })} />
-            </Field>
-            <Field label="Height (px)">
-              <TextInput type="number" value={doc.height} min={300} max={2160}
-                         onChange={v => onUpdateCanvas({ height: v })} />
+            <Field label="Platform preset">
+              <select className="ig-prop-input"
+                      value={`${doc.width}x${doc.height}`}
+                      onChange={e => {
+                        const [w, h] = e.target.value.split('x').map(Number);
+                        onUpdateCanvas({ width: w, height: h });
+                      }}>
+                <option value="1200x630">LinkedIn / Facebook Post (1200×630)</option>
+                <option value="1200x675">Twitter / X Card (1200×675)</option>
+                <option value="1080x1080">Square Post (1080×1080)</option>
+                <option value="1080x1920">Facebook / IG Story (1080×1920)</option>
+                <option value="1200x628">Open Graph (1200×628)</option>
+                <option value="custom">Custom…</option>
+              </select>
             </Field>
             <Field label="Background">
               <ColorInput value={doc.background} onChange={v => onUpdateCanvas({ background: v })} />
             </Field>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <Field label="Width (px)">
+                <TextInput type="number" value={doc.width} min={400} max={3840}
+                           onChange={v => onUpdateCanvas({ width: v })} />
+              </Field>
+              <Field label="Height (px)">
+                <TextInput type="number" value={doc.height} min={300} max={2160}
+                           onChange={v => onUpdateCanvas({ height: v })} />
+              </Field>
+            </div>
           </div>
         </>
       ) : el.type === 'map' ? (

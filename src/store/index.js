@@ -60,7 +60,7 @@ const FILE_TEMPLATES = {
   infographic: (name) => JSON.stringify({
     version: 1,
     title: name.replace(/\.infographic$/, ''),
-    width: 1200, height: 760,
+    width: 1200, height: 630,
     background: '#0f172a',
     elements: [],
   }, null, 2) + '\n',

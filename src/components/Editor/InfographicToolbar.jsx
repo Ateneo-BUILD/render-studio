@@ -1,8 +1,8 @@
 /**
- * InfographicToolbar — add element, undo/redo, export, templates.
+ * InfographicToolbar — add element, undo/redo, export, copy.
  */
 
-import { Download, Undo2, Redo2, Trash2 } from 'lucide-react';
+import { Download, Undo2, Redo2, Trash2, Clipboard, Check, Loader } from 'lucide-react';
 
 const ADD_TYPES = [
   { type: 'map',    icon: '🗺️', label: 'Map' },
@@ -12,10 +12,20 @@ const ADD_TYPES = [
 ];
 
 export default function InfographicToolbar({
-  doc, isDirty, selectedId,
-  onAdd, onDelete, onUndo, onRedo, onExport,
+  doc, isDirty, selectedId, exporting,
+  onAdd, onDelete, onUndo, onRedo, onExport, onCopy,
   canUndo, canRedo,
 }) {
+  const busy = exporting === 'exporting' || exporting === 'copying';
+
+  const exportLabel = exporting === 'exporting' ? 'Saving…'
+                    : exporting === 'done'       ? '✓ Saved'
+                    : 'PNG';
+
+  const copyLabel   = exporting === 'copying'    ? 'Copying…'
+                    : exporting === 'copied'     ? '✓ Copied!'
+                    : 'Copy';
+
   return (
     <div className="ig-toolbar">
       {/* File badge */}
@@ -66,17 +76,43 @@ export default function InfographicToolbar({
 
       <span className="md-toolbar-spacer" />
 
-      {/* Title */}
-      <span style={{ fontSize: 11, color: 'var(--color-dim)', fontFamily: 'var(--font-mono)',
-                     maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {doc?.title || 'Untitled'}
+      {/* Dimensions hint */}
+      <span style={{ fontSize: 10, color: 'var(--color-dim)', fontFamily: 'var(--font-mono)' }}>
+        {doc?.width}×{doc?.height}
       </span>
 
       <span className="md-toolbar-sep" />
 
-      {/* Export PNG */}
-      <button className="editor-template-btn" onClick={onExport} title="Export as PNG">
-        <Download size={12} /> PNG
+      {/* Copy image to clipboard */}
+      <button
+        className={`editor-template-btn${exporting === 'copied' ? ' active' : ''}`}
+        onClick={onCopy}
+        disabled={busy}
+        title="Copy image to clipboard (paste into LinkedIn / Facebook)"
+        style={{ gap: 4, display: 'flex', alignItems: 'center' }}
+      >
+        {exporting === 'copying'
+          ? <Loader size={11} style={{ animation: 'spin 1s linear infinite' }} />
+          : exporting === 'copied'
+          ? <Check size={11} />
+          : <Clipboard size={11} />}
+        {copyLabel}
+      </button>
+
+      {/* Export / download PNG */}
+      <button
+        className={`editor-template-btn${exporting === 'done' ? ' active' : ''}`}
+        onClick={onExport}
+        disabled={busy}
+        title="Download PNG file"
+        style={{ gap: 4, display: 'flex', alignItems: 'center' }}
+      >
+        {exporting === 'exporting'
+          ? <Loader size={11} style={{ animation: 'spin 1s linear infinite' }} />
+          : exporting === 'done'
+          ? <Check size={11} />
+          : <Download size={11} />}
+        {exportLabel}
       </button>
     </div>
   );

@@ -25,7 +25,7 @@ function parseDoc(raw) {
     const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (d?.version && Array.isArray(d?.elements)) return d;
   } catch {}
-  return { version: 1, title: 'Untitled', width: 1200, height: 800,
+  return { version: 1, title: 'Untitled', width: 1200, height: 630,
            background: '#0f172a', elements: [] };
 }
 
@@ -74,7 +74,7 @@ const DEFAULTS = {
 
 const INFOGRAPHIC_TEMPLATES = {
   'ASEAN GDP 2022': {
-    version: 1, title: 'ASEAN GDP 2022', width: 1200, height: 760,
+    version: 1, title: 'ASEAN GDP 2022', width: 1200, height: 630,
     background: '#0f172a',
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 24, w: 1120, h: 52,
@@ -98,18 +98,18 @@ const INFOGRAPHIC_TEMPLATES = {
                   { label: 'Malaysia',  value: 399,  color: '#bbf7d0' },
                   { label: 'Singapore', value: 466,  color: '#d1fae5' },
                 ] } },
-      { id: 'e5', type: 'legend', x: 40, y: 660, w: 300, h: 52,
+      { id: 'e5', type: 'legend', x: 40, y: 558, w: 300, h: 52,
         data: { style: 'gradient', title: 'GDP (USD billions)',
                 colorRange: ['#bbf7d0', '#14532d'], minLabel: 'Smaller', maxLabel: 'Larger',
                 labelColor: '#64748b' } },
-      { id: 'e6', type: 'text', x: 40, y: 728, w: 800, h: 24,
+      { id: 'e6', type: 'text', x: 40, y: 600, w: 800, h: 24,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
                 color: '#475569', align: 'left', fontFamily: 'system-ui' } },
     ],
   },
 
   'Philippines Regions': {
-    version: 1, title: 'Philippines Regions by Population', width: 1200, height: 760,
+    version: 1, title: 'Philippines Regions by Population', width: 1200, height: 630,
     background: '#0f172a',
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 24, w: 1120, h: 52,
@@ -118,7 +118,7 @@ const INFOGRAPHIC_TEMPLATES = {
       { id: 'e2', type: 'text', x: 40, y: 78, w: 700, h: 28,
         data: { content: 'Philippine Statistics Authority — 2020 Census', fontSize: 13,
                 fontWeight: '400', color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
-      { id: 'e3', type: 'map', x: 40, y: 116, w: 460, h: 560,
+      { id: 'e3', type: 'map', x: 40, y: 116, w: 460, h: 440,
         data: { map: 'philippines', colorScale: 'custom', nullColor: '#1e293b', unit: 'people',
                 colorRange: ['#fef3c7', '#b45309'],
                 values: {
@@ -127,7 +127,7 @@ const INFOGRAPHIC_TEMPLATES = {
                   R11: 5243536, R06: 4547150, R05: 6164172, R02: 3729163,
                 },
                 dataSource: { type: 'manual' } } },
-      { id: 'e4', type: 'chart', x: 520, y: 116, w: 640, h: 480,
+      { id: 'e4', type: 'chart', x: 520, y: 116, w: 640, h: 400,
         data: { chartType: 'bar', title: 'Top Regions by Population (2020)',
                 barColor: '#fbbf24', labelColor: '#94a3b8',
                 data: [
@@ -137,18 +137,18 @@ const INFOGRAPHIC_TEMPLATES = {
                   { label: 'Western Visayas', value: 4547150, color: '#b45309' },
                   { label: 'Bicol',      value: 6164172, color: '#92400e' },
                 ] } },
-      { id: 'e5', type: 'legend', x: 40, y: 700, w: 320, h: 48,
+      { id: 'e5', type: 'legend', x: 40, y: 560, w: 320, h: 40,
         data: { style: 'gradient', title: 'Population',
                 colorRange: ['#fef3c7', '#b45309'], minLabel: 'Lower', maxLabel: 'Higher',
                 labelColor: '#64748b' } },
-      { id: 'e6', type: 'text', x: 40, y: 730, w: 800, h: 24,
+      { id: 'e6', type: 'text', x: 40, y: 600, w: 800, h: 24,
         data: { content: 'Source: Philippine Statistics Authority, 2020 Census', fontSize: 11,
                 fontWeight: '400', color: '#475569', align: 'left', fontFamily: 'system-ui' } },
     ],
   },
 
   'Asia Population Density': {
-    version: 1, title: 'Asia — Population Density', width: 1200, height: 760,
+    version: 1, title: 'Asia — Population Density', width: 1200, height: 630,
     background: '#0f172a',
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 24, w: 1120, h: 52,
@@ -157,14 +157,14 @@ const INFOGRAPHIC_TEMPLATES = {
       { id: 'e2', type: 'text', x: 40, y: 78, w: 700, h: 28,
         data: { content: 'World Bank — 2022 Estimates', fontSize: 13, fontWeight: '400',
                 color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
-      { id: 'e3', type: 'map', x: 40, y: 116, w: 740, h: 540,
+      { id: 'e3', type: 'map', x: 40, y: 116, w: 740, h: 440,
         data: { map: 'asia', colorScale: 'plasma', nullColor: '#1e293b', unit: '/km²',
                 values: {
                   BD: 1265, SG: 7953, LK: 341, PH: 363, VN: 308, IN: 464,
                   JP: 347, KR: 527, PK: 287, ID: 148, TH: 136, CN: 148, MY: 99,
                 },
                 dataSource: { type: 'worldbank', indicator: 'EN.POP.DNST', year: 2022 } } },
-      { id: 'e4', type: 'chart', x: 800, y: 116, w: 360, h: 460,
+      { id: 'e4', type: 'chart', x: 800, y: 116, w: 360, h: 380,
         data: { chartType: 'bar', title: 'Most Dense (per km²)',
                 barColor: '#f0abfc', labelColor: '#94a3b8',
                 data: [
@@ -174,18 +174,18 @@ const INFOGRAPHIC_TEMPLATES = {
                   { label: 'India',      value: 464, color: '#86198f' },
                   { label: 'Philippines', value: 363, color: '#701a75' },
                 ] } },
-      { id: 'e5', type: 'legend', x: 40, y: 680, w: 360, h: 52,
+      { id: 'e5', type: 'legend', x: 40, y: 560, w: 360, h: 40,
         data: { style: 'gradient', title: 'Population Density (per km²)',
                 colorRange: ['#fde68a', '#7c3aed'], minLabel: 'Sparse', maxLabel: 'Dense',
                 labelColor: '#64748b' } },
-      { id: 'e6', type: 'text', x: 40, y: 726, w: 800, h: 24,
+      { id: 'e6', type: 'text', x: 40, y: 602, w: 800, h: 24,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
                 color: '#475569', align: 'left', fontFamily: 'system-ui' } },
     ],
   },
 
   'World Military Spending': {
-    version: 1, title: 'World Military Spending', width: 1200, height: 760,
+    version: 1, title: 'World Military Spending', width: 1200, height: 630,
     background: '#0f172a',
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 24, w: 1120, h: 52,
@@ -194,7 +194,7 @@ const INFOGRAPHIC_TEMPLATES = {
       { id: 'e2', type: 'text', x: 40, y: 78, w: 700, h: 28,
         data: { content: 'World Bank — 2022 Estimates', fontSize: 13, fontWeight: '400',
                 color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
-      { id: 'e3', type: 'map', x: 40, y: 116, w: 740, h: 520,
+      { id: 'e3', type: 'map', x: 40, y: 116, w: 740, h: 430,
         data: { map: 'world', colorScale: 'reds', nullColor: '#1e293b', unit: '% GDP',
                 values: {
                   US: 3.5, RU: 4.1, CN: 1.6, SA: 6.0, UA: 34.0, IL: 4.5,
@@ -211,18 +211,18 @@ const INFOGRAPHIC_TEMPLATES = {
                   { label: 'Russia',       value: 4.1,  color: '#991b1b' },
                   { label: 'Israel',       value: 4.5,  color: '#7f1d1d' },
                 ] } },
-      { id: 'e5', type: 'legend', x: 40, y: 660, w: 360, h: 52,
+      { id: 'e5', type: 'legend', x: 40, y: 552, w: 360, h: 40,
         data: { style: 'gradient', title: 'Military Spending (% GDP)',
                 colorRange: ['#fecaca', '#7f1d1d'], minLabel: 'Lower', maxLabel: 'Higher',
                 labelColor: '#64748b' } },
-      { id: 'e6', type: 'text', x: 40, y: 715, w: 800, h: 24,
+      { id: 'e6', type: 'text', x: 40, y: 598, w: 800, h: 24,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
                 color: '#475569', align: 'left', fontFamily: 'system-ui' } },
     ],
   },
 
   'EU Trade Balance': {
-    version: 1, title: 'EU Trade Balance', width: 1200, height: 760,
+    version: 1, title: 'EU Trade Balance', width: 1200, height: 630,
     background: '#0f172a',
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 24, w: 1120, h: 52,
@@ -274,7 +274,7 @@ export default function InfographicEditor({ fileId }) {
 
   const [doc, setDocState]     = useState(() => parseDoc(rawContent));
   const [selectedId, setSelectedId] = useState(null);
-  const [showTemplates, setShowTemplates] = useState(false);
+  const [exporting, setExporting]   = useState(false);   // 'idle'|'exporting'|'copying'|'done'|'copied'
 
   const undoStack = useRef([]);
   const redoStack = useRef([]);
@@ -360,13 +360,62 @@ export default function InfographicEditor({ fileId }) {
 
   const handleUpdateCanvas = (patch) => setDoc({ ...doc, ...patch });
 
-  const handleExport = async () => {
+  // Fix SVG percentage dimensions before html2canvas rasterisation
+  const prepareCanvasForExport = (el) => {
+    el.querySelectorAll('svg').forEach(svg => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.width > 0)  svg.setAttribute('width',  String(Math.round(rect.width)));
+      if (rect.height > 0) svg.setAttribute('height', String(Math.round(rect.height)));
+    });
+  };
+
+  const buildBlob = async () => {
     const el = canvasRef.current;
-    if (!el) return;
-    const { domToPngBlob } = await import('../../utils/export.js');
-    const blob = await domToPngBlob(el, 2);
-    const name = (doc.title || 'infographic').replace(/\s+/g, '-').toLowerCase() + '.png';
-    downloadBlob(blob, name);
+    if (!el) return null;
+    prepareCanvasForExport(el);
+    const h2c = (await import('html2canvas')).default;
+    const canvas = await h2c(el, {
+      scale: 2,
+      backgroundColor: null,   // preserve element's own dark background
+      useCORS: true,
+      logging: false,
+    });
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  };
+
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting('exporting');
+    try {
+      const blob = await buildBlob();
+      if (!blob) return;
+      const name = (doc.title || 'infographic').replace(/\s+/g, '-').toLowerCase() + '.png';
+      downloadBlob(blob, name);
+      setExporting('done');
+      setTimeout(() => setExporting(false), 2000);
+    } catch {
+      setExporting(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (exporting) return;
+    setExporting('copying');
+    try {
+      const blob = await buildBlob();
+      if (!blob) return;
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setExporting('copied');
+      setTimeout(() => setExporting(false), 2000);
+    } catch {
+      // Clipboard API unsupported — fall back to download
+      const blob = await buildBlob();
+      if (blob) {
+        const name = (doc.title || 'infographic').replace(/\s+/g, '-').toLowerCase() + '.png';
+        downloadBlob(blob, name);
+      }
+      setExporting(false);
+    }
   };
 
   const selectedElement = doc.elements.find(e => e.id === selectedId) ?? null;
@@ -383,6 +432,8 @@ export default function InfographicEditor({ fileId }) {
         onUndo={handleUndo}
         onRedo={handleRedo}
         onExport={handleExport}
+        onCopy={handleCopy}
+        exporting={exporting}
         canUndo={undoStack.current.length > 0}
         canRedo={redoStack.current.length > 0}
       />
