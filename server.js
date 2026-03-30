@@ -761,6 +761,94 @@ app.get('/api/manim/output/:filename', (req, res) => {
   });
 });
 
+// ─── Tools — Image Processor ─────────────────────────────────────────────
+{
+  const multer  = (await import('multer')).default;
+  const sharp   = (await import('sharp')).default;
+  const archiver = (await import('archiver')).default;
+
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits:  { fileSize: 50 * 1024 * 1024, files: 100 },
+    fileFilter: (_req, file, cb) => {
+      cb(null, /^image\/(jpeg|png|webp|gif|tiff|avif|heic)$/i.test(file.mimetype));
+    },
+  });
+
+  app.post('/api/tools/resize', upload.array('images', 100), async (req, res) => {
+    const files = req.files;
+    if (!files?.length) return res.status(400).json({ error: 'No images uploaded' });
+
+    const preset  = req.body.preset  || 'web';       // web | thumb | custom
+    const format  = req.body.format  || 'jpeg';       // jpeg | webp | png | original
+    const quality = Math.min(100, Math.max(10, parseInt(req.body.quality) || 82));
+    const stripExif = req.body.stripExif !== 'false';
+    const customW = parseInt(req.body.width)  || 0;
+    const customH = parseInt(req.body.height) || 0;
+    const fit     = req.body.fit || 'inside';         // inside | cover | contain
+
+    const PRESETS = {
+      web:   { maxW: 1920, maxH: 1920, fit: 'inside' },
+      thumb: { maxW: 400,  maxH: 400,  fit: 'cover'  },
+      og:    { maxW: 1200, maxH: 630,  fit: 'cover'  },
+    };
+
+    const archive = archiver('zip', { zlib: { level: 6 } });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="processed.zip"');
+    archive.pipe(res);
+
+    for (const file of files) {
+      try {
+        let img = sharp(file.buffer);
+        if (stripExif) img = img.rotate(); // auto-orient via EXIF then strip
+
+        const meta = await img.metadata();
+
+        if (preset === 'custom' && (customW || customH)) {
+          img = img.resize(customW || null, customH || null, { fit, withoutEnlargement: true });
+        } else {
+          const p = PRESETS[preset] || PRESETS.web;
+          img = img.resize(p.maxW, p.maxH, { fit: p.fit, withoutEnlargement: true });
+        }
+
+        const ext = format === 'original'
+          ? (meta.format === 'png' ? 'png' : meta.format === 'webp' ? 'webp' : 'jpg')
+          : format === 'png' ? 'png' : format === 'webp' ? 'webp' : 'jpg';
+
+        if (ext === 'png')  img = img.png({ compressionLevel: 8, quality });
+        else if (ext === 'webp') img = img.webp({ quality });
+        else                img = img.jpeg({ quality, mozjpeg: true });
+
+        const buf = await img.toBuffer();
+        const base = file.originalname.replace(/\.[^.]+$/, '');
+        const suffix = preset === 'thumb' ? '_thumb' : preset === 'og' ? '_og' : '_web';
+        archive.append(buf, { name: `${base}${suffix}.${ext}` });
+      } catch (e) {
+        console.error('sharp error:', file.originalname, e.message);
+        // Skip failed file, continue with rest
+      }
+    }
+
+    archive.finalize();
+  });
+
+  // Probe endpoint — returns dimensions + file size for a batch of images
+  app.post('/api/tools/probe', upload.array('images', 100), async (req, res) => {
+    const sharp = (await import('sharp')).default;
+    const files = req.files || [];
+    const results = await Promise.all(files.map(async (f) => {
+      try {
+        const meta = await sharp(f.buffer).metadata();
+        return { name: f.originalname, size: f.size, width: meta.width, height: meta.height, format: meta.format };
+      } catch {
+        return { name: f.originalname, size: f.size, error: true };
+      }
+    }));
+    res.json(results);
+  });
+}
+
 // ─── Map Video — serve SVG map files to frontend ─────────────────────────
 app.get('/api/mapvideo/map/:name', (req, res) => {
   const name = req.params.name.replace(/[^a-z0-9_-]/gi, '');

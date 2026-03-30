@@ -264,6 +264,10 @@ const useStore = create(
         await get().openFile(projectId, filename);
       },
 
+      // ── Tools ─────────────────────────────────────────────────────────
+      activeTool: null,   // 'image-processor' | null
+      setActiveTool: (tool) => set({ activeTool: tool }),
+
       async deleteFile(projectId, filename) {
         const id = `${projectId}/${filename}`;
         await api.deleteFile(projectId, filename);

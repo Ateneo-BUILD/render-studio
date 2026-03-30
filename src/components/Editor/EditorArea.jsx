@@ -2,6 +2,7 @@ import { Layers } from 'lucide-react';
 import useStore from '../../store/index.js';
 import FileTabs from './FileTabs.jsx';
 import GalleryHome from './GalleryHome.jsx';
+import ImageProcessor from '../Tools/ImageProcessor.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import MermaidEditor from './MermaidEditor.jsx';
 import ManimEditor from './ManimEditor.jsx';
@@ -84,11 +85,21 @@ function EditorFor({ file }) {
 export default function EditorArea() {
   const openFiles    = useStore(s => s.openFiles);
   const activeFileId = useStore(s => s.activeFileId);
-  const projects     = useStore(s => s.projects);
-  const activeProjectId = useStore(s => s.activeProjectId);
+  const activeTool   = useStore(s => s.activeTool);
 
   const activeFile = openFiles.find(f => f.id === activeFileId);
-  const hasProjects = projects.length > 0;
+
+  // Tool view overrides file editor
+  if (activeTool === 'image-processor') {
+    return (
+      <div className="editor-area">
+        <FileTabs />
+        <div className="editor-host">
+          <ImageProcessor />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="editor-area">
