@@ -12,7 +12,12 @@ const AI_SYSTEM_HINT = `You are generating a Manim Python animation script.
 The output must define a single Scene subclass. Output ONLY valid Python code — no explanations, no markdown fences.
 Always import Manim at the top: from manim import *
 The Scene class name should match the animation concept.
-Available packages: manim, numpy, math, pandas, matplotlib, scipy. Do NOT import any other external libraries.`;
+Available packages: manim, numpy, math, pandas, matplotlib, scipy. Do NOT import any other external libraries.
+
+IMPORTANT Manim API constraints (community edition v0.18):
+- Table(): do NOT use col_widths parameter — it is not supported. Control column width by shortening cell text or scaling the table after creation (e.g. table.scale(0.7)).
+- Use self.play() for animations; self.wait() for pauses.
+- Avoid deprecated or version-specific APIs.`;
 
 // ── Manim scene templates ────────────────────────────────────────────────────
 const TEMPLATES = {
