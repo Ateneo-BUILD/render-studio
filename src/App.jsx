@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import useStore from './store/index.js';
 import ThreePanelLayout from './components/Layout/ThreePanelLayout.jsx';
 import LoginPage from './components/Auth/LoginPage.jsx';
+import ShareView from './components/Share/ShareView.jsx';
 
 export default function App() {
   const theme = useStore(s => s.theme);
@@ -14,22 +15,17 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // Public share route — no auth required
+  const shareMatch = window.location.pathname.match(/^\/s\/([a-zA-Z0-9]+)$/);
+  if (shareMatch) return <ShareView shareId={shareMatch[1]} />;
+
   // Check auth status on mount
-  useEffect(() => {
-    loadUser();
-  }, [loadUser]);
+  useEffect(() => { loadUser(); }, [loadUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load projects only after auth is confirmed
-  useEffect(() => {
-    if (user) loadProjects();
-  }, [user, loadProjects]);
+  useEffect(() => { if (user) loadProjects(); }, [user, loadProjects]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // user === undefined: still checking auth — render nothing (brief flash prevention)
   if (user === undefined) return null;
-
-  // user === null: not authenticated — show login page
   if (user === null) return <LoginPage />;
-
-  // Authenticated — render the main app
   return <ThreePanelLayout />;
 }

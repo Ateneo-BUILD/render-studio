@@ -397,6 +397,71 @@ app.get('/auth/me', (req, res) => {
   res.json(req.session.user);
 });
 
+// ─── Supabase sharing helpers ─────────────────────────────────────────────
+// Uses the same Supabase project as the Nihongo Mentor suite.
+// Required env vars: SUPABASE_URL, SUPABASE_SERVICE_KEY
+// One-time setup — run this SQL once in the Supabase dashboard:
+//
+//   CREATE TABLE IF NOT EXISTS render_studio_shares (
+//     id          TEXT PRIMARY KEY,
+//     file_type   TEXT NOT NULL,
+//     content     TEXT NOT NULL,
+//     title       TEXT NOT NULL,
+//     file_name   TEXT NOT NULL,
+//     owner_email TEXT NOT NULL,
+//     created_at  TIMESTAMPTZ DEFAULT NOW()
+//   );
+//
+const SB_URL = process.env.SUPABASE_URL;
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+const SB_TABLE = 'render_studio_shares';
+
+const sbHeaders = () => ({
+  'apikey': SB_KEY,
+  'Authorization': `Bearer ${SB_KEY}`,
+  'Content-Type': 'application/json',
+  'Prefer': 'return=representation',
+});
+
+async function sbGet(id) {
+  const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?id=eq.${encodeURIComponent(id)}&select=*`, {
+    headers: sbHeaders(),
+  });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return rows?.[0] ?? null;
+}
+
+async function sbUpsert(row) {
+  const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}`, {
+    method: 'POST',
+    headers: { ...sbHeaders(), 'Prefer': 'return=minimal,resolution=merge-duplicates' },
+    body: JSON.stringify(row),
+  });
+  return r.ok;
+}
+
+async function sbDelete(id) {
+  const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?id=eq.${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: sbHeaders(),
+  });
+  return r.ok;
+}
+
+// ─── Public share endpoint — BEFORE requireAuth middleware ────────────────
+// GET /rs/:shareId  — no auth required
+app.get('/rs/:shareId', async (req, res) => {
+  if (!SB_URL || !SB_KEY) return res.status(503).json({ error: 'Sharing not configured on this server.' });
+  try {
+    const row = await sbGet(req.params.shareId);
+    if (!row) return res.status(404).json({ error: 'Share not found or has been revoked.' });
+    res.json(row);
+  } catch (e) {
+    res.status(502).json({ error: 'Failed to load share.' });
+  }
+});
+
 // ─── Require auth for all /api/* routes ───────────────────────────────────
 app.use('/api', requireAuth);
 
@@ -759,6 +824,76 @@ app.post('/api/projects/:id/datasources/sheets', requireAuth, async (req, res) =
   } catch (e) {
     const status = e.code === 403 ? 403 : e.code === 404 ? 404 : 502;
     res.status(status).json({ error: e.message ?? 'Failed to fetch sheet' });
+  }
+});
+
+// ─── Share endpoints ─────────────────────────────────────────────────────────
+
+const PUBLIC_BASE = process.env.PUBLIC_URL?.replace(/\/$/, '')
+  || (isDev ? 'http://localhost:5173' : 'https://render-studio-production.up.railway.app');
+
+/**
+ * POST /api/projects/:id/share
+ * Body: { filename }
+ * Creates a public share link for a file. Idempotent — re-sharing replaces the existing record.
+ */
+app.post('/api/projects/:id/share', async (req, res) => {
+  if (!SB_URL || !SB_KEY) return res.status(503).json({ error: 'Sharing not configured on this server.' });
+  const { filename } = req.body ?? {};
+  if (!filename) return res.status(400).json({ error: 'filename required' });
+  try {
+    const driveApi = getDrive(req);
+    const { content } = await drive.readFile(driveApi, req.params.id, filename);
+    const fileType = filename.split('.').pop() ?? 'txt';
+    const title    = filename.replace(/\.[^.]+$/, '');
+
+    // Check for existing share (idempotent — reuse or replace)
+    const manifest = await drive.getProjectManifest(driveApi, req.params.id);
+    const existing = manifest?.shares?.[filename];
+
+    const shareId = existing?.shareId ?? randomUUID().replace(/-/g, '').slice(0, 16);
+
+    const ok = await sbUpsert({
+      id:          shareId,
+      file_type:   fileType,
+      content,
+      title,
+      file_name:   filename,
+      owner_email: req.session.user.email,
+    });
+    if (!ok) return res.status(502).json({ error: 'Failed to create share record.' });
+
+    await drive.mutateManifest(driveApi, req.params.id, (m) => {
+      if (!m.shares) m.shares = {};
+      m.shares[filename] = { shareId, createdAt: existing?.createdAt ?? new Date().toISOString() };
+    });
+
+    res.json({ shareId, url: `${PUBLIC_BASE}/s/${shareId}` });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+/**
+ * DELETE /api/projects/:id/share/:filename
+ * Revokes the share link for a file.
+ */
+app.delete('/api/projects/:id/share/:filename', async (req, res) => {
+  if (!SB_URL || !SB_KEY) return res.status(503).json({ error: 'Sharing not configured.' });
+  try {
+    const driveApi = getDrive(req);
+    const manifest = await drive.getProjectManifest(driveApi, req.params.id);
+    const shareInfo = manifest?.shares?.[req.params.filename];
+    if (!shareInfo) return res.status(404).json({ error: 'No active share for this file.' });
+
+    await sbDelete(shareInfo.shareId);
+
+    await drive.mutateManifest(driveApi, req.params.id, (m) => {
+      if (m.shares) delete m.shares[req.params.filename];
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 

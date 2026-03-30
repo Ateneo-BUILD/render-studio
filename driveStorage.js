@@ -377,6 +377,11 @@ export async function streamFile(driveApi, folderId, filename, res) {
  * Read project.json, apply a mutation function, and write it back.
  * Used by image generation routes to register generated image files.
  */
+export async function getProjectManifest(driveApi, folderId) {
+  const { manifest } = await readProjectManifest(driveApi, folderId);
+  return manifest;
+}
+
 export async function mutateManifest(driveApi, folderId, mutateFn) {
   const { manifest, manifestFileId } = await readProjectManifest(driveApi, folderId);
   if (!manifest) throw new Error('project not found');

@@ -4,8 +4,9 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { dracula } from '@uiw/codemirror-theme-dracula';
 import { shallow } from 'zustand/shallow';
-import { Layers } from 'lucide-react';
+import { Layers, Share2 } from 'lucide-react';
 import useStore from '../../store/index.js';
+import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
@@ -39,6 +40,7 @@ export default function MarkdownEditor({ fileId }) {
 
   const [aiOpen, setAiOpen]         = useState(false);
   const [igPickerOpen, setIgPickerOpen] = useState(false);
+  const [shareOpen,    setShareOpen]    = useState(false);
   const editorRef   = useRef(null);
 
   const insertInfographic = useCallback((filename) => {
@@ -163,10 +165,22 @@ export default function MarkdownEditor({ fileId }) {
           {isDirty ? '● unsaved' : '✓ saved'}
         </span>
         <span className="md-toolbar-spacer" />
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)' }}>
+        <button
+          className="editor-template-btn"
+          onClick={() => setShareOpen(true)}
+          title="Share this file"
+          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+        >
+          <Share2 size={11} /> Share
+        </button>
+        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>
           {name}
         </span>
       </div>
+
+      {shareOpen && (
+        <ShareDialog fileId={fileId} onClose={() => setShareOpen(false)} />
+      )}
 
       {/* Infographic picker panel */}
       {igPickerOpen && (

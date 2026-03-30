@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { dracula } from '@uiw/codemirror-theme-dracula';
+import { Share2 } from 'lucide-react';
 import useStore from '../../store/index.js';
+import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
@@ -188,7 +190,8 @@ export default function MermaidEditor({ fileId }) {
   const isDirty = file?.isDirty ?? false;
   const ext     = file?.name?.split('.').pop()?.toLowerCase() ?? 'mermaid';
 
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpen,    setAiOpen]    = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const extraContext = useProjectAiContext(fileId, aiOpen);
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
@@ -273,8 +276,18 @@ export default function MermaidEditor({ fileId }) {
           {isDirty ? '● unsaved' : '✓ saved'}
         </span>
         <span className="md-toolbar-spacer" />
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)' }}>{file?.name}</span>
+        <button
+          className="editor-template-btn"
+          onClick={() => setShareOpen(true)}
+          title="Share this file"
+          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+        >
+          <Share2 size={11} /> Share
+        </button>
+        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>{file?.name}</span>
       </div>
+
+      {shareOpen && <ShareDialog fileId={fileId} onClose={() => setShareOpen(false)} />}
 
       {/* AI panel */}
       {aiOpen && (
