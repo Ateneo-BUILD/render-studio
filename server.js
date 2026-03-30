@@ -731,13 +731,17 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
   await fsp.mkdir(tmpDir, { recursive: true });
   const sceneFile = path.join(tmpDir, 'scene.py');
 
-  // Strip entire lines containing API arguments unsupported by this Manim version.
-  // Python allows trailing commas in calls, so removing a whole arg line is safe.
+  // Patch generated code for known Manim API issues.
+  // 1. Strip lines with unsupported Table kwargs (Python allows trailing commas).
   const UNSUPPORTED_ARGS = /\b(col_widths|row_heights)\s*=/;
+  // 2. TransformMatchingTex only works on Tex/MathTex, not Table/VGroup.
+  //    ReplacementTransform works on any Mobject with equivalent visual effect.
   const sanitized = content
     .split('\n')
     .filter(line => !UNSUPPORTED_ARGS.test(line))
-    .join('\n');
+    .join('\n')
+    .replace(/\bTransformMatchingTex\s*\(/g, 'ReplacementTransform(')
+    .replace(/\bTransformMatchingShapes\s*\(/g, 'ReplacementTransform(');
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
@@ -1343,45 +1347,61 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
   }
 });
 
-// ─── Gemini AI proxy ──────────────────────────────────────────────────────
-// Proxies /api/ai/* → Gemini OpenAI-compatible endpoint.
-// The frontend never sees GEMINI_API_KEY.
-const GEMINI_CHAT_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
+// ─── AI proxy (Gemini + Claude) ───────────────────────────────────────────
+// Routes claude-* models to Anthropic, everything else to Gemini.
+// Both use OpenAI-compatible SSE streaming so no frontend changes needed.
+const GEMINI_CHAT_BASE    = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const ANTHROPIC_CHAT_BASE = 'https://api.anthropic.com/v1';
 
 app.get('/api/ai/status', (req, res) => {
-  res.json({ configured: Boolean(process.env.GEMINI_API_KEY) });
+  res.json({ configured: Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY) });
 });
 
 app.get('/api/ai/models', (req, res) => {
-  res.json({
-    models: [
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-    ],
-  });
+  const models = [];
+  if (process.env.ANTHROPIC_API_KEY) {
+    models.push({ id: 'claude-opus-4-6',   name: 'Claude Opus 4.6'   });
+    models.push({ id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' });
+  }
+  if (process.env.GEMINI_API_KEY) {
+    models.push({ id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' });
+  }
+  res.json({ models });
 });
 
 app.all('/api/ai/*', async (req, res) => {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: 'GEMINI_API_KEY not configured' });
-
-  // Allowlist only the chat completions endpoint to prevent abuse
   const subpath = req.path.replace(/^\/api\/ai/, '');
   if (subpath !== '/chat/completions') {
     return res.status(403).json({ error: 'Only /chat/completions is allowed' });
   }
-  const url = `${GEMINI_CHAT_BASE}${subpath}`;
+
+  const model = req.body?.model || '';
+  const isClaudeModel = model.startsWith('claude-');
+
+  let url, authHeader;
+  if (isClaudeModel) {
+    const key = process.env.ANTHROPIC_API_KEY;
+    if (!key) return res.status(503).json({ error: 'ANTHROPIC_API_KEY not configured' });
+    url = `${ANTHROPIC_CHAT_BASE}${subpath}`;
+    authHeader = `Bearer ${key}`;
+  } else {
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) return res.status(503).json({ error: 'GEMINI_API_KEY not configured' });
+    url = `${GEMINI_CHAT_BASE}${subpath}`;
+    authHeader = `Bearer ${key}`;
+  }
 
   const upstream = await fetch(url, {
     method: req.method,
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${key}`,
+      'Authorization': authHeader,
+      ...(isClaudeModel ? { 'anthropic-version': '2023-06-01' } : {}),
     },
     body: (req.method !== 'GET' && req.method !== 'HEAD') ? JSON.stringify(req.body) : undefined,
   });
 
   res.status(upstream.status);
-  // Forward content-type (needed for SSE streaming)
   const ct = upstream.headers.get('content-type');
   if (ct) res.setHeader('Content-Type', ct);
 

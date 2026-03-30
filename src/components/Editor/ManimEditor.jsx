@@ -15,9 +15,10 @@ The Scene class name should match the animation concept.
 Available packages: manim, numpy, math, pandas, matplotlib, scipy. Do NOT import any other external libraries.
 
 IMPORTANT Manim API constraints (community edition v0.18):
-- Table(): do NOT use col_widths parameter — it is not supported. Control column width by shortening cell text or scaling the table after creation (e.g. table.scale(0.7)).
+- Table(): do NOT use col_widths or row_heights parameters — not supported. Scale the table instead: table.scale(0.7).
+- TransformMatchingTex / TransformMatchingShapes: ONLY valid for Tex/MathTex objects. NEVER use on Table, VGroup, or other Mobjects — use ReplacementTransform or Transform instead.
 - Use self.play() for animations; self.wait() for pauses.
-- Avoid deprecated or version-specific APIs.`;
+- Avoid any other version-specific or deprecated APIs.`;
 
 // ── Manim scene templates ────────────────────────────────────────────────────
 const TEMPLATES = {
