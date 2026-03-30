@@ -3985,6 +3985,133 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 .reel-hint a { color: var(--cyan); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   ColorPicker
+   ═══════════════════════════════════════════════════════════════════════════ */
+.cp-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cp-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  width: 100%;
+  box-sizing: border-box;
+}
+.cp-trigger:hover { border-color: var(--cyan); }
+
+.cp-swatch {
+  width: 16px; height: 16px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+
+.cp-hex {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--color-fg);
+}
+
+/* Popover */
+.cp-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 200;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  min-width: 200px;
+}
+
+.cp-native-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-native {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.cp-hex-input {
+  flex: 1;
+  padding: 4px 7px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--color-fg);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  min-width: 0;
+}
+.cp-hex-input:focus { outline: none; border-color: var(--cyan); }
+
+.cp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cp-section-label {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-dim);
+}
+
+.cp-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cp-swatch-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.15);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.cp-swatch-btn:hover {
+  transform: scale(1.2);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    Sidebar — Tools section
    ═══════════════════════════════════════════════════════════════════════════ */
 .sidebar-tool-btn {

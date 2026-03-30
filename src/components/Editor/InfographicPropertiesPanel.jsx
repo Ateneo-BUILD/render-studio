@@ -5,6 +5,7 @@
 
 import { useCallback, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import ColorPicker from '../common/ColorPicker.jsx';
 
 const MAPS = ['world', 'asia', 'philippines', 'asean', 'europe'];
 
@@ -63,16 +64,7 @@ function TextInput({ value, onChange, type = 'text', min, max, step }) {
 }
 
 function ColorInput({ value, onChange }) {
-  return (
-    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-      <input type="color" value={value || '#000000'}
-             onChange={e => onChange(e.target.value)}
-             className="ig-prop-color-swatch" />
-      <input type="text" value={value || ''}
-             onChange={e => /^#[0-9a-fA-F]{0,6}$/.test(e.target.value) && onChange(e.target.value)}
-             className="ig-prop-input" style={{ flex: 1 }} />
-    </div>
-  );
+  return <ColorPicker value={value} onChange={onChange} />;
 }
 
 // Fetch Breathe Metro Manila data (Clarity sensors via bmm-api)

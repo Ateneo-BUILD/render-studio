@@ -278,6 +278,16 @@ const useStore = create(
         await get().openFile(projectId, filename);
       },
 
+      // ── Recent colors ─────────────────────────────────────────────────
+      recentColors: [],   // persisted, max 12
+
+      addRecentColor(hex) {
+        set(s => {
+          const list = [hex, ...s.recentColors.filter(c => c !== hex)].slice(0, 12);
+          return { recentColors: list };
+        });
+      },
+
       // ── Tools ─────────────────────────────────────────────────────────
       activeTool: null,   // 'image-processor' | null
       setActiveTool: (tool) => set({ activeTool: tool }),
@@ -301,6 +311,7 @@ const useStore = create(
         theme: s.theme,
         lastActiveProjectId: s.lastActiveProjectId,
         lastActiveFileId: s.activeFileId,
+        recentColors: s.recentColors,
       }),
     }
   )
