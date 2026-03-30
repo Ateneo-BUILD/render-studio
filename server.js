@@ -731,10 +731,13 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
   await fsp.mkdir(tmpDir, { recursive: true });
   const sceneFile = path.join(tmpDir, 'scene.py');
 
-  // Strip API arguments unsupported by installed Manim version
+  // Strip entire lines containing API arguments unsupported by this Manim version.
+  // Python allows trailing commas in calls, so removing a whole arg line is safe.
+  const UNSUPPORTED_ARGS = /\b(col_widths|row_heights)\s*=/;
   const sanitized = content
-    .replace(/,?\s*col_widths\s*=\s*\[[^\]]*\]/g, '')   // Table(col_widths=[...])
-    .replace(/,?\s*row_heights\s*=\s*\[[^\]]*\]/g, '');  // Table(row_heights=[...])
+    .split('\n')
+    .filter(line => !UNSUPPORTED_ARGS.test(line))
+    .join('\n');
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
