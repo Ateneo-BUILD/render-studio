@@ -1087,20 +1087,28 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
   const sceneFile = path.join(tmpDir, 'scene.py');
 
   // Patch generated code for known Manim API issues.
-  // 1. Strip lines with unsupported Table kwargs (Python allows trailing commas).
+  // 1. Strip lines with unsupported Table kwargs.
   const UNSUPPORTED_ARGS = /\b(col_widths|row_heights)\s*=/;
-  // 2. TransformMatchingTex only works on Tex/MathTex, not Table/VGroup.
-  //    ReplacementTransform works on any Mobject with equivalent visual effect.
-  // 3. Manim CE ≥ 0.18: Code() renamed kwarg `code` → `code_string`.
-  //    Also `line_spacing` → `line_spacing` is fine; `font` → `font` is fine.
+  // 2. TransformMatchingTex only works on Tex/MathTex — use ReplacementTransform.
+  // 3. Manim CE ≥ 0.18 rewrote Code(): removed `font`, removed `line_spacing`,
+  //    renamed `code` → `code_string`, renamed `style` → `formatter_style`.
   const sanitized = content
     .split('\n')
     .filter(line => !UNSUPPORTED_ARGS.test(line))
+    .map(line =>
+      // style="monokai" → formatter_style="monokai" (string-valued only; BOLD/ITALIC are unaffected)
+      line.replace(/^(\s+)style\s*=\s*(?=["'])/, '$1formatter_style=')
+    )
     .join('\n')
     .replace(/\bTransformMatchingTex\s*\(/g, 'ReplacementTransform(')
     .replace(/\bTransformMatchingShapes\s*\(/g, 'ReplacementTransform(')
-    // Code(code="..." → Code(code_string="..."
-    .replace(/\bCode\s*\(\s*code\s*=/g, 'Code(code_string=');
+    // code= → code_string= (multi-line Code( call spanning a newline)
+    .replace(/\bCode\s*\(\s*code\s*=/g, 'Code(code_string=')
+    // Remove `font="..."` kwarg lines (removed from Code in ≥0.18; note: font_size= is unaffected)
+    .replace(/\n[ \t]+font\s*=\s*["'][^"'\n]*["'],?[ \t]*/g, '\n')
+    // Remove `line_spacing=` kwarg lines inside Code() (also removed in ≥0.18)
+    // Only when it appears as an indented-only-arg line (heuristic: value is a number)
+    .replace(/\n[ \t]+line_spacing\s*=\s*[\d.]+,?[ \t]*/g, '\n');
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
