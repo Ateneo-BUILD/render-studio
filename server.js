@@ -1212,11 +1212,23 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     for (const [re, rep] of LATEX_ESCAPES) s = s.replace(re, rep);
     return s.trim();
   }
-  // Replace MathTex("...") and Tex("...") with Text("...") for single-string calls.
-  // Handles both regular strings and raw strings (r"..." or r'...').
+  // Replace MathTex/Tex calls with Text(). Handles single and multi-arg calls.
+  // Matches the full MathTex(...) call (no nested parens in args — the common case).
+  // Falls through for edge cases; AI repair handles those.
   const rewriteLatex = (src) => src.replace(
-    /\b(?:MathTex|Tex)\s*\(\s*r?(["'])(.*?)\1/g,
-    (_, _q, inner) => `Text("${mathTexToText(inner)}"`,
+    /\b(?:MathTex|Tex)\s*\(([^)\n]*)\)/g,
+    (fullMatch, argsStr) => {
+      // Extract all positional string args (r"..." or "..." or '...')
+      const strings = [];
+      const strRe = /r?(['"])(.*?)\1/g;
+      let m;
+      while ((m = strRe.exec(argsStr)) !== null) strings.push(mathTexToText(m[2]));
+      if (strings.length === 0) return fullMatch; // nothing to convert
+      const combined = strings.join(' ').replace(/\s+/g, ' ').trim();
+      // Preserve kwargs like font_size=36, color=RED, etc.
+      const kwargs = argsStr.replace(/r?(['"])(.*?)\1\s*,?\s*/g, '').replace(/^[,\s]+/, '').trim();
+      return kwargs ? `Text("${combined}", ${kwargs})` : `Text("${combined}")`;
+    },
   );
 
   const sanitized = rewriteLatex(content
