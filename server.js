@@ -58,6 +58,10 @@ const APP_PROXY = {
 const PROJECTS_ROOT = path.join(os.homedir(), '.render-studio', 'projects');
 await fsp.mkdir(PROJECTS_ROOT, { recursive: true });
 
+// ─── Share store (in-memory; survives requests, lost on restart) ───────────
+// shareId → { projectId, filename, fileType, title, content, createdAt }
+const shareStore = new Map();
+
 const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3-pro-image-preview';
 
 // ─── Image generation helpers ─────────────────────────────────────────────
@@ -581,6 +585,55 @@ app.delete('/api/projects/:id/files/:filename', async (req, res) => {
     await drive.deleteFile(driveApi, req.params.id, req.params.filename);
     res.sendStatus(204);
   } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// ─── Share API ────────────────────────────────────────────────────────────
+
+// POST /api/projects/:id/share  — create or refresh a public snapshot link
+app.post('/api/projects/:id/share', requireAuth, async (req, res) => {
+  try {
+    const { filename } = req.body;
+    if (!filename) return res.status(400).json({ error: 'filename required' });
+    const driveApi = getDrive(req);
+    const content  = await drive.readFile(driveApi, req.params.id, filename);
+    const fileType = filename.split('.').pop().toLowerCase();
+    const title    = filename.replace(/\.[^.]+$/, '');
+
+    // Reuse existing shareId for this project+file if present, so the link is stable
+    let shareId;
+    for (const [id, s] of shareStore) {
+      if (s.projectId === req.params.id && s.filename === filename) { shareId = id; break; }
+    }
+    if (!shareId) shareId = crypto.randomBytes(10).toString('base64url');
+
+    shareStore.set(shareId, {
+      projectId: req.params.id, filename, fileType, title,
+      content: typeof content === 'string' ? content : JSON.stringify(content),
+      createdAt: new Date().toISOString(),
+    });
+
+    const host = `${req.protocol}://${req.get('host')}`;
+    res.json({ shareId, url: `${host}/s/${shareId}` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// DELETE /api/projects/:id/share/:filename  — revoke share
+app.delete('/api/projects/:id/share/:filename', requireAuth, (req, res) => {
+  const target = decodeURIComponent(req.params.filename);
+  for (const [shareId, s] of shareStore) {
+    if (s.projectId === req.params.id && s.filename === target) {
+      shareStore.delete(shareId);
+      return res.json({ ok: true });
+    }
+  }
+  res.status(404).json({ error: 'Share not found.' });
+});
+
+// GET /rs/:shareId  — public: serve share data (no auth required)
+app.get('/rs/:shareId', (req, res) => {
+  const share = shareStore.get(req.params.shareId);
+  if (!share) return res.status(404).json({ error: 'Share not found or has been revoked.' });
+  res.json(share);
 });
 
 // ─── Gemini image generation API ──────────────────────────────────────────
