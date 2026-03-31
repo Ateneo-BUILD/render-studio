@@ -242,8 +242,47 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
       )}
 
       {!selectedObj && (
-        <div style={{ fontSize: 11, color: 'var(--color-dim)', marginTop: 12 }}>
-          Select an object to edit its properties
+        <div className="slides-anim-guide">
+          <div className="slides-prop-label" style={{ marginBottom: 10 }}>Animation Guide</div>
+
+          <div className="slides-guide-section">
+            <div className="slides-guide-title">How it works</div>
+            <p>Objects with an entrance animation start <strong>hidden</strong> when you present. Each click or <kbd>Space</kbd> reveals the next one — lowest delay value first.</p>
+            <p>Objects <em>without</em> an animation are always visible — use them for backgrounds, dividers, and static content.</p>
+          </div>
+
+          <div className="slides-guide-section">
+            <div className="slides-guide-title">Animation types</div>
+            {[
+              ['fadeIn',     'Fades from invisible to full opacity'],
+              ['slideLeft',  'Enters from left (+300px off-screen)'],
+              ['slideRight', 'Enters from right (−300px off-screen)'],
+              ['slideUp',    'Rises from below (+200px down)'],
+              ['scaleIn',    'Grows from a point — great for badges'],
+              ['zoomIn',     'Zooms in from 30% size — great for cards'],
+            ].map(([name, desc]) => (
+              <div key={name} className="slides-guide-anim-row">
+                <code>{name}</code>
+                <span>{desc}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="slides-guide-section">
+            <div className="slides-guide-title">Timing</div>
+            <p><strong>Delay</strong> — seconds before this object starts. Use 0.0, 0.2, 0.4 … to stagger a sequence.</p>
+            <p><strong>Duration</strong> — length of the tween. 0.4s = snappy, 0.8–1.0s = cinematic.</p>
+            <p>Objects at the <strong>same delay</strong> animate together on one click.</p>
+          </div>
+
+          <div className="slides-guide-section">
+            <div className="slides-guide-title">Presenter controls</div>
+            <div className="slides-guide-keys">
+              <div><kbd>Space</kbd> / <kbd>→</kbd> Reveal next · advance slide</div>
+              <div><kbd>←</kbd> Previous slide (shows all at once)</div>
+              <div><kbd>Esc</kbd> Exit presentation</div>
+            </div>
+          </div>
         </div>
       )}
     </div>
