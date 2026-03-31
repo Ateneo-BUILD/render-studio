@@ -60,7 +60,7 @@ export default function GalleryHome() {
       {/* Header */}
       <div className="gallery-header">
         <div className="gallery-logo-mark">
-          <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+          <svg width="44" height="44" viewBox="0 0 32 32" fill="none">
             <circle cx="16" cy="16" r="14" stroke="url(#gl1)" strokeWidth="2.5"/>
             <path d="M7 16 Q10 9 16 16 Q22 23 25 16" stroke="url(#gl1)" strokeWidth="2.5"
                   strokeLinecap="round" fill="none"/>
@@ -74,7 +74,7 @@ export default function GalleryHome() {
         </div>
         <div>
           <h1 className="gallery-title">Render Studio</h1>
-          <p className="gallery-tagline">Turn data and diagrams into animated video — without writing a script.</p>
+          <p className="gallery-tagline">Turn data and diagrams into animated video — without writing a line of script.</p>
         </div>
       </div>
 

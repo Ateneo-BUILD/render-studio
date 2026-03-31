@@ -61,10 +61,10 @@
   --color-fg:  #e2e8f0;
 
   /* ── Layout ────────────────────────────────────────────────────────────── */
-  --topbar-h:  46px;
-  --sidebar-w: 240px;
+  --topbar-h:  54px;
+  --sidebar-w: 260px;
   --panel-w:   300px;
-  --tab-h:     34px;
+  --tab-h:     38px;
 
   /* ── Typography ────────────────────────────────────────────────────────── */
   --font-ui:   'Inter', system-ui, -apple-system, sans-serif;
