@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid } from 'lucide-react';
+import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2 } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
+import ShareDialog from '../Share/ShareDialog.jsx';
 import { getImageGenStatus, migrateLocalProjects } from '../../api.js';
 
 export default function Topbar() {
@@ -17,6 +18,7 @@ export default function Topbar() {
   const user = useStore((s) => s.user);
   const storeLogout = useStore((s) => s.logout);
 
+  const [shareOpen, setShareOpen] = useState(false);
   const [imagesOpen, setImagesOpen] = useState(false);
   const [imageStatus, setImageStatus] = useState({ configured: false, provider: 'gemini', model: '' });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -67,12 +69,25 @@ export default function Topbar() {
     }
   };
 
+  const goHome = useCallback(() => {
+    useStore.setState({ activeProjectId: null, activeFileId: null, projectFiles: [] });
+  }, []);
+
   return (
     <header className="topbar">
       <div className="topbar-logo">
         <Layers size={18} />
         Render Studio
       </div>
+
+      <button
+        className="topbar-icon-btn"
+        onClick={goHome}
+        title="Home"
+        style={{ marginLeft: 4 }}
+      >
+        <Home size={15} />
+      </button>
 
       {activeProject && (
         <nav className="topbar-breadcrumb">
@@ -97,6 +112,17 @@ export default function Topbar() {
         >
           <Save size={13} />
           Save
+        </button>
+      )}
+
+      {activeFile && (
+        <button
+          className="topbar-btn"
+          onClick={() => setShareOpen(true)}
+          title="Share file"
+        >
+          <Share2 size={13} />
+          Share
         </button>
       )}
 
@@ -164,6 +190,11 @@ export default function Topbar() {
             </div>
           )}
         </div>
+      )}
+
+      {/* Share dialog */}
+      {shareOpen && activeFileId && (
+        <ShareDialog fileId={activeFileId} onClose={() => setShareOpen(false)} />
       )}
 
       {/* Image generation info dialog */}
