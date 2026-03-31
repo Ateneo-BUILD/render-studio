@@ -41,14 +41,9 @@ export default function GalleryHome() {
       }
       if (!projectId) throw new Error('Could not find or create a project.');
 
-      // createFile creates with default template content and opens the file
-      await createFile(projectId, item.filename);
-
-      // Immediately overwrite content with gallery template (brand-aware)
-      const fileId = `${projectId}/${item.filename}`;
+      // Create file with gallery template content so it's available on first read
       const finalContent = applyBrandToContent(item, useStore.getState().projects.find(p => p.id === projectId)?.brand ?? null);
-      updateFileContent(fileId, finalContent);
-      saveFile(fileId);
+      await createFile(projectId, item.filename, finalContent);
     } catch (e) {
       setErrorMsg(e.message || 'Failed to create file.');
     } finally {

@@ -295,10 +295,10 @@ const useStore = create(
         }));
       },
 
-      async createFile(projectId, filename) {
+      async createFile(projectId, filename, initialContent) {
         const ext = filename.split('.').pop()?.toLowerCase() || 'txt';
         const template = FILE_TEMPLATES[ext];
-        const content = template ? template(filename) : '';
+        const content = initialContent ?? (template ? template(filename) : '');
         await api.createFile(projectId, filename, content);
         set(s => ({
           projectFiles: [...s.projectFiles, { name: filename, type: ext }],
