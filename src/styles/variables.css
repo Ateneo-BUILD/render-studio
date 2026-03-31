@@ -26,8 +26,9 @@
   --color-sidebar-sect: #0c1120;   /* sidebar section headers */
   --color-editor:       #070a12;   /* editor canvas — deepest */
   --color-panel:        #0d1222;   /* right panels */
-  --color-surface:      rgba(255, 255, 255, 0.04);   /* cards / raised */
-  --color-surface-2:    rgba(255, 255, 255, 0.07);   /* elevated cards / modals */
+  --color-surface:      rgba(255, 255, 255, 0.05);   /* cards / raised */
+  --color-surface-2:    rgba(255, 255, 255, 0.09);   /* elevated cards / modals */
+  --color-surface-3:    rgba(255, 255, 255, 0.13);   /* highly elevated / hover targets */
   --color-border:       rgba(148, 163, 184, 0.16);   /* subtle borders */
   --color-border-focus: rgba(37, 99, 235, 0.65);
   --color-text:         #e2e8f0;   /* primary text */
@@ -70,9 +71,9 @@
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
 
   /* ── Radius ────────────────────────────────────────────────────────────── */
-  --r-sm:  5px;
-  --r-md:  8px;
-  --r-lg:  12px;
+  --r-sm:  6px;
+  --r-md:  10px;
+  --r-lg:  14px;
 }
 
 /* ── Light theme ──────────────────────────────────────────────────────────── */
@@ -84,8 +85,9 @@
   --color-sidebar-sect: #e6e9ee;
   --color-editor:       #ffffff;
   --color-panel:        #f7f9fc;
-  --color-surface:      rgba(0, 0, 0, 0.03);
-  --color-surface-2:    rgba(0, 0, 0, 0.05);
+  --color-surface:      rgba(0, 0, 0, 0.04);
+  --color-surface-2:    rgba(0, 0, 0, 0.07);
+  --color-surface-3:    rgba(0, 0, 0, 0.11);
   --color-border:       rgba(15, 23, 42, 0.10);
   --color-border-focus: rgba(37, 99, 235, 0.5);
   --color-text:         #111827;
