@@ -147,21 +147,21 @@ export default function GalleryHome() {
 function GalleryCard({ item, creating, onUse }) {
   const isCreating = creating === item.id;
   return (
-    <div className="gallery-card">
+    <button
+      className={`gallery-card${isCreating ? ' creating' : ''}`}
+      onClick={() => onUse(item)}
+      disabled={creating !== null}
+      style={{ '--accent': item.accent, textAlign: 'left' }}
+    >
       <div className="gallery-card-top">
         <span className="gallery-card-icon">{item.icon}</span>
         <span className="gallery-card-category" style={{ color: item.accent }}>{item.category}</span>
       </div>
       <h4 className="gallery-card-title">{item.title}</h4>
       <p className="gallery-card-desc">{item.desc}</p>
-      <button
-        className="gallery-card-btn"
-        onClick={() => onUse(item)}
-        disabled={creating !== null}
-        style={{ '--accent': item.accent }}
-      >
+      <span className="gallery-card-cta">
         {isCreating ? 'Creating…' : 'Use template →'}
-      </button>
-    </div>
+      </span>
+    </button>
   );
 }
