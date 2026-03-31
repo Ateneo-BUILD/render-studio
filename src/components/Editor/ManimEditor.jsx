@@ -17,8 +17,11 @@ Available packages: manim, numpy, math, pandas, matplotlib, scipy. Do NOT import
 IMPORTANT Manim API constraints (community edition v0.18):
 - Table(): do NOT use col_widths or row_heights parameters — not supported. Scale the table instead: table.scale(0.7).
 - TransformMatchingTex / TransformMatchingShapes: ONLY valid for Tex/MathTex objects. NEVER use on Table, VGroup, or other Mobjects — use ReplacementTransform or Transform instead.
+- ShowCreation is REMOVED — use Create() instead.
+- FadeInFromDown / FadeInFromUp / FadeInFromLeft / FadeInFromRight are REMOVED — use FadeIn(mob, shift=DOWN) etc. instead.
+- TextMobject is REMOVED — use Text(). TexMobject is REMOVED — use Text() with Unicode.
+- NEVER use axes.get_graph_label() — it internally calls Tex/MathTex (LaTeX). Instead position a Text() manually: Text("sin(x)", font_size=24, color=BLUE).next_to(axes.i2gp(2.5, curve), UP, buff=0.15)
 - Use self.play() for animations; self.wait() for pauses.
-- Avoid any other version-specific or deprecated APIs.
 
 LATEX RULES — THIS IS CRITICAL:
 - NEVER use MathTex or Tex. LaTeX is NOT available in the render environment.
@@ -86,17 +89,23 @@ class AxesAndGraph(Scene):
             y_range=[-1.5, 1.5, 0.5],
             axis_config={"color": GREY},
         )
-        labels = axes.get_axis_labels(x_label="x", y_label="y")
+
+        # Manual axis labels — version-safe (no get_axis_labels)
+        x_label = Text("x", font_size=28).next_to(axes.get_x_axis().get_end(), UR, buff=0.2)
+        y_label = Text("y", font_size=28).next_to(axes.get_y_axis().get_end(), UR, buff=0.2)
 
         sine_curve = axes.plot(np.sin, color=BLUE, x_range=[-3, 3])
         cosine_curve = axes.plot(np.cos, color=GREEN, x_range=[-3, 3])
 
-        sine_label = axes.get_graph_label(sine_curve, label="\\\\sin(x)", color=BLUE)
-        cos_label = axes.get_graph_label(cosine_curve, label="\\\\cos(x)", color=GREEN)
+        # Manual curve labels — no get_graph_label (needs LaTeX)
+        sine_label = Text("sin(x)", font_size=24, color=BLUE).next_to(
+            axes.i2gp(2.5, sine_curve), UP, buff=0.15)
+        cos_label = Text("cos(x)", font_size=24, color=GREEN).next_to(
+            axes.i2gp(2.5, cosine_curve), DOWN, buff=0.15)
 
-        self.play(Create(axes), Write(labels))
-        self.play(Create(sine_curve), Write(sine_label))
-        self.play(Create(cosine_curve), Write(cos_label))
+        self.play(Create(axes), Write(x_label), Write(y_label))
+        self.play(Create(sine_curve), FadeIn(sine_label))
+        self.play(Create(cosine_curve), FadeIn(cos_label))
         self.wait(1)`,
 
   'Text Animation': `from manim import *

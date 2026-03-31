@@ -1106,6 +1106,10 @@ Fix the script so it renders correctly on Manim CE ≥0.18.
 Common issues to check:
   - Code() class: use code_string= (not code=), remove font= and line_spacing= kwargs, rename style="..." to formatter_style="..."
   - Replace TransformMatchingTex / TransformMatchingShapes with ReplacementTransform
+  - ShowCreation is removed → replace with Create()
+  - FadeInFromDown/Up/Left/Right are removed → replace with FadeIn(mob, shift=DOWN/UP/LEFT/RIGHT)
+  - TextMobject is removed → replace with Text(). TexMobject is removed → replace with Text() + Unicode.
+  - get_graph_label() internally calls Tex — replace with Text("label", color=X).next_to(axes.i2gp(x, curve), UP)
   - Remove any unsupported kwargs mentioned in the error
 
 LATEX RULES — CRITICAL:
@@ -1257,9 +1261,23 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     // Remove `line_spacing=` kwarg lines inside Code() (also removed in ≥0.18)
     // Only when it appears as an indented-only-arg line (heuristic: value is a number)
     .replace(/\n[ \t]+line_spacing\s*=\s*[\d.]+,?[ \t]*/g, '\n')
-    // get_axis_labels(x_label=..., y_label=...) — unreliable across versions; strip the call
-    // so AI repair can replace it with the manual next_to() pattern if needed.
-    .replace(/\b(?:axes|ax)\s*\.\s*get_axis_labels\s*\([^)]*\)\s*/g, 'VGroup() ');
+    // get_axis_labels(x_label=..., y_label=...) — internally creates Tex in old versions.
+    // Match any variable name (not just axes/ax).
+    .replace(/\b\w+\s*\.\s*get_axis_labels\s*\([^)]*\)\s*/g, 'VGroup() ')
+    // get_x_axis_label / get_y_axis_label — same issue
+    .replace(/\b\w+\s*\.\s*get_[xy]_axis_label\s*\([^)]*\)\s*/g, 'Text("") ')
+    // get_graph_label — internally creates Tex from the label string; replace with empty Text
+    .replace(/\b\w+\s*\.\s*get_graph_label\s*\([^)]*\)/g, 'Text("")')
+    // ShowCreation removed in Manim CE ≥0.18 → Create
+    .replace(/\bShowCreation\s*\(/g, 'Create(')
+    // Old API class names
+    .replace(/\bTextMobject\s*\(/g, 'Text(')
+    .replace(/\bTexMobject\s*\(/g, 'Tex(')  // Tex() will then be caught by rewriteLatex above
+    // Deprecated FadeIn directional variants → FadeIn(shift=...)
+    .replace(/\bFadeInFromDown\s*\(([^)]+)\)/g, 'FadeIn($1, shift=DOWN)')
+    .replace(/\bFadeInFromUp\s*\(([^)]+)\)/g, 'FadeIn($1, shift=UP)')
+    .replace(/\bFadeInFromLeft\s*\(([^)]+)\)/g, 'FadeIn($1, shift=LEFT)')
+    .replace(/\bFadeInFromRight\s*\(([^)]+)\)/g, 'FadeIn($1, shift=RIGHT)');
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
