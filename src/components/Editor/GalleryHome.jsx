@@ -57,7 +57,8 @@ export default function GalleryHome() {
   }, [activeProjectId, projects, createProject, createFile, updateFileContent, saveFile, openProject]);
 
   const mapItems   = GALLERY_ITEMS.filter(i => i.category === 'Map Video');
-  const otherItems = GALLERY_ITEMS.filter(i => i.category !== 'Map Video');
+  const slideItems = GALLERY_ITEMS.filter(i => i.category === 'Animated Slides');
+  const otherItems = GALLERY_ITEMS.filter(i => i.category !== 'Map Video' && i.category !== 'Animated Slides');
 
   return (
     <div className="gallery-home">
@@ -92,6 +93,24 @@ export default function GalleryHome() {
         </div>
         <div className="gallery-grid">
           {mapItems.map(item => (
+            <GalleryCard
+              key={item.id}
+              item={item}
+              creating={creating}
+              onUse={handleUseTemplate}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Animated Slides section */}
+      <div className="gallery-section">
+        <div className="gallery-section-header">
+          <span className="gallery-section-label" style={{ color: '#a78bfa' }}>Animated Slides</span>
+          <span className="gallery-section-hint">Click-to-reveal entrance animations · Present in browser</span>
+        </div>
+        <div className="gallery-grid">
+          {slideItems.map(item => (
             <GalleryCard
               key={item.id}
               item={item}
