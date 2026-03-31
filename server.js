@@ -1108,6 +1108,11 @@ Common issues to check:
   - Replace TransformMatchingTex / TransformMatchingShapes with ReplacementTransform
   - Remove any unsupported kwargs mentioned in the error
 
+LATEX RULES — CRITICAL:
+  - NEVER use MathTex or Tex. LaTeX is NOT available in this render environment.
+  - Replace every MathTex(...) and Tex(...) call with Text(...) using Unicode characters.
+    Examples: MathTex(r"2\sigma") → Text("2σ"), MathTex(r"\mu") → Text("μ"), MathTex(r"x^2") → Text("x²")
+
 Return ONLY the corrected Python source code. No explanation. No markdown code fences.`;
   try {
     const r = await fetch(
@@ -1185,14 +1190,43 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
   // 2. TransformMatchingTex only works on Tex/MathTex — use ReplacementTransform.
   // 3. Manim CE ≥ 0.18 rewrote Code(): removed `font`, removed `line_spacing`,
   //    renamed `code` → `code_string`, renamed `style` → `formatter_style`.
-  const sanitized = content
+  // 4. LaTeX is NOT available — rewrite MathTex/Tex calls to Text() with unicode.
+  //    Handles single-string calls. The regex matches one backslash (\\) before Greek names.
+  const LATEX_ESCAPES = [
+    [/\\alpha/g,   'α'], [/\\beta/g,    'β'], [/\\gamma/g,   'γ'], [/\\delta/g,   'δ'],
+    [/\\epsilon/g, 'ε'], [/\\theta/g,   'θ'], [/\\lambda/g,  'λ'], [/\\mu/g,      'μ'],
+    [/\\nu/g,      'ν'], [/\\pi/g,      'π'], [/\\sigma/g,   'σ'], [/\\tau/g,     'τ'],
+    [/\\phi/g,     'φ'], [/\\chi/g,     'χ'], [/\\psi/g,     'ψ'], [/\\omega/g,   'ω'],
+    [/\\Sigma/g,   'Σ'], [/\\Delta/g,   'Δ'], [/\\Omega/g,   'Ω'], [/\\Pi/g,      'Π'],
+    [/\\Gamma/g,   'Γ'], [/\\Lambda/g,  'Λ'], [/\\Theta/g,   'Θ'],
+    [/\\infty/g,   '∞'], [/\\pm/g,      '±'], [/\\times/g,   '×'], [/\\div/g,     '÷'],
+    [/\\leq/g,     '≤'], [/\\geq/g,     '≥'], [/\\neq/g,     '≠'], [/\\approx/g,  '≈'],
+    [/\\sum/g,     '∑'], [/\\int/g,     '∫'], [/\\sqrt/g,    '√'], [/\\cdot/g,    '·'],
+    [/\^2/g,       '²'], [/\^3/g,       '³'], [/\^n/g,       'ⁿ'],
+    [/_0/g,        '₀'], [/_1/g,        '₁'], [/_2/g,        '₂'], [/_3/g,        '₃'],
+    [/\\frac\{([^}]+)\}\{([^}]+)\}/g, '$1/$2'],
+    [/[{}\\]/g,    ''],  // strip remaining braces and backslashes
+  ];
+  function mathTexToText(str) {
+    let s = str;
+    for (const [re, rep] of LATEX_ESCAPES) s = s.replace(re, rep);
+    return s.trim();
+  }
+  // Replace MathTex("...") and Tex("...") with Text("...") for single-string calls.
+  // Handles both regular strings and raw strings (r"..." or r'...').
+  const rewriteLatex = (src) => src.replace(
+    /\b(?:MathTex|Tex)\s*\(\s*r?(["'])(.*?)\1/g,
+    (_, _q, inner) => `Text("${mathTexToText(inner)}"`,
+  );
+
+  const sanitized = rewriteLatex(content
     .split('\n')
     .filter(line => !UNSUPPORTED_ARGS.test(line))
     .map(line =>
       // style="monokai" → formatter_style="monokai" (string-valued only; BOLD/ITALIC are unaffected)
       line.replace(/^(\s+)style\s*=\s*(?=["'])/, '$1formatter_style=')
     )
-    .join('\n')
+    .join('\n'))
     .replace(/\bTransformMatchingTex\s*\(/g, 'ReplacementTransform(')
     .replace(/\bTransformMatchingShapes\s*\(/g, 'ReplacementTransform(')
     // code= → code_string= (multi-line Code( call spanning a newline)

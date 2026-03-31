@@ -18,7 +18,14 @@ IMPORTANT Manim API constraints (community edition v0.18):
 - Table(): do NOT use col_widths or row_heights parameters — not supported. Scale the table instead: table.scale(0.7).
 - TransformMatchingTex / TransformMatchingShapes: ONLY valid for Tex/MathTex objects. NEVER use on Table, VGroup, or other Mobjects — use ReplacementTransform or Transform instead.
 - Use self.play() for animations; self.wait() for pauses.
-- Avoid any other version-specific or deprecated APIs.`;
+- Avoid any other version-specific or deprecated APIs.
+
+LATEX RULES — THIS IS CRITICAL:
+- NEVER use MathTex or Tex. LaTeX is NOT available in the render environment.
+- For all mathematical symbols and formulas, use Text() with Unicode characters instead.
+  Examples: Text("2σ"), Text("μ ± 3σ"), Text("x²"), Text("∑"), Text("√2"), Text("α + β")
+- For subscripts/superscripts in labels, use Unicode directly: Text("H₂O"), Text("x²+y²")
+- Use Text() for everything. There is no exception to this rule.`;
 
 // ── Manim scene templates ────────────────────────────────────────────────────
 const TEMPLATES = {
