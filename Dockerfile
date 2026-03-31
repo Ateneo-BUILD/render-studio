@@ -9,7 +9,7 @@ RUN npm run build
 # ── Stage 2: production runtime (Node.js + Python + Manim) ──────────────────
 FROM node:20-bookworm
 
-# Install Python, Manim system deps, media libraries, and LaTeX
+# Install Python, Manim system deps, media libraries, LaTeX, and fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     python3-dev \
@@ -23,6 +23,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     texlive-science \
     dvisvgm \
     cm-super \
+    # Fonts for Manim Text() — sans-serif, serif, mono, CJK basics
+    fonts-open-sans \
+    fonts-roboto-unhinted \
+    fonts-lato \
+    fonts-liberation \
+    fonts-dejavu \
+    fonts-freefont-ttf \
+    fonts-urw-base35 \
+    fonts-noto-core \
+    fonts-noto-mono \
+    && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Manim in an isolated virtualenv

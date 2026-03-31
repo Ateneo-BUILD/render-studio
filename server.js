@@ -1103,6 +1103,9 @@ SCRIPT:
 ${String(code).slice(0, 8000)}
 
 Fix the script so it renders correctly on Manim CE ≥0.18.
+Available fonts on this server: "Open Sans", "Roboto", "Lato", "Liberation Sans", "Liberation Serif",
+"Liberation Mono", "DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono", "FreeSans", "FreeSerif",
+"FreeMono", "Noto Sans", "Noto Serif", "Noto Mono". Replace any other font= argument with one of these.
 Common issues to check:
   - Code() class: use code_string= (not code=), remove font= and line_spacing= kwargs, rename style="..." to formatter_style="..."
   - Replace TransformMatchingTex / TransformMatchingShapes with ReplacementTransform
@@ -1244,13 +1247,26 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     },
   );
 
+  // Fonts actually installed on the render server
+  const SAFE_FONTS = new Set([
+    'open sans', 'roboto', 'lato', 'liberation sans', 'liberation serif', 'liberation mono',
+    'dejavu sans', 'dejavu serif', 'dejavu sans mono',
+    'freesans', 'freeserif', 'freemono',
+    'noto sans', 'noto serif', 'noto mono',
+  ]);
+
   const sanitizedPass1 = rewriteLatex(content
     .split('\n')
     .filter(line => !UNSUPPORTED_ARGS.test(line))
-    .map(line =>
+    .map(line => {
+      // Replace unknown font="..." arguments in Text() calls with "DejaVu Sans"
+      line = line.replace(/\bfont\s*=\s*(["'])([^"']+)\1/g, (match, q, name) =>
+        SAFE_FONTS.has(name.toLowerCase()) ? match : `font="DejaVu Sans"`
+      );
       // style="monokai" → formatter_style="monokai" (string-valued only; BOLD/ITALIC are unaffected)
-      line.replace(/^(\s+)style\s*=\s*(?=["'])/, '$1formatter_style=')
-    )
+      line = line.replace(/^(\s+)style\s*=\s*(?=["'])/, '$1formatter_style=');
+      return line;
+    })
     .join('\n'))
     .replace(/\bTransformMatchingTex\s*\(/g, 'ReplacementTransform(')
     .replace(/\bTransformMatchingShapes\s*\(/g, 'ReplacementTransform(')

@@ -14,6 +14,14 @@ Always import Manim at the top: from manim import *
 The Scene class name should match the animation concept.
 Available packages: manim, numpy, math, pandas, matplotlib, scipy. Do NOT import any other external libraries.
 
+AVAILABLE FONTS (installed on the render server — use only these in Text(font=...)):
+- "Open Sans", "Roboto", "Lato", "Liberation Sans", "Liberation Serif", "Liberation Mono"
+- "DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono"
+- "FreeSans", "FreeSerif", "FreeMono"
+- "Noto Sans", "Noto Serif", "Noto Mono"
+- Default (omit font= parameter): DejaVu Sans
+Do NOT use: Arial, Helvetica, Times New Roman, Verdana, Calibri, Futura, or any other system font not in this list.
+
 IMPORTANT Manim API constraints (community edition v0.18):
 - Table(): do NOT use col_widths or row_heights parameters — not supported. Scale the table instead: table.scale(0.7).
 - TransformMatchingTex / TransformMatchingShapes: ONLY valid for Tex/MathTex objects. NEVER use on Table, VGroup, or other Mobjects — use ReplacementTransform or Transform instead.
