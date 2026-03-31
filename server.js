@@ -1244,7 +1244,7 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     },
   );
 
-  const sanitized = rewriteLatex(content
+  const sanitizedPass1 = rewriteLatex(content
     .split('\n')
     .filter(line => !UNSUPPORTED_ARGS.test(line))
     .map(line =>
@@ -1261,6 +1261,9 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     // Remove `line_spacing=` kwarg lines inside Code() (also removed in ≥0.18)
     // Only when it appears as an indented-only-arg line (heuristic: value is a number)
     .replace(/\n[ \t]+line_spacing\s*=\s*[\d.]+,?[ \t]*/g, '\n')
+    // self.next_section(...) — only meaningful with --save_sections; not used here and can
+    // cause unexpected behavior in some render environments. Strip it entirely.
+    .replace(/^[ \t]*self\s*\.\s*next_section\s*\([^)]*\)[ \t]*\n?/gm, '')
     // get_axis_labels(x_label=..., y_label=...) — internally creates Tex in old versions.
     // Match any variable name (not just axes/ax).
     .replace(/\b\w+\s*\.\s*get_axis_labels\s*\([^)]*\)\s*/g, 'VGroup() ')
@@ -1272,12 +1275,16 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     .replace(/\bShowCreation\s*\(/g, 'Create(')
     // Old API class names
     .replace(/\bTextMobject\s*\(/g, 'Text(')
-    .replace(/\bTexMobject\s*\(/g, 'Tex(')  // Tex() will then be caught by rewriteLatex above
+    .replace(/\bTexMobject\s*\(/g, 'Tex(')
     // Deprecated FadeIn directional variants → FadeIn(shift=...)
     .replace(/\bFadeInFromDown\s*\(([^)]+)\)/g, 'FadeIn($1, shift=DOWN)')
     .replace(/\bFadeInFromUp\s*\(([^)]+)\)/g, 'FadeIn($1, shift=UP)')
     .replace(/\bFadeInFromLeft\s*\(([^)]+)\)/g, 'FadeIn($1, shift=LEFT)')
     .replace(/\bFadeInFromRight\s*\(([^)]+)\)/g, 'FadeIn($1, shift=RIGHT)');
+
+  // Second pass: catch any Tex() calls created by the TexMobject substitution above
+  // (rewriteLatex ran before those replacements, so we need to run it again)
+  const sanitized = rewriteLatex(sanitizedPass1);
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
