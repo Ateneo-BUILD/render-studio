@@ -25,7 +25,16 @@ LATEX RULES — THIS IS CRITICAL:
 - For all mathematical symbols and formulas, use Text() with Unicode characters instead.
   Examples: Text("2σ"), Text("μ ± 3σ"), Text("x²"), Text("∑"), Text("√2"), Text("α + β")
 - For subscripts/superscripts in labels, use Unicode directly: Text("H₂O"), Text("x²+y²")
-- Use Text() for everything. There is no exception to this rule.`;
+- Use Text() for everything. There is no exception to this rule.
+
+AXIS LABELS — THIS IS CRITICAL:
+- NEVER use axes.get_axis_labels() — it is unreliable across Manim versions.
+- NEVER pass Text() objects to get_axis_labels(), get_x_axis_label(), or get_y_axis_label().
+- Instead, position labels manually:
+    x_label = Text("x", font_size=28).next_to(axes.get_x_axis().get_end(), UR, buff=0.2)
+    y_label = Text("y", font_size=28).next_to(axes.get_y_axis().get_end(), UR, buff=0.2)
+    self.add(x_label, y_label)
+- This works on all Manim versions. Use it every time.`;
 
 // ── Manim scene templates ────────────────────────────────────────────────────
 const TEMPLATES = {

@@ -1113,6 +1113,15 @@ LATEX RULES — CRITICAL:
   - Replace every MathTex(...) and Tex(...) call with Text(...) using Unicode characters.
     Examples: MathTex(r"2\sigma") → Text("2σ"), MathTex(r"\mu") → Text("μ"), MathTex(r"x^2") → Text("x²")
 
+AXIS LABELS — CRITICAL:
+  - NEVER use axes.get_axis_labels() — it is unreliable across Manim versions.
+  - NEVER pass Text() objects to get_axis_labels(), get_x_axis_label(), or get_y_axis_label().
+  - Instead, position labels manually:
+      x_label = Text("x", font_size=28).next_to(axes.get_x_axis().get_end(), UR, buff=0.2)
+      y_label = Text("y", font_size=28).next_to(axes.get_y_axis().get_end(), UR, buff=0.2)
+      self.add(x_label, y_label)
+  - This works on all Manim versions. Use it every time.
+
 Return ONLY the corrected Python source code. No explanation. No markdown code fences.`;
   try {
     const r = await fetch(
@@ -1247,7 +1256,10 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
     .replace(/\n[ \t]+font\s*=\s*["'][^"'\n]*["'],?[ \t]*/g, '\n')
     // Remove `line_spacing=` kwarg lines inside Code() (also removed in ≥0.18)
     // Only when it appears as an indented-only-arg line (heuristic: value is a number)
-    .replace(/\n[ \t]+line_spacing\s*=\s*[\d.]+,?[ \t]*/g, '\n');
+    .replace(/\n[ \t]+line_spacing\s*=\s*[\d.]+,?[ \t]*/g, '\n')
+    // get_axis_labels(x_label=..., y_label=...) — unreliable across versions; strip the call
+    // so AI repair can replace it with the manual next_to() pattern if needed.
+    .replace(/\b(?:axes|ax)\s*\.\s*get_axis_labels\s*\([^)]*\)\s*/g, 'VGroup() ');
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
