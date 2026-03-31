@@ -35,7 +35,8 @@ export default function MapvideoPreview({ content }) {
   const [logOpen, setLogOpen]     = useState(false);
   const [format, setFormat]       = useState('gif');
   const [quality, setQuality]     = useState('draft');
-  const [progress, setProgress]   = useState(null);     // { animation, percent } | null
+  const [progress, setProgress]   = useState(null);     // { overall } | null
+  const totalRef = useRef(1);
 
   const abortRef = useRef(null);
 
@@ -89,11 +90,12 @@ export default function MapvideoPreview({ content }) {
 
           if (event.type === 'status') {
             addLine({ kind: 'status', text: event.message });
+          } else if (event.type === 'total') {
+            totalRef.current = event.count || 1;
           } else if (event.type === 'log') {
             addLine({ kind: 'log', text: event.text });
           } else if (event.type === 'progress') {
-            setProgress({ animation: event.animation, percent: event.percent });
-            addLine({ kind: 'progress', text: `Animation ${event.animation}: ${event.percent}%` });
+            setProgress({ overall: event.overall ?? event.percent });
           } else if (event.type === 'missing') {
             setStatus('missing');
             return;
@@ -217,12 +219,12 @@ export default function MapvideoPreview({ content }) {
             <div className="manim-progress-bar-wrap">
               <div
                 className="manim-progress-bar-fill"
-                style={{ width: progress ? `${progress.percent}%` : '5%' }}
+                style={{ width: progress ? `${progress.overall}%` : '5%' }}
               />
             </div>
             {progress && (
               <div className="manim-progress-label">
-                Animation {progress.animation} — {progress.percent}%
+                Rendering… {progress.overall}%
               </div>
             )}
 

@@ -1283,6 +1283,7 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
 
   const MANIM_ARGS = [
     'render', '-ql', '--format', 'gif',
+    '--disable_caching',
     '--media_dir', tmpDir,
     sceneFile, className.trim(),
   ];
@@ -1813,13 +1814,18 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
   const sceneFile = path.join(tmpDir, 'scene.py');
   await fsp.writeFile(sceneFile, pythonCode, 'utf-8');
 
-  send({ type: 'status', message: `Compiling ${parsed.scenes.length} scene${parsed.scenes.length !== 1 ? 's' : ''}…` });
+  // Count self.play() calls so the client can show a continuous overall progress bar
+  const totalAnimations = Math.max(1, (pythonCode.match(/self\.play\(/g) || []).length);
+
+  send({ type: 'status', message: `Rendering ${parsed.scenes.length} scene${parsed.scenes.length !== 1 ? 's' : ''}…` });
+  send({ type: 'total', count: totalAnimations });
 
   // ── Spawn Manim and stream progress ──────────────────────────────────────
   try {
     await new Promise((resolve, reject) => {
       const child = spawn(MANIM_BIN, [
         'render', `-q${qualityFlag}`, '--format', outputFormat,
+        '--disable_caching',
         '--media_dir', tmpDir,
         sceneFile, 'MapVideoScene',
       ], {
@@ -1841,7 +1847,11 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
           // "Animation 2 :  45%|████..." — extract animation index + percent
           const progMatch = t.match(/Animation\s+(\d+)\s*:\s*(\d+)%/);
           if (progMatch) {
-            send({ type: 'progress', animation: parseInt(progMatch[1], 10), percent: parseInt(progMatch[2], 10) });
+            const animIdx = parseInt(progMatch[1], 10);
+            const pct     = parseInt(progMatch[2], 10);
+            // Compute a continuous 0-100 overall percent across all animations
+            const overall = Math.min(99, Math.round((animIdx * 100 + pct) / (totalAnimations * 100) * 100));
+            send({ type: 'progress', animation: animIdx, percent: pct, overall });
             continue;
           }
           // Status lines: strip log-level prefix (e.g. "INFO     Rendering …")
@@ -1859,8 +1869,8 @@ app.post('/api/mapvideo/render', manimLimiter, async (req, res) => {
 
       const timer = setTimeout(() => {
         child.kill('SIGTERM');
-        reject(new Error('timed out'));
-      }, 180_000);
+        reject(new Error('Render timed out (5 min limit). Try reducing scene count or duration, or use Draft quality.'));
+      }, 300_000);
 
       child.on('close', (code) => {
         clearTimeout(timer);
