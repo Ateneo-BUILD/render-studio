@@ -23,7 +23,7 @@ const SlideCanvas = forwardRef(function SlideCanvas(
   // ── Imperative API for parent ──────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
     getCanvas: () => canvasRef.current,
-    toJSON: () => canvasRef.current?.toJSON(['richObjectId']),
+    toJSON: () => canvasRef.current?.toJSON(['richObjectId', 'enterAnimation']),
     toDataURL: (opts) => canvasRef.current?.toDataURL(opts),
     add: (obj) => { canvasRef.current?.add(obj); canvasRef.current?.setActiveObject(obj); canvasRef.current?.renderAll(); },
     remove: (obj) => { canvasRef.current?.remove(obj); canvasRef.current?.renderAll(); },
@@ -45,8 +45,9 @@ const SlideCanvas = forwardRef(function SlideCanvas(
         // Restore custom properties that Fabric.js doesn't deserialize automatically
         const objects = c.getObjects();
         json.objects.forEach((jsonObj, i) => {
-          if (jsonObj.richObjectId && objects[i]) {
-            objects[i].richObjectId = jsonObj.richObjectId;
+          if (objects[i]) {
+            if (jsonObj.richObjectId) objects[i].richObjectId = jsonObj.richObjectId;
+            if (jsonObj.enterAnimation) objects[i].enterAnimation = jsonObj.enterAnimation;
           }
         });
       } else {

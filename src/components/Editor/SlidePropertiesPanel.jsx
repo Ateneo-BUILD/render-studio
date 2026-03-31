@@ -2,7 +2,7 @@
  * SlidePropertiesPanel — edit selected object properties + slide background.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useReducer } from 'react';
 
 function PropRow({ label, children }) {
   return (
@@ -19,10 +19,15 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
     fill: '', stroke: '', strokeWidth: 0, opacity: 100,
     fontSize: 0, fontFamily: '', fontWeight: 'normal', textAlign: 'left',
   });
+  const [animType, setAnimType] = useState('none');
+  const [animDelay, setAnimDelay] = useState(0);
+  const [animDuration, setAnimDuration] = useState(0.4);
+  // force re-render when animation settings change
+  const [, forceUpdate] = useReducer(x => x + 1, 0);
 
   // Sync props when selection changes
   useEffect(() => {
-    if (!selectedObj) { setProps({}); return; }
+    if (!selectedObj) { setProps({}); setAnimType('none'); return; }
     setProps({
       left: Math.round(selectedObj.left || 0),
       top: Math.round(selectedObj.top || 0),
@@ -39,6 +44,9 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
       fontWeight: selectedObj.fontWeight || 'normal',
       textAlign: selectedObj.textAlign || 'left',
     });
+    setAnimType(selectedObj.enterAnimation?.type || 'none');
+    setAnimDelay(selectedObj.enterAnimation?.delay ?? 0);
+    setAnimDuration(selectedObj.enterAnimation?.duration ?? 0.4);
   }, [selectedObj]);
 
   const updateProp = useCallback((key, raw) => {
@@ -72,6 +80,16 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
     canvasRef.current?.renderAll();
     onCanvasChange?.();
   }, [selectedObj, canvasRef, onCanvasChange]);
+
+  const setAnimProp = useCallback((key, value) => {
+    if (!selectedObj) return;
+    selectedObj.enterAnimation = { ...(selectedObj.enterAnimation || {}), [key]: value };
+    if (key === 'type') setAnimType(value);
+    if (key === 'delay') setAnimDelay(value);
+    if (key === 'duration') setAnimDuration(value);
+    onCanvasChange?.();
+    forceUpdate();
+  }, [selectedObj, onCanvasChange]);
 
   const isText = selectedObj && (selectedObj.type === 'Textbox' || selectedObj.type === 'textbox');
 
@@ -169,6 +187,40 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
               </PropRow>
             </div>
           )}
+
+          {/* Entrance Animation */}
+          <div className="slides-prop-group">
+            <div className="slides-prop-label">Entrance Animation</div>
+            <PropRow label="Type">
+              <select
+                className="slides-prop-input"
+                value={animType}
+                onChange={e => setAnimProp('type', e.target.value)}
+              >
+                <option value="none">None</option>
+                <option value="fadeIn">Fade In</option>
+                <option value="slideLeft">Slide from Left</option>
+                <option value="slideRight">Slide from Right</option>
+                <option value="slideUp">Slide from Bottom</option>
+                <option value="scaleIn">Scale In</option>
+                <option value="zoomIn">Zoom In</option>
+              </select>
+            </PropRow>
+            {animType !== 'none' && (
+              <>
+                <PropRow label="Delay">
+                  <input type="number" className="slides-prop-input"
+                    value={animDelay} min={0} max={5} step={0.1}
+                    onChange={e => setAnimProp('delay', parseFloat(e.target.value) || 0)} />
+                </PropRow>
+                <PropRow label="Duration">
+                  <input type="number" className="slides-prop-input"
+                    value={animDuration} min={0.1} max={3} step={0.1}
+                    onChange={e => setAnimProp('duration', parseFloat(e.target.value) || 0.4)} />
+                </PropRow>
+              </>
+            )}
+          </div>
 
           {/* Rich object indicator */}
           {selectedObj.richObjectId && (

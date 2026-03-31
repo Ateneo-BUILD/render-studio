@@ -64,6 +64,32 @@ const FILE_TEMPLATES = {
     background: '#ffffff',
     elements: [],
   }, null, 2) + '\n',
+  lottie:    () => JSON.stringify({
+    "v": "5.12.1", "fr": 30, "ip": 0, "op": 90,
+    "w": 200, "h": 200, "nm": "Bounce", "ddd": 0,
+    "assets": [],
+    "layers": [{
+      "ddd": 0, "ind": 1, "ty": 4, "nm": "Ball",
+      "sr": 1, "ao": 0, "ip": 0, "op": 90, "st": 0,
+      "ks": {
+        "o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
+        "p": {
+          "a": 1,
+          "k": [
+            {"i": {"x": 0.5, "y": 1}, "o": {"x": 0.5, "y": 0}, "t": 0,  "s": [100, 40, 0], "to": [0, 20, 0], "ti": [0, -20, 0]},
+            {"i": {"x": 0.5, "y": 1}, "o": {"x": 0.5, "y": 0}, "t": 45, "s": [100, 160, 0], "to": [0, -20, 0], "ti": [0, 20, 0]},
+            {"t": 90, "s": [100, 40, 0]}
+          ]
+        },
+        "a": {"a": 0, "k": [0, 0, 0]},
+        "s": {"a": 0, "k": [100, 100, 100]}
+      },
+      "shapes": [
+        {"ty": "el", "d": 1, "s": {"a": 0, "k": [40, 40]}, "p": {"a": 0, "k": [0, 0]}},
+        {"ty": "fl", "c": {"a": 0, "k": [0.196, 0.522, 0.933, 1]}, "o": {"a": 0, "k": 100}, "r": 1}
+      ]
+    }]
+  }, null, 2) + '\n',
   mapvideo:  (name) => JSON.stringify({
     version: 1,
     title: name.replace(/\.mapvideo$/, ''),
@@ -76,7 +102,7 @@ const FILE_TEMPLATES = {
   }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';

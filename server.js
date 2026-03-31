@@ -726,7 +726,7 @@ app.post('/api/migrate/upload-local', async (req, res) => {
         try { stat = await fsp.stat(filePath); } catch { continue; }
         if (!stat.isFile()) continue;
 
-        const isText = /\.(md|json|mermaid|mindmap|reveal|timeline|qr|excalidraw|drawio|manim|chart|notebook|image|txt|tex)$/i.test(filename);
+        const isText = /\.(md|json|mermaid|mindmap|reveal|timeline|qr|excalidraw|drawio|manim|chart|notebook|image|txt|tex|lottie)$/i.test(filename);
         const mimeType = drive.guessMimeType(filename);
 
         if (isText) {

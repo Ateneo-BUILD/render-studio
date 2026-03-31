@@ -11,6 +11,7 @@ import QrPreview from './QrPreview.jsx';
 import TimelinePreview from './TimelinePreview.jsx';
 import RevealPreview from './RevealPreview.jsx';
 import MapvideoPreview from './MapvideoPreview.jsx';
+import LottiePreview from './LottiePreview.jsx';
 import ExportMenu from './ExportMenu.jsx';
 import { getProjectFileUrl } from '../../api.js';
 import { getLatestGeneratedImage, parseImageAsset } from '../../utils/imageAssets.js';
@@ -130,6 +131,7 @@ export default function PreviewPanel() {
   const isExcalidraw  = ext === 'excalidraw';
   const isDrawio      = ext === 'drawio';
   const isRslides     = ext === 'rslides';
+  const isLottie      = ext === 'lottie';
   const isMapvideo    = ext === 'mapvideo';
   const isTimeline    = ext === 'timeline';
   const isReveal      = ext === 'reveal';
@@ -156,6 +158,7 @@ export default function PreviewPanel() {
     : isMapvideo   ? 'Map Animation'
     : isRslides    ? 'Slides'
     : isReveal     ? 'Slides'
+    : isLottie     ? 'Animation'
     : isImageAsset || isBinaryImage ? 'Image'
     : 'Panel';
 
@@ -223,6 +226,9 @@ export default function PreviewPanel() {
 
         ) : isReveal ? (
           <RevealPreview content={content} />
+
+        ) : isLottie ? (
+          <LottiePreview content={content} />
 
         ) : isRslides ? (
           <div style={{ color: 'var(--color-dim)', fontSize: '12px', paddingTop: '20px', textAlign: 'center' }}>

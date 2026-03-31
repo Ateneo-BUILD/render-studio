@@ -17,6 +17,7 @@ import ImageAssetEditor from './ImageAssetEditor.jsx';
 import SlideEditor from './SlideEditor.jsx';
 import MapvideoEditor from './MapvideoEditor.jsx';
 import InfographicEditor from './InfographicEditor.jsx';
+import LottieEditor from './LottieEditor.jsx';
 
 /**
  * Returns the appropriate editor component for a given file.
@@ -38,6 +39,7 @@ function EditorFor({ file }) {
   if (ext === 'rslides')     return <SlideEditor       fileId={file.id} />;
   if (ext === 'mapvideo')      return <MapvideoEditor      fileId={file.id} />;
   if (ext === 'infographic')   return <InfographicEditor   fileId={file.id} />;
+  if (ext === 'lottie')        return <LottieEditor        fileId={file.id} />;
 
   // Legacy renderers for types not yet integrated inline
   const rendererPaths = {
