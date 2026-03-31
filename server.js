@@ -1091,12 +1091,16 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
   const UNSUPPORTED_ARGS = /\b(col_widths|row_heights)\s*=/;
   // 2. TransformMatchingTex only works on Tex/MathTex, not Table/VGroup.
   //    ReplacementTransform works on any Mobject with equivalent visual effect.
+  // 3. Manim CE ≥ 0.18: Code() renamed kwarg `code` → `code_string`.
+  //    Also `line_spacing` → `line_spacing` is fine; `font` → `font` is fine.
   const sanitized = content
     .split('\n')
     .filter(line => !UNSUPPORTED_ARGS.test(line))
     .join('\n')
     .replace(/\bTransformMatchingTex\s*\(/g, 'ReplacementTransform(')
-    .replace(/\bTransformMatchingShapes\s*\(/g, 'ReplacementTransform(');
+    .replace(/\bTransformMatchingShapes\s*\(/g, 'ReplacementTransform(')
+    // Code(code="..." → Code(code_string="..."
+    .replace(/\bCode\s*\(\s*code\s*=/g, 'Code(code_string=');
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
