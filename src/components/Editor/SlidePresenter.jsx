@@ -228,6 +228,7 @@ export default function SlidePresenter({ slides, startIdx, onExit }) {
   }, [goNext, goPrev, onExit]);
 
   const hasPendingBuilds = buildCount < buildTotal;
+  const showBeginHint = buildCount === 0 && buildTotal > 0;
 
   return createPortal(
     <div
@@ -241,6 +242,13 @@ export default function SlidePresenter({ slides, startIdx, onExit }) {
       }}
     >
       <canvas ref={canvasElRef} width={SLIDE_W} height={SLIDE_H} />
+
+      {showBeginHint && (
+        <div className="slide-presenter-begin-hint">
+          <span>Click anywhere to begin</span>
+          <span className="slide-presenter-begin-arrow">→</span>
+        </div>
+      )}
 
       {buildTotal > 0 && (
         <div className="slide-presenter-builds">
