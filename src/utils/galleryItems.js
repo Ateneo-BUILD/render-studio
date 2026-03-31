@@ -5,7 +5,7 @@
 export const GALLERY_ITEMS = [
   {
     id: 'flight-route',
-    icon: '✈️',
+    icon: 'Plane',
     title: 'Global Flight Route',
     desc: 'Animated arc from Manila to Tokyo with country highlights.',
     category: 'Map Video',
@@ -28,7 +28,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'supply-chain',
-    icon: '🏭',
+    icon: 'Truck',
     title: 'Global Supply Chain',
     desc: 'Trace a product\'s journey: Shanghai → Singapore → London → New York.',
     category: 'Map Video',
@@ -52,7 +52,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'asean-trade',
-    icon: '🌏',
+    icon: 'Globe',
     title: 'ASEAN Member States',
     desc: 'Highlight each ASEAN nation with flags and regional shipping routes.',
     category: 'Map Video',
@@ -78,7 +78,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'eu-vs-asean',
-    icon: '🌍',
+    icon: 'Map',
     title: 'EU vs ASEAN Comparison',
     desc: 'Camera pans from Europe to Southeast Asia, highlighting both economic blocs.',
     category: 'Map Video',
@@ -102,7 +102,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'bar-chart',
-    icon: '📊',
+    icon: 'BarChart2',
     title: 'Animated Bar Chart',
     desc: 'Compare categories side-by-side with a clean, data-bound bar chart.',
     category: 'Chart',
@@ -122,7 +122,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'mermaid-flow',
-    icon: '🔷',
+    icon: 'GitBranch',
     title: 'Process Flowchart',
     desc: 'Document a system or workflow with a Mermaid flowchart diagram.',
     category: 'Diagram',
@@ -138,7 +138,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'research-notebook',
-    icon: '📓',
+    icon: 'BookOpen',
     title: 'Research Notebook',
     desc: 'Combine markdown notes, a chart, and a diagram in one multi-cell document.',
     category: 'Notebook',
@@ -156,7 +156,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'asean-infographic',
-    icon: '🗺️',
+    icon: 'LayoutDashboard',
     title: 'ASEAN GDP Infographic',
     desc: 'Choropleth map + bar chart + legend — light background, Lena-approved.',
     category: 'Infographic',
@@ -186,7 +186,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'event-timeline',
-    icon: '⏱',
+    icon: 'Clock',
     title: 'Event Timeline',
     desc: 'Visualize a sequence of milestones in chronological order.',
     category: 'Timeline',
@@ -203,7 +203,7 @@ export const GALLERY_ITEMS = [
   // ── Animated Slides ─────────────────────────────────────────────────────────
   {
     id: 'venture-pitch-slides',
-    icon: '🚀',
+    icon: 'Rocket',
     title: 'Venture Pitch Deck',
     desc: '7-slide investor pitch — problem, solution, market, traction, team & the ask. Full staggered entrances.',
     category: 'Animated Slides',
@@ -370,7 +370,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'metrics-slides',
-    icon: '📈',
+    icon: 'TrendingUp',
     title: 'Metrics Report',
     desc: 'Clean light-mode KPI deck — each stat card zooms in on click.',
     category: 'Animated Slides',
@@ -416,7 +416,7 @@ export const GALLERY_ITEMS = [
   },
   {
     id: 'product-demo-slides',
-    icon: '🎬',
+    icon: 'Clapperboard',
     title: 'Product Demo Deck',
     desc: '5-slide demo with annotated screen walkthrough — before/after, feature callouts, proof, and CTA.',
     category: 'Animated Slides',

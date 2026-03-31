@@ -4,8 +4,17 @@
  */
 
 import { useState, useCallback } from 'react';
+import {
+  Plane, Truck, Globe, Map, BarChart2, GitBranch, BookOpen,
+  LayoutDashboard, Clock, Rocket, TrendingUp, Clapperboard,
+} from 'lucide-react';
 import useStore from '../../store/index.js';
 import { GALLERY_ITEMS, applyBrandToContent } from '../../utils/galleryItems.js';
+
+const GALLERY_ICONS = {
+  Plane, Truck, Globe, Map, BarChart2, GitBranch, BookOpen,
+  LayoutDashboard, Clock, Rocket, TrendingUp, Clapperboard,
+};
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -146,6 +155,7 @@ export default function GalleryHome() {
 
 function GalleryCard({ item, creating, onUse }) {
   const isCreating = creating === item.id;
+  const IconComponent = GALLERY_ICONS[item.icon];
   return (
     <button
       className={`gallery-card${isCreating ? ' creating' : ''}`}
@@ -154,7 +164,9 @@ function GalleryCard({ item, creating, onUse }) {
       style={{ '--accent': item.accent, textAlign: 'left' }}
     >
       <div className="gallery-card-top">
-        <span className="gallery-card-icon">{item.icon}</span>
+        <span className="gallery-card-icon">
+          {IconComponent && <IconComponent size={28} color={item.accent} strokeWidth={1.75} />}
+        </span>
         <span className="gallery-card-category" style={{ color: item.accent }}>{item.category}</span>
       </div>
       <h4 className="gallery-card-title">{item.title}</h4>
