@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import useStore from '../../store/index.js';
 
 /** Extract the first Scene subclass name from Python source */
 function extractSceneName(code) {
@@ -7,9 +8,14 @@ function extractSceneName(code) {
 }
 
 export default function ManimPreview({ content }) {
-  const [status, setStatus]   = useState('idle'); // idle | loading | done | error | missing
-  const [output, setOutput]   = useState(null);   // { url } | null
+  const [status, setStatus]     = useState('idle'); // idle | loading | done | error | missing
+  const [output, setOutput]     = useState(null);   // { url } | null
   const [errorMsg, setErrorMsg] = useState('');
+  const [fixedCode, setFixedCode] = useState(null);
+
+  const activeFileId      = useStore(s => s.activeFileId);
+  const updateFileContent = useStore(s => s.updateFileContent);
+  const saveFile          = useStore(s => s.saveFile);
 
   const handleRender = useCallback(async () => {
     const className = extractSceneName(content || '');
@@ -22,6 +28,7 @@ export default function ManimPreview({ content }) {
     setStatus('loading');
     setOutput(null);
     setErrorMsg('');
+    setFixedCode(null);
 
     try {
       const res = await fetch('/api/manim/render', {
@@ -36,6 +43,7 @@ export default function ManimPreview({ content }) {
       } else if (data.ok) {
         setStatus('done');
         setOutput({ url: data.url });
+        if (data.autoFixed && data.fixedCode) setFixedCode(data.fixedCode);
       } else {
         setStatus('error');
         setErrorMsg(data.error || 'Render failed.');
@@ -45,6 +53,13 @@ export default function ManimPreview({ content }) {
       setErrorMsg(e.message);
     }
   }, [content]);
+
+  const handleApplyFix = useCallback(() => {
+    if (!fixedCode || !activeFileId) return;
+    updateFileContent(activeFileId, fixedCode);
+    saveFile(activeFileId);
+    setFixedCode(null);
+  }, [fixedCode, activeFileId, updateFileContent, saveFile]);
 
   const sceneName = extractSceneName(content || '');
 
@@ -112,6 +127,14 @@ export default function ManimPreview({ content }) {
 
         {status === 'done' && output && (
           <div className="manim-output">
+            {fixedCode && (
+              <div className="manim-autofixed-banner">
+                <span>⚡ Auto-fixed by AI</span>
+                <button className="manim-apply-fix-btn" onClick={handleApplyFix}>
+                  Apply fix to file
+                </button>
+              </div>
+            )}
             {output.url.endsWith('.gif') ? (
               <img src={output.url} alt="Manim animation" />
             ) : (

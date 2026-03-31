@@ -31,7 +31,7 @@ const FORMATS = {
   reveal:    [['html','HTML'],['pdf','PDF'],['source','Source (.reveal)']],
   excalidraw:[['source','Source (.excalidraw)']],        // editor has its own export UI
   drawio:    [['source','Source (.drawio)']],
-  manim:     [['source','Source (.py)']],
+  manim:     [['gif','GIF'],['source','Source (.py)']],
   notebook:  [['pdf','PDF'],['source','Source (.notebook)']],
   rslides:   [['pdf','PDF'],['pptx','PowerPoint'],['png','PNG (current slide)'],['source','Source (.rslides)']],
   mapvideo:  [['gif','GIF'],['source','Source (.mapvideo)']],

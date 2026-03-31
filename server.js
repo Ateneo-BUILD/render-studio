@@ -1036,6 +1036,46 @@ app.post('/api/connectors/:id/fetch', requireAuth, async (req, res) => {
   }
 });
 
+// ─── Manim AI repair helper ───────────────────────────────────────────────────
+async function repairManimWithAI(code, errorText) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return null;
+  const prompt = `You are a Manim Community Edition (v0.18+) expert.
+The following Python script failed to render with this error:
+
+ERROR:
+${String(errorText).slice(0, 2000)}
+
+SCRIPT:
+${String(code).slice(0, 8000)}
+
+Fix the script so it renders correctly on Manim CE ≥0.18.
+Common issues to check:
+  - Code() class: use code_string= (not code=), remove font= and line_spacing= kwargs, rename style="..." to formatter_style="..."
+  - Replace TransformMatchingTex / TransformMatchingShapes with ReplacementTransform
+  - Remove any unsupported kwargs mentioned in the error
+
+Return ONLY the corrected Python source code. No explanation. No markdown code fences.`;
+  try {
+    const r = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.05, maxOutputTokens: 8192 },
+        }),
+      }
+    );
+    const data = await r.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return text.replace(/^```(?:python)?\s*\n?/, '').replace(/\n?```\s*$/, '').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Manim render API ────────────────────────────────────────────────────────
 const MANIM_BIN = (() => {
   const candidates = [
@@ -1112,42 +1152,62 @@ app.post('/api/manim/render', manimLimiter, async (req, res) => {
 
   await fsp.writeFile(sceneFile, sanitized, 'utf-8');
 
-  try {
-    await execFileAsync(MANIM_BIN, [
-      'render', '-ql', '--format', 'gif',
-      '--media_dir', tmpDir,
-      sceneFile, className.trim(),
-    ], {
-      timeout: 120_000,
-      // Sandboxed: clean env prevents Python code from reading server secrets
-      env: { ...MANIM_SAFE_ENV, TMPDIR: tmpDir },
-      cwd: tmpDir,
-    });
+  const MANIM_ARGS = [
+    'render', '-ql', '--format', 'gif',
+    '--media_dir', tmpDir,
+    sceneFile, className.trim(),
+  ];
+  const MANIM_OPTS = { timeout: 120_000, env: { ...MANIM_SAFE_ENV, TMPDIR: tmpDir }, cwd: tmpDir };
 
-    const walk = async (dir) => {
-      const entries = await fsp.readdir(dir, { withFileTypes: true });
-      for (const e of entries) {
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) { const r = await walk(full); if (r) return r; }
-        else if (e.name.endsWith('.gif')) return full;
-      }
-      return null;
-    };
-    const gifPath = await walk(tmpDir);
-
-    if (!gifPath) {
-      await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-      return res.json({ ok: false, error: 'No output file found after render.' });
+  const walkForGif = async (dir) => {
+    const entries = await fsp.readdir(dir, { withFileTypes: true });
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { const r = await walkForGif(full); if (r) return r; }
+      else if (e.name.endsWith('.gif')) return full;
     }
+    return null;
+  };
 
-    const outFile = `${id}.gif`;
-    await fsp.copyFile(gifPath, path.join(MANIM_OUTPUT_DIR, outFile));
-    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-    res.json({ ok: true, url: `/api/manim/output/${outFile}` });
+  let gifPath = null;
+  let renderError = null;
+  let autoFixed = false;
+  let fixedCode = null;
+
+  // First attempt
+  try {
+    await execFileAsync(MANIM_BIN, MANIM_ARGS, MANIM_OPTS);
+    gifPath = await walkForGif(tmpDir);
   } catch (e) {
-    await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
-    res.json({ ok: false, error: e.stderr || e.message || 'Render failed' });
+    renderError = e.stderr || e.message || 'Render failed';
   }
+
+  // AI auto-repair: if first attempt failed and Gemini is configured, fix and retry once
+  if (renderError && process.env.GEMINI_API_KEY) {
+    try {
+      fixedCode = await repairManimWithAI(sanitized, renderError);
+      if (fixedCode) {
+        await fsp.writeFile(sceneFile, fixedCode, 'utf-8');
+        try {
+          await execFileAsync(MANIM_BIN, MANIM_ARGS, MANIM_OPTS);
+          gifPath = await walkForGif(tmpDir);
+          if (gifPath) { renderError = null; autoFixed = true; }
+        } catch (e2) {
+          renderError = e2.stderr || e2.message || 'AI repair also failed';
+        }
+      }
+    } catch { /* ignore AI errors, fall through to original error */ }
+  }
+
+  await fsp.rm(tmpDir, { recursive: true }).catch(() => {});
+
+  if (!gifPath) {
+    return res.json({ ok: false, error: renderError || 'No output file found after render.' });
+  }
+
+  const outFile = `${id}.gif`;
+  await fsp.copyFile(gifPath, path.join(MANIM_OUTPUT_DIR, outFile));
+  res.json({ ok: true, url: `/api/manim/output/${outFile}`, ...(autoFixed ? { autoFixed: true, fixedCode } : {}) });
 });
 
 app.get('/api/manim/output/:filename', (req, res) => {
