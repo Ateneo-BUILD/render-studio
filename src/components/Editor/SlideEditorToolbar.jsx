@@ -32,7 +32,7 @@ export default function SlideEditorToolbar({
         case 'text':
           obj = new fabric.Textbox('Double-click to edit', {
             left: 200, top: 200, width: 600,
-            fontSize: 48, fill: '#e2e8f0', fontFamily: 'Helvetica',
+            fontSize: 48, fill: '#e2e8f0', fontFamily: 'DM Sans',
           });
           break;
         case 'rect':

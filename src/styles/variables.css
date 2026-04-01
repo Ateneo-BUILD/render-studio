@@ -10,7 +10,8 @@
  *  - Better border opacity, tighter radius scale
  */
 
-@import url('https://fonts.bunny.net/css?family=dm-sans:400,500,600,700&display=swap');
+/* UI font + full editorial/content font palette */
+@import url('https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|inter:400,500,600,700|montserrat:400,500,600,700,800|outfit:400,500,600,700|space-grotesk:400,500,600,700|poppins:400,500,600,700|nunito:400,500,600,700,800|raleway:400,500,600,700|oswald:400,500,600,700|playfair-display:400,500,600,700|lora:400,500,600,700|merriweather:400,700|jetbrains-mono:400,500,700&display=swap');
 
 :root {
   /* Brand */

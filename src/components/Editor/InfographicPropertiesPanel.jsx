@@ -472,6 +472,30 @@ export default function InfographicPropertiesPanel({ doc, selectedElement, onUpd
                         value={el.data.content || ''}
                         onChange={e => updateData({ content: e.target.value })} />
             </Field>
+            <Field label="Font">
+              <select className="ig-prop-input" value={el.data.fontFamily || 'DM Sans'}
+                      onChange={e => updateData({ fontFamily: e.target.value })}>
+                <optgroup label="Sans-serif">
+                  <option value="DM Sans">DM Sans</option>
+                  <option value="Inter">Inter</option>
+                  <option value="Outfit">Outfit</option>
+                  <option value="Montserrat">Montserrat</option>
+                  <option value="Space Grotesk">Space Grotesk</option>
+                  <option value="Poppins">Poppins</option>
+                  <option value="Nunito">Nunito</option>
+                  <option value="Raleway">Raleway</option>
+                  <option value="Oswald">Oswald</option>
+                </optgroup>
+                <optgroup label="Serif">
+                  <option value="Playfair Display">Playfair Display</option>
+                  <option value="Lora">Lora</option>
+                  <option value="Merriweather">Merriweather</option>
+                </optgroup>
+                <optgroup label="Monospace">
+                  <option value="JetBrains Mono">JetBrains Mono</option>
+                </optgroup>
+              </select>
+            </Field>
             <Field label="Font size">
               <TextInput type="number" value={el.data.fontSize || 24} min={8} max={120}
                          onChange={v => updateData({ fontSize: v })} />

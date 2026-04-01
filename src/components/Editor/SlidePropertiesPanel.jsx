@@ -161,12 +161,25 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
               <div className="slides-prop-label">Text</div>
               <PropRow label="Font">
                 <select className="slides-prop-input" value={props.fontFamily} onChange={e => updateProp('fontFamily', e.target.value)}>
-                  <option value="Helvetica">Helvetica</option>
-                  <option value="Arial">Arial</option>
-                  <option value="Georgia">Georgia</option>
-                  <option value="Times New Roman">Times New Roman</option>
-                  <option value="Courier New">Courier New</option>
-                  <option value="Verdana">Verdana</option>
+                  <optgroup label="Sans-serif">
+                    <option value="DM Sans">DM Sans</option>
+                    <option value="Inter">Inter</option>
+                    <option value="Outfit">Outfit</option>
+                    <option value="Montserrat">Montserrat</option>
+                    <option value="Space Grotesk">Space Grotesk</option>
+                    <option value="Poppins">Poppins</option>
+                    <option value="Nunito">Nunito</option>
+                    <option value="Raleway">Raleway</option>
+                    <option value="Oswald">Oswald</option>
+                  </optgroup>
+                  <optgroup label="Serif">
+                    <option value="Playfair Display">Playfair Display</option>
+                    <option value="Lora">Lora</option>
+                    <option value="Merriweather">Merriweather</option>
+                  </optgroup>
+                  <optgroup label="Monospace">
+                    <option value="JetBrains Mono">JetBrains Mono</option>
+                  </optgroup>
                 </select>
               </PropRow>
               <PropRow label="Size">
