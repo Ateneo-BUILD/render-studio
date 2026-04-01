@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2 } from 'lucide-react';
+import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ShareDialog from '../Share/ShareDialog.jsx';
@@ -31,6 +31,11 @@ export default function Topbar() {
   const activeProject = projects.find((p) => p.id === activeProjectId);
   const activeFile = openFiles.find((f) => f.id === activeFileId);
   const isDirty = activeFile?.isDirty;
+
+  const activeExt = activeFile?.name?.split('.').pop()?.toLowerCase();
+  const isRenderable = ['manim', 'mapvideo'].includes(activeExt);
+  const isExportable = ['md', 'mermaid', 'chart', 'qr', 'timeline', 'reveal', 'rslides', 'notebook', 'lottie', 'infographic'].includes(activeExt);
+  const showExportBtn = activeFile && (isRenderable || isExportable);
 
   const loadImageStatus = useCallback(async () => {
     try {
@@ -112,6 +117,20 @@ export default function Topbar() {
         >
           <Save size={13} />
           Save
+        </button>
+      )}
+
+      {showExportBtn && (
+        <button
+          className={`topbar-btn${isRenderable ? ' render' : ''}`}
+          onClick={() => setRightPanelMode('preview')}
+          title={isRenderable ? 'Open render panel' : 'Open export panel'}
+        >
+          {isRenderable
+            ? <Play size={12} fill="currentColor" />
+            : <Download size={12} />
+          }
+          {isRenderable ? 'Render' : 'Export'}
         </button>
       )}
 

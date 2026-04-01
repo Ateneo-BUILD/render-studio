@@ -232,7 +232,12 @@ export default function PreviewPanel() {
 
         ) : isRslides ? (
           <div style={{ color: 'var(--color-dim)', fontSize: '12px', paddingTop: '20px', textAlign: 'center' }}>
-            Editing in the slide canvas on the left.
+            Editing in the slide canvas on the left.<br />Use the export menu above to download as PDF, PowerPoint, or PNG.
+          </div>
+
+        ) : ext === 'infographic' ? (
+          <div style={{ color: 'var(--color-dim)', fontSize: '12px', paddingTop: '20px', textAlign: 'center', lineHeight: 1.6 }}>
+            Editing in the canvas on the left.<br />Use the export menu above to download as PNG.
           </div>
 
         ) : isExcalidraw ? (

@@ -111,7 +111,7 @@ export default function EditorArea() {
         {!activeFile ? (
           <GalleryHome />
         ) : (
-          <EditorFor file={activeFile} />
+          <EditorFor key={activeFile.id} file={activeFile} />
         )}
       </div>
     </div>

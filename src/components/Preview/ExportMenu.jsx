@@ -31,10 +31,11 @@ const FORMATS = {
   reveal:    [['html','HTML'],['pdf','PDF'],['source','Source (.reveal)']],
   excalidraw:[['source','Source (.excalidraw)']],        // editor has its own export UI
   drawio:    [['source','Source (.drawio)']],
-  manim:     [['gif','GIF'],['source','Source (.py)']],
-  notebook:  [['pdf','PDF'],['source','Source (.notebook)']],
-  rslides:   [['pdf','PDF'],['pptx','PowerPoint'],['png','PNG (current slide)'],['source','Source (.rslides)']],
-  mapvideo:  [['gif','GIF'],['source','Source (.mapvideo)']],
+  manim:        [['gif','GIF'],['source','Source (.py)']],
+  notebook:     [['pdf','PDF'],['source','Source (.notebook)']],
+  rslides:      [['pdf','PDF'],['pptx','PowerPoint'],['png','PNG (current slide)'],['source','Source (.rslides)']],
+  mapvideo:     [['gif','GIF'],['source','Source (.mapvideo)']],
+  infographic:  [['png','PNG'],['source','Source (.infographic)']],
 };
 
 // ── Print CSS for SVG-based types ─────────────────────────────────────────────
@@ -500,6 +501,14 @@ export default function ExportMenu({ ext, content, filename, projectId }) {
               }
             } catch (e) {
               alert('Could not render slide: ' + e.message);
+            }
+          } else if (ext === 'infographic') {
+            const el = document.querySelector('.infographic-canvas');
+            if (el) {
+              const blob = await domToPngBlob(el, 2);
+              downloadBlob(blob, `${baseName}.png`);
+            } else {
+              alert('Infographic canvas not found — make sure the file is open in the editor.');
             }
           } else {
             const svgEl = getPreviewSvg();
