@@ -51,8 +51,23 @@ const SlideCanvas = forwardRef(function SlideCanvas(
           }
         });
         // ── PPTX import: shrink-to-fit + vertical center using real font metrics ──
-        // Wait for web fonts to load so calcTextHeight() uses correct metrics
-        await document.fonts.ready;
+        // Force-load every font family used by imported textboxes BEFORE measuring.
+        // document.fonts.ready alone resolves instantly if no font request is pending,
+        // which means calcTextHeight() would silently use fallback metrics.
+        const pptxFonts = new Set();
+        objects.forEach((obj, i) => {
+          if (json.objects[i]?._shapeHeight && obj.fontFamily) {
+            pptxFonts.add(obj.fontFamily);
+          }
+        });
+        if (pptxFonts.size > 0) {
+          await Promise.all(
+            [...pptxFonts].flatMap((f) => [
+              document.fonts.load(`16px "${f}"`),
+              document.fonts.load(`bold 16px "${f}"`),
+            ]),
+          );
+        }
         objects.forEach((obj, i) => {
           const jObj = json.objects[i];
           if (!jObj || obj.type !== 'Textbox' || !jObj._shapeHeight) return;
