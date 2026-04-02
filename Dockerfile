@@ -36,15 +36,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Manim in an isolated virtualenv
+# Install Manim + PPTX extractor deps in an isolated virtualenv
 RUN python3 -m venv /opt/manim \
-    && /opt/manim/bin/pip install --no-cache-dir "manim>=0.18.0" pandas matplotlib scipy
+    && /opt/manim/bin/pip install --no-cache-dir "manim>=0.18.0" pandas matplotlib scipy \
+       python-pptx Pillow
 
 # Copy the built application
 WORKDIR /app
 COPY --from=frontend /app/node_modules ./node_modules
 COPY --from=frontend /app/dist ./dist
-COPY package.json server.js driveStorage.js ./
+COPY package.json server.js driveStorage.js pptx_extractor.py ./
 COPY maps/ ./maps/
 
 ENV NODE_ENV=production

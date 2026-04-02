@@ -1459,6 +1459,55 @@ app.get('/api/manim/output/:filename', (req, res) => {
   });
 }
 
+// ─── PPTX Import — convert uploaded .pptx to .rslides JSON ──────────────
+{
+  const multer = (await import('multer')).default;
+  const pptxUpload = multer({
+    storage: multer.memoryStorage(),
+    limits:  { fileSize: 50 * 1024 * 1024, files: 1 },
+    fileFilter: (_req, file, cb) => {
+      const ok = /pptx/i.test(file.originalname)
+        || file.mimetype === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        || file.mimetype === 'application/octet-stream';
+      cb(null, ok);
+    },
+  });
+
+  const PPTX_BIN   = '/opt/manim/bin/python3';
+  const PPTX_SCRIPT = path.join(__dirname, 'pptx_extractor.py');
+
+  app.post('/api/import/pptx', pptxUpload.single('file'), async (req, res) => {
+    if (!req.file) return res.status(400).json({ error: 'No .pptx file uploaded' });
+
+    const tmpFile = path.join(os.tmpdir(), `rs-pptx-${randomUUID()}.pptx`);
+    try {
+      await fsp.writeFile(tmpFile, req.file.buffer);
+
+      const result = await new Promise((resolve, reject) => {
+        const child = execFile(
+          PPTX_BIN, [PPTX_SCRIPT, tmpFile],
+          { maxBuffer: 100 * 1024 * 1024, timeout: 30_000 },
+          (err, stdout, stderr) => {
+            if (err) return reject(new Error(stderr || err.message));
+            try {
+              resolve(JSON.parse(stdout));
+            } catch {
+              reject(new Error('Extractor returned invalid JSON'));
+            }
+          }
+        );
+      });
+
+      if (result.error) return res.status(422).json({ error: result.error });
+      res.json(result);
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    } finally {
+      fsp.unlink(tmpFile).catch(() => {});
+    }
+  });
+}
+
 // ─── Map Video — serve SVG map files to frontend ─────────────────────────
 app.get('/api/mapvideo/map/:name', (req, res) => {
   const name = req.params.name.replace(/[^a-z0-9_-]/gi, '');

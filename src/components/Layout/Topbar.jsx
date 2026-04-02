@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play } from 'lucide-react';
+import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play, FileInput } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ShareDialog from '../Share/ShareDialog.jsx';
@@ -18,6 +18,8 @@ export default function Topbar() {
   const user = useStore((s) => s.user);
   const storeLogout = useStore((s) => s.logout);
 
+  const createFile = useStore((s) => s.createFile);
+
   const [shareOpen, setShareOpen] = useState(false);
   const [imagesOpen, setImagesOpen] = useState(false);
   const [imageStatus, setImageStatus] = useState({ configured: false, provider: 'gemini', model: '' });
@@ -25,6 +27,10 @@ export default function Topbar() {
   const [migrateOpen, setMigrateOpen] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [migrateResults, setMigrateResults] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importStatus, setImportStatus] = useState('idle'); // idle | loading | error
+  const [importError, setImportError] = useState('');
+  const importFileRef = useRef(null);
 
   const userMenuRef = useRef(null);
 
@@ -77,6 +83,43 @@ export default function Topbar() {
   const goHome = useCallback(() => {
     useStore.setState({ activeProjectId: null, activeFileId: null, projectFiles: [] });
   }, []);
+
+  const handleImportFile = useCallback(async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeProjectId) return;
+
+    setImportStatus('loading');
+    setImportError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/import/pptx', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `Server error ${res.status}`);
+      }
+
+      // Derive a .rslides filename from the uploaded file name
+      const baseName = file.name.replace(/\.pptx$/i, '');
+      const rsName   = `${baseName}.rslides`;
+
+      await createFile(activeProjectId, rsName, JSON.stringify(data, null, 2) + '\n');
+      setImportOpen(false);
+      setImportStatus('idle');
+    } catch (err) {
+      setImportError(err.message);
+      setImportStatus('error');
+    }
+
+    // Reset file input so the same file can be re-selected if needed
+    if (importFileRef.current) importFileRef.current.value = '';
+  }, [activeProjectId, createFile]);
 
   return (
     <header className="topbar">
@@ -131,6 +174,17 @@ export default function Topbar() {
             : <Download size={12} />
           }
           {isRenderable ? 'Render' : 'Export'}
+        </button>
+      )}
+
+      {activeProject && (
+        <button
+          className="topbar-btn"
+          onClick={() => { setImportOpen(true); setImportStatus('idle'); setImportError(''); }}
+          title="Import a .pptx file as an editable slide deck"
+        >
+          <FileInput size={13} />
+          Import
         </button>
       )}
 
@@ -209,6 +263,73 @@ export default function Topbar() {
             </div>
           )}
         </div>
+      )}
+
+      {/* PPTX Import dialog */}
+      {importOpen && (
+        <Dialog
+          title="Import PowerPoint"
+          onClose={() => { setImportOpen(false); setImportStatus('idle'); setImportError(''); }}
+          footer={(
+            <button
+              className="topbar-btn"
+              onClick={() => { setImportOpen(false); setImportStatus('idle'); setImportError(''); }}
+            >
+              Close
+            </button>
+          )}
+        >
+          <div style={{ display: 'grid', gap: '16px', minWidth: '380px', maxWidth: '460px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--color-muted)', margin: 0, lineHeight: 1.55 }}>
+              Upload a <code>.pptx</code> file to import it as an editable slide deck.
+              Text, shapes, images, and layout are preserved at ~65% fidelity. Animations and complex fills are stripped.
+            </p>
+
+            {importStatus !== 'loading' && (
+              <label
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                  gap: 8, padding: '28px 20px', border: '2px dashed var(--color-border)',
+                  borderRadius: 'var(--r-md)', cursor: 'pointer',
+                  background: 'var(--color-surface)', transition: 'border-color 0.15s',
+                }}
+                onDragOver={e => e.preventDefault()}
+                onDrop={e => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f && /\.pptx$/i.test(f.name)) {
+                    handleImportFile({ target: { files: [f] } });
+                  }
+                }}
+              >
+                <FileInput size={28} strokeWidth={1.4} style={{ color: 'var(--color-dim)' }} />
+                <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+                  Click to choose or drop a <strong>.pptx</strong> file
+                </span>
+                <input
+                  ref={importFileRef}
+                  type="file"
+                  accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                  style={{ display: 'none' }}
+                  onChange={handleImportFile}
+                />
+              </label>
+            )}
+
+            {importStatus === 'loading' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '20px 0', color: 'var(--color-muted)', fontSize: 13 }}>
+                <span style={{ animation: 'spin 1s linear infinite', display: 'inline-block' }}>⟳</span>
+                Converting… this takes a few seconds
+              </div>
+            )}
+
+            {importStatus === 'error' && (
+              <div style={{ fontSize: 12, color: 'var(--color-danger)', background: 'var(--color-danger-soft)', padding: '10px 12px', borderRadius: 'var(--r-sm)' }}>
+                {importError}
+              </div>
+            )}
+          </div>
+        </Dialog>
       )}
 
       {/* Share dialog */}
