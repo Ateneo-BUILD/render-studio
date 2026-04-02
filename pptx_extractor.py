@@ -401,13 +401,13 @@ def shape_to_objects(shape, sx, sy):
             if text.strip():
                 props = dominant_run_props(tf)
 
-                # Font size: EMU → target pixels, scaled to 0.75× to
-                # compensate for Calibri→Inter substitution (Inter is
-                # wider, causing more line wraps and overflow).
+                # Font size: EMU → target pixels, scaled to 0.65× to
+                # compensate for Calibri→Inter width difference and
+                # match how Google Slides renders in its editor view.
                 if props['font_size_emu']:
-                    font_px = max(8, round(props['font_size_emu'] * sy * 0.75))
+                    font_px = max(8, round(props['font_size_emu'] * sy * 0.65))
                 else:
-                    font_px = 48 if _is_title_placeholder(shape) else 21
+                    font_px = 42 if _is_title_placeholder(shape) else 18
 
                 # Text colour: default depends on background brightness
                 text_color = props['text_color']
@@ -436,6 +436,7 @@ def shape_to_objects(shape, sx, sy):
                     'fontFamily': props['font_family'],
                     'fill':       text_color,
                     'textAlign':  props['text_align'],
+                    'lineHeight': 1.05,
                 }
                 results.append(txt)
         except Exception:
