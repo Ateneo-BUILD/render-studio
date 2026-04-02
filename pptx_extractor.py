@@ -35,7 +35,7 @@ except ImportError as e:
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 TARGET_WIDTH = 1920
-V_SCALE = 0.65   # vertical compression for Calibri→Inter substitution
+V_SCALE = 0.72   # vertical compression for Calibri→Inter substitution
 
 # Maps PPTX font names (lowercase) → loaded Render Studio web fonts
 FONT_MAP = {
