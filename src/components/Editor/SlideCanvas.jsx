@@ -50,46 +50,43 @@ const SlideCanvas = forwardRef(function SlideCanvas(
             if (jsonObj.enterAnimation) objects[i].enterAnimation = jsonObj.enterAnimation;
           }
         });
-        // ── PPTX import: shrink-to-fit + vertical center using real font metrics ──
-        // Force-load every font family used by imported textboxes BEFORE measuring.
-        // document.fonts.ready alone resolves instantly if no font request is pending,
-        // which means calcTextHeight() would silently use fallback metrics.
-        const pptxFonts = new Set();
-        objects.forEach((obj, i) => {
-          if (json.objects[i]?._shapeHeight && obj.fontFamily) {
-            pptxFonts.add(obj.fontFamily);
-          }
-        });
-        if (pptxFonts.size > 0) {
-          await Promise.all(
-            [...pptxFonts].flatMap((f) => [
-              document.fonts.load(`16px "${f}"`),
-              document.fonts.load(`bold 16px "${f}"`),
-            ]),
-          );
+        // ── PPTX import: shrink-to-fit + vertical center ──
+        // Defer to after first render so web fonts are loaded and
+        // calcTextHeight() uses real metrics, not fallback fonts.
+        const hasPptxLayout = json.objects.some((o) => o._shapeHeight);
+        if (hasPptxLayout) {
+          const jsonSnapshot = json.objects.map((o) => ({
+            _shapeHeight: o._shapeHeight,
+            _shapeTop: o._shapeTop,
+            _anchor: o._anchor,
+          }));
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              const objs = c.getObjects();
+              objs.forEach((obj, i) => {
+                const meta = jsonSnapshot[i];
+                if (!meta?._shapeHeight || obj.type !== 'Textbox') return;
+                const shapeH = meta._shapeHeight;
+                const shapeTop = meta._shapeTop ?? obj.top;
+                const anchor = meta._anchor ?? 't';
+                obj.initDimensions();
+                let attempts = 0;
+                while (obj.calcTextHeight() > shapeH && obj.fontSize > 8 && attempts < 50) {
+                  obj.set('fontSize', obj.fontSize - 1);
+                  obj.initDimensions();
+                  attempts++;
+                }
+                if (anchor === 'ctr') {
+                  const renderedH = obj.calcTextHeight();
+                  if (renderedH < shapeH) {
+                    obj.set('top', shapeTop + (shapeH - renderedH) / 2);
+                  }
+                }
+              });
+              c.renderAll();
+            }, 300);
+          });
         }
-        objects.forEach((obj, i) => {
-          const jObj = json.objects[i];
-          if (!jObj || obj.type !== 'Textbox' || !jObj._shapeHeight) return;
-          const shapeH = jObj._shapeHeight;
-          const shapeTop = jObj._shapeTop ?? obj.top;
-          const anchor = jObj._anchor ?? 't';
-          // Shrink font until text fits within the original shape height
-          obj.initDimensions();
-          let attempts = 0;
-          while (obj.calcTextHeight() > shapeH && obj.fontSize > 8 && attempts < 40) {
-            obj.set('fontSize', obj.fontSize - 1);
-            obj.initDimensions();
-            attempts++;
-          }
-          // Vertically center for anchor='ctr'
-          if (anchor === 'ctr') {
-            const renderedH = obj.calcTextHeight();
-            if (renderedH < shapeH) {
-              obj.set('top', shapeTop + (shapeH - renderedH) / 2);
-            }
-          }
-        });
       } else {
         c.clear();
       }
