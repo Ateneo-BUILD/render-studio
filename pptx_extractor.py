@@ -414,7 +414,7 @@ def shape_to_objects(shape, sx, sy):
                 if not text_color:
                     text_color = _default_text_color(fill_color)
 
-                # ── Text layout: insets + vertical centering ───────────────
+                # ── Text layout: insets + shrink-to-fit + vertical centering ──
                 bp = get_bodyPr_props(tf)
 
                 # Horizontal insets → shrink textbox left/width
@@ -426,22 +426,34 @@ def shape_to_objects(shape, sx, sy):
                 txt_x = x + lIns_px
                 txt_w = max(1, w - lIns_px - rIns_px)
 
-                # Estimate visual line count (heuristic; 0.55 = avg char
-                # width as fraction of font size for Inter/sans-serif).
-                paras = [p for p in text.split('\n') if p.strip()]
-                if not paras:
-                    paras = ['x']
-                chars_per_line = max(1, txt_w / max(1, font_px * 0.55))
-                n_visual = sum(
-                    max(1, math.ceil(len(p) / chars_per_line))
-                    for p in paras
-                )
+                # Estimate visual line count (0.55 = avg char width as a
+                # fraction of font size for Inter/sans-serif).
+                paras = [p for p in text.split('\n') if p.strip()] or ['x']
+                def _count_lines(fp):
+                    cpl = max(1.0, txt_w / max(1.0, fp * 0.55))
+                    return sum(max(1, math.ceil(len(p) / cpl)) for p in paras)
 
-                line_h_px    = font_px * 1.16
-                est_text_h   = n_visual * line_h_px
-                eff_inner_h  = max(1, h - tIns_px - bIns_px)
+                n_visual   = _count_lines(font_px)
+                est_text_h = n_visual * font_px * 1.16
 
-                # Apply vertical centering for anchor='ctr' when text fits
+                # Shrink-to-fit: if estimated text height exceeds the shape
+                # height, binary-search for the largest font that fits.
+                # Uses full shape height (h), not the inset-reduced height,
+                # so tight headings that nearly fill their box aren't shrunk.
+                if est_text_h > h * 0.98:
+                    lo, hi = 8.0, float(font_px)
+                    for _ in range(10):
+                        mid = (lo + hi) / 2.0
+                        if _count_lines(mid) * mid * 1.16 <= h:
+                            lo = mid
+                        else:
+                            hi = mid
+                    font_px    = max(8, int(lo))  # floor to guarantee fit
+                    n_visual   = _count_lines(font_px)
+                    est_text_h = n_visual * font_px * 1.16
+
+                # Vertical centering for anchor='ctr'
+                eff_inner_h = max(1, h - tIns_px - bIns_px)
                 if bp['anchor'] == 'ctr' and est_text_h < eff_inner_h:
                     txt_y = round(y + tIns_px + (eff_inner_h - est_text_h) / 2)
                 else:
@@ -458,16 +470,6 @@ def shape_to_objects(shape, sx, sy):
                     'fontFamily': props['font_family'],
                     'fill':       text_color,
                     'textAlign':  props['text_align'],
-                    # Clip overflowing text to original shape bounds —
-                    # matches PPTX rendering where text boxes don't expand.
-                    'clipPath': {
-                        'type':               'Rect',
-                        'left':               x,
-                        'top':                y,
-                        'width':              w,
-                        'height':             h,
-                        'absolutePositioned': True,
-                    },
                 }
                 results.append(txt)
         except Exception:

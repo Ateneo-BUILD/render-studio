@@ -26,9 +26,10 @@ https://render-studio-production.up.railway.app/
 - Slide bg color is on `slide.background.fill` — same `get_fill_color` path as shapes.
 
 ### Fabric.js Textbox positioning
-- **All text boxes clip to shape bounds** using `clipPath: { absolutePositioned: true, ... }` — matches PPTX behavior where text boxes don't auto-expand, overflow is hidden.
-- **Vertical centering**: for `anchor='ctr'`, estimate visual lines via char count heuristic (`txt_w / (font_px * 0.55)`). If estimated text height < inner shape height, apply `top += (inner_h - text_h) / 2`.
-- **Insets**: read `lIns`/`tIns` from `<a:bodyPr>`. Defaults (ECMA-376): `lIns=91440`, `rIns=91440`, `tIns=45720`, `bIns=45720` EMU. Adjust textbox `left`/`width`/`top` accordingly.
+- **DO NOT use `clipPath` on Textbox** — Fabric.js v6 `absolutePositioned` clipPath does not reliably clip Textbox overflow in practice.
+- **Shrink-to-fit**: if estimated text height > shape height, binary-search for the largest font_px where `lines * font_px * 1.16 ≤ h`. Use `int(lo)` not `round(lo)` at the end — rounding up can overshoot by 1px.
+- **Vertical centering**: for `anchor='ctr'`, estimate visual lines via char count heuristic (`txt_w / (font_px * 0.55)`). If estimated text height < inner shape height (after insets), apply `top += (inner_h - text_h) / 2`.
+- **Insets**: read `lIns`/`tIns` from `<a:bodyPr>`. Defaults (ECMA-376): `lIns=91440`, `rIns=91440`, `tIns=45720`, `bIns=45720` EMU. Adjust textbox `left`/`width`/`top` accordingly. Use full shape height `h` (not inset-reduced) for the overflow threshold so tight headings aren't incorrectly shrunk.
 - **Font size formula**: `font_px = round(font_size_emu * sy)` where `sy = target_h / slide_h_emu`. Correct for 1920×1080 canvas (192 DPI equivalent).
 
 ## Maps
