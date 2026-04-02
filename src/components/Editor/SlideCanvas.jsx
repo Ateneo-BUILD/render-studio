@@ -51,6 +51,8 @@ const SlideCanvas = forwardRef(function SlideCanvas(
           }
         });
         // ── PPTX import: shrink-to-fit + vertical center using real font metrics ──
+        // Wait for web fonts to load so calcTextHeight() uses correct metrics
+        await document.fonts.ready;
         objects.forEach((obj, i) => {
           const jObj = json.objects[i];
           if (!jObj || obj.type !== 'Textbox' || !jObj._shapeHeight) return;
@@ -58,9 +60,11 @@ const SlideCanvas = forwardRef(function SlideCanvas(
           const shapeTop = jObj._shapeTop ?? obj.top;
           const anchor = jObj._anchor ?? 't';
           // Shrink font until text fits within the original shape height
+          obj.initDimensions();
           let attempts = 0;
-          while (obj.calcTextHeight() > shapeH && obj.fontSize > 8 && attempts < 20) {
+          while (obj.calcTextHeight() > shapeH && obj.fontSize > 8 && attempts < 40) {
             obj.set('fontSize', obj.fontSize - 1);
+            obj.initDimensions();
             attempts++;
           }
           // Vertically center for anchor='ctr'
