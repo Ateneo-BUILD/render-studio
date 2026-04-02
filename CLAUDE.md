@@ -25,11 +25,11 @@ https://render-studio-production.up.railway.app/
 - Nearly all shapes use `anchor='ctr'` (vertical text centering) and `fill.type=BACKGROUND` (transparent, inherits slide bg).
 - Slide bg color is on `slide.background.fill` — same `get_fill_color` path as shapes.
 
-### Fabric.js Textbox positioning
-- **DO NOT use `clipPath` on Textbox** — Fabric.js v6 `absolutePositioned` clipPath does not reliably clip Textbox overflow in practice.
-- **Shrink-to-fit**: if estimated text height > shape height, binary-search for the largest font_px where `lines * font_px * 1.16 ≤ h`. Use `int(lo)` not `round(lo)` at the end — rounding up can overshoot by 1px.
-- **Vertical centering**: for `anchor='ctr'`, estimate visual lines via char count heuristic (`txt_w / (font_px * 0.55)`). If estimated text height < inner shape height (after insets), apply `top += (inner_h - text_h) / 2`.
-- **Insets**: read `lIns`/`tIns` from `<a:bodyPr>`. Defaults (ECMA-376): `lIns=91440`, `rIns=91440`, `tIns=45720`, `bIns=45720` EMU. Adjust textbox `left`/`width`/`top` accordingly. Use full shape height `h` (not inset-reduced) for the overflow threshold so tight headings aren't incorrectly shrunk.
+### Fabric.js Textbox positioning — DO NOT estimate font metrics in Python
+- **Shrink-to-fit and vertical centering happen in SlideCanvas.jsx**, not in Python. The extractor passes `_shapeHeight`, `_shapeTop`, `_anchor` as data on each Textbox. After `loadFromJSON`, SlideCanvas iterates Textboxes and calls `obj.calcTextHeight()` (real browser font metrics) to shrink `fontSize` until the text fits, then centers for `anchor='ctr'`.
+- **DO NOT add Python-side char-width heuristics** — these overfit to one font/presentation and cannot generalize. Fabric.js `calcTextHeight()` uses actual loaded fonts and is always correct.
+- **DO NOT use `clipPath` on Textbox** — Fabric.js v6 `absolutePositioned` clipPath does not reliably clip Textbox overflow.
+- **Insets**: read `lIns`/`tIns` from `<a:bodyPr>`. Defaults (ECMA-376): `lIns=91440`, `rIns=91440`, `tIns=45720`, `bIns=45720` EMU. Applied in Python to `left`/`width`/`top`.
 - **Font size formula**: `font_px = round(font_size_emu * sy)` where `sy = target_h / slide_h_emu`. Correct for 1920×1080 canvas (192 DPI equivalent).
 
 ## Maps
