@@ -35,6 +35,7 @@ except ImportError as e:
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 TARGET_WIDTH = 1920
+V_SCALE = 0.65   # vertical compression for Calibri→Inter substitution
 
 # Maps PPTX font names (lowercase) → loaded Render Studio web fonts
 FONT_MAP = {
@@ -260,10 +261,12 @@ def get_bodyPr_props(text_frame) -> dict:
 
 # ── Shape → Fabric objects ────────────────────────────────────────────────────
 
-def shape_to_objects(shape, sx, sy):
+def shape_to_objects(shape, sx, sy, target_h):
     """
     Convert a single PPTX shape to a list of Fabric.js-compatible dicts.
     sx / sy are EMU→pixel scale factors for x and y axes.
+    Vertical dimensions (y, h, fonts) are compressed by V_SCALE and
+    centred on the slide to close gaps from font substitution.
     Returns [] for unsupported shapes.
     """
     results = []
@@ -272,16 +275,12 @@ def shape_to_objects(shape, sx, sy):
     if shape.width <= 0 or shape.height <= 0:
         return results
 
-    x = scale(shape.left, 1/sx, 1)   # = round(shape.left * sx)
-    y = scale(shape.top,  1/sy, 1)
-    w = max(1, scale(shape.width,  1/sx, 1))
-    h = max(1, scale(shape.height, 1/sy, 1))
+    y_offset = round(target_h * (1 - V_SCALE) / 2)
 
-    # Shorthand so we don't repeat above
-    x = round(shape.left  * sx)
-    y = round(shape.top   * sy)
+    x = round(shape.left   * sx)
+    y = round(shape.top    * sy * V_SCALE) + y_offset
     w = max(1, round(shape.width  * sx))
-    h = max(1, round(shape.height * sy))
+    h = max(1, round(shape.height * sy * V_SCALE))
 
     shape_type = shape.shape_type
 
@@ -401,11 +400,9 @@ def shape_to_objects(shape, sx, sy):
             if text.strip():
                 props = dominant_run_props(tf)
 
-                # Font size: EMU → target pixels, scaled to 0.65× to
-                # compensate for Calibri→Inter width difference and
-                # match how Google Slides renders in its editor view.
+                # Font size: EMU → pixels, compressed by V_SCALE
                 if props['font_size_emu']:
-                    font_px = max(8, round(props['font_size_emu'] * sy * 0.65))
+                    font_px = max(8, round(props['font_size_emu'] * sy * V_SCALE))
                 else:
                     font_px = 42 if _is_title_placeholder(shape) else 18
 
@@ -419,7 +416,7 @@ def shape_to_objects(shape, sx, sy):
 
                 lIns_px = round(bp['lIns'] * sx)
                 rIns_px = round(bp['rIns'] * sx)
-                tIns_px = round(bp['tIns'] * sy)
+                tIns_px = round(bp['tIns'] * sy * V_SCALE)
 
                 txt_x = x + lIns_px
                 txt_w = max(1, w - lIns_px - rIns_px)
@@ -500,7 +497,7 @@ def pptx_to_rslides(pptx_path: str) -> dict:
             except Exception:
                 pass
             try:
-                objs = shape_to_objects(shape, sx, sy)
+                objs = shape_to_objects(shape, sx, sy, target_h)
                 objects.extend(objs)
             except Exception:
                 pass  # never crash on a single bad shape
