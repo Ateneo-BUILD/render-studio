@@ -96,7 +96,13 @@ def map_font(name: str) -> str:
 # ── Color helpers ─────────────────────────────────────────────────────────────
 
 def rgb_to_hex(rgb) -> str:
-    return f'#{rgb.red:02x}{rgb.green:02x}{rgb.blue:02x}'
+    # python-pptx >= 1.0: RGBColor is a tuple; str(rgb) gives 'RRGGBB' (no #)
+    s = str(rgb)
+    if len(s) == 6:
+        return f'#{s.lower()}'
+    # Fallback: unpack as tuple
+    r, g, b = rgb
+    return f'#{r:02x}{g:02x}{b:02x}'
 
 def resolve_color(color_obj, default=None):
     """Try to get an RGB hex from a python-pptx color object."""
@@ -115,11 +121,12 @@ def resolve_color(color_obj, default=None):
 def get_fill_color(fill, default=None):
     """Get hex fill color from a FillFormat, SOLID fills only."""
     try:
-        from pptx.enum.dml import MSO_THEME_COLOR
-        from pptx.dml.color import CT_SolidColorFillProperties
         if fill.type is None:
             return default
-        # fgColor accessible via fore_color
+        # BACKGROUND (5) = inherits slide bg; fore_color raises on this type
+        from pptx.enum.dml import MSO_FILL
+        if fill.type == MSO_FILL.BACKGROUND:
+            return default
         return resolve_color(fill.fore_color, default)
     except Exception:
         return default
@@ -452,6 +459,13 @@ def pptx_to_rslides(pptx_path: str) -> dict:
         objects = []
 
         for shape in slide.shapes:
+            # Skip shapes whose top edge is at or below the slide boundary
+            # (Google Slides sometimes exports footer shapes outside the canvas)
+            try:
+                if shape.top >= slide_h_emu:
+                    continue
+            except Exception:
+                pass
             try:
                 objs = shape_to_objects(shape, sx, sy)
                 objects.extend(objs)
