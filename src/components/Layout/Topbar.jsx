@@ -286,7 +286,7 @@ export default function Topbar() {
           <div style={{ display: 'grid', gap: '16px', minWidth: '380px', maxWidth: '460px' }}>
             <p style={{ fontSize: '13px', color: 'var(--color-muted)', margin: 0, lineHeight: 1.55 }}>
               Upload a <code>.pptx</code> file to import it as an editable slide deck.
-              Text, shapes, images, and layout are preserved at ~65% fidelity. Animations and complex fills are stripped.
+              Text, colors, shapes, images, and layout are fully preserved. Animations, gradients, charts, and SmartArt are stripped — everything else is editable.
             </p>
 
             {importStatus !== 'loading' && (
