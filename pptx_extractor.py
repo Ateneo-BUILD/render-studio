@@ -401,12 +401,13 @@ def shape_to_objects(shape, sx, sy):
             if text.strip():
                 props = dominant_run_props(tf)
 
-                # Font size: EMU → target pixels
+                # Font size: EMU → target pixels, scaled to 0.75× to
+                # compensate for Calibri→Inter substitution (Inter is
+                # wider, causing more line wraps and overflow).
                 if props['font_size_emu']:
-                    font_px = max(8, round(props['font_size_emu'] * sy))
+                    font_px = max(8, round(props['font_size_emu'] * sy * 0.75))
                 else:
-                    # Heuristic: placeholder type
-                    font_px = 64 if _is_title_placeholder(shape) else 28
+                    font_px = 48 if _is_title_placeholder(shape) else 21
 
                 # Text colour: default depends on background brightness
                 text_color = props['text_color']
@@ -435,10 +436,6 @@ def shape_to_objects(shape, sx, sy):
                     'fontFamily': props['font_family'],
                     'fill':       text_color,
                     'textAlign':  props['text_align'],
-                    # Shape bounds for browser-side fit/center
-                    '_shapeTop':    y,
-                    '_shapeHeight': h,
-                    '_anchor':      bp['anchor'],
                 }
                 results.append(txt)
         except Exception:

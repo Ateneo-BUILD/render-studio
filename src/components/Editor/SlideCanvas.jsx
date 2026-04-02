@@ -23,7 +23,7 @@ const SlideCanvas = forwardRef(function SlideCanvas(
   // ── Imperative API for parent ──────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
     getCanvas: () => canvasRef.current,
-    toJSON: () => canvasRef.current?.toJSON(['richObjectId', 'enterAnimation', '_shapeHeight', '_shapeTop', '_anchor']),
+    toJSON: () => canvasRef.current?.toJSON(['richObjectId', 'enterAnimation']),
     toDataURL: (opts) => canvasRef.current?.toDataURL(opts),
     add: (obj) => { canvasRef.current?.add(obj); canvasRef.current?.setActiveObject(obj); canvasRef.current?.renderAll(); },
     remove: (obj) => { canvasRef.current?.remove(obj); canvasRef.current?.renderAll(); },
@@ -50,43 +50,6 @@ const SlideCanvas = forwardRef(function SlideCanvas(
             if (jsonObj.enterAnimation) objects[i].enterAnimation = jsonObj.enterAnimation;
           }
         });
-        // ── PPTX import: shrink-to-fit + vertical center ──
-        // Defer to after first render so web fonts are loaded and
-        // calcTextHeight() uses real metrics, not fallback fonts.
-        const hasPptxLayout = json.objects.some((o) => o._shapeHeight);
-        if (hasPptxLayout) {
-          const jsonSnapshot = json.objects.map((o) => ({
-            _shapeHeight: o._shapeHeight,
-            _shapeTop: o._shapeTop,
-            _anchor: o._anchor,
-          }));
-          requestAnimationFrame(() => {
-            setTimeout(() => {
-              const objs = c.getObjects();
-              objs.forEach((obj, i) => {
-                const meta = jsonSnapshot[i];
-                if (!meta?._shapeHeight || obj.type !== 'Textbox') return;
-                const shapeH = meta._shapeHeight;
-                const shapeTop = meta._shapeTop ?? obj.top;
-                const anchor = meta._anchor ?? 't';
-                obj.initDimensions();
-                let attempts = 0;
-                while (obj.calcTextHeight() > shapeH && obj.fontSize > 8 && attempts < 50) {
-                  obj.set('fontSize', obj.fontSize - 1);
-                  obj.initDimensions();
-                  attempts++;
-                }
-                if (anchor === 'ctr') {
-                  const renderedH = obj.calcTextHeight();
-                  if (renderedH < shapeH) {
-                    obj.set('top', shapeTop + (shapeH - renderedH) / 2);
-                  }
-                }
-              });
-              c.renderAll();
-            }, 300);
-          });
-        }
       } else {
         c.clear();
       }
