@@ -13,6 +13,24 @@ https://render-studio-production.up.railway.app/
 - Railway hosting (backend + frontend served together)
 - `.mapvideo` JSON spec → compiled to Manim Python → rendered as GIF/MP4
 
+## PPTX Extractor (`pptx_extractor.py`)
+
+### python-pptx 1.0.x breaking changes
+- **`RGBColor` is a tuple** — no `.red/.green/.blue` attrs. Use `str(rgb)` which gives `'RRGGBB'` (no `#`), or unpack as `r, g, b = rgb`. Fix: `f'#{str(rgb).lower()}'`.
+- **`CT_SolidColorFillProperties` removed** from `pptx.dml.color`. If imported, throws `ImportError` which gets silently caught, making all fill colors return `None`. Replaced with `MSO_FILL.BACKGROUND` guard.
+- **`fill.type == MSO_FILL.BACKGROUND` (5)** means shape inherits slide background — `fore_color` raises on this type, don't call it.
+
+### Google Slides PPTX export quirks
+- Footer shapes often have `top > slide_height` (placed off-canvas). Skip with `if shape.top >= slide_h_emu: continue`.
+- Nearly all shapes use `anchor='ctr'` (vertical text centering) and `fill.type=BACKGROUND` (transparent, inherits slide bg).
+- Slide bg color is on `slide.background.fill` — same `get_fill_color` path as shapes.
+
+### Fabric.js Textbox positioning
+- **All text boxes clip to shape bounds** using `clipPath: { absolutePositioned: true, ... }` — matches PPTX behavior where text boxes don't auto-expand, overflow is hidden.
+- **Vertical centering**: for `anchor='ctr'`, estimate visual lines via char count heuristic (`txt_w / (font_px * 0.55)`). If estimated text height < inner shape height, apply `top += (inner_h - text_h) / 2`.
+- **Insets**: read `lIns`/`tIns` from `<a:bodyPr>`. Defaults (ECMA-376): `lIns=91440`, `rIns=91440`, `tIns=45720`, `bIns=45720` EMU. Adjust textbox `left`/`width`/`top` accordingly.
+- **Font size formula**: `font_px = round(font_size_emu * sy)` where `sy = target_h / slide_h_emu`. Correct for 1920×1080 canvas (192 DPI equivalent).
+
 ## Maps
 - SVG map files live in `/maps/*.svg`
 - Each `<path>` must have `id="XX"` (ISO 3166-1 alpha-2 country code)

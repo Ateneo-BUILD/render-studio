@@ -20,6 +20,7 @@ import sys
 import json
 import base64
 import traceback
+import math
 
 try:
     from pptx import Presentation
@@ -238,6 +239,26 @@ def extract_text(text_frame) -> str:
     return '\n'.join(lines)
 
 
+def get_bodyPr_props(text_frame) -> dict:
+    """
+    Read <a:bodyPr> attributes: vertical anchor and internal insets (EMU).
+    Inset defaults from ECMA-376 spec: lIns=91440, rIns=91440, tIns=45720, bIns=45720.
+    """
+    try:
+        bodyPr = text_frame._txBody.find(qn('a:bodyPr'))
+        if bodyPr is None:
+            return {'anchor': 'ctr', 'lIns': 91440, 'rIns': 91440, 'tIns': 45720, 'bIns': 45720}
+        return {
+            'anchor': bodyPr.get('anchor', 'ctr'),
+            'lIns':   int(bodyPr.get('lIns', 91440)),
+            'rIns':   int(bodyPr.get('rIns', 91440)),
+            'tIns':   int(bodyPr.get('tIns', 45720)),
+            'bIns':   int(bodyPr.get('bIns', 45720)),
+        }
+    except Exception:
+        return {'anchor': 'ctr', 'lIns': 91440, 'rIns': 91440, 'tIns': 45720, 'bIns': 45720}
+
+
 # ── Shape → Fabric objects ────────────────────────────────────────────────────
 
 def shape_to_objects(shape, sx, sy):
@@ -393,17 +414,60 @@ def shape_to_objects(shape, sx, sy):
                 if not text_color:
                     text_color = _default_text_color(fill_color)
 
+                # ── Text layout: insets + vertical centering ───────────────
+                bp = get_bodyPr_props(tf)
+
+                # Horizontal insets → shrink textbox left/width
+                lIns_px = round(bp['lIns'] * sx)
+                rIns_px = round(bp['rIns'] * sx)
+                tIns_px = round(bp['tIns'] * sy)
+                bIns_px = round(bp['bIns'] * sy)
+
+                txt_x = x + lIns_px
+                txt_w = max(1, w - lIns_px - rIns_px)
+
+                # Estimate visual line count (heuristic; 0.55 = avg char
+                # width as fraction of font size for Inter/sans-serif).
+                paras = [p for p in text.split('\n') if p.strip()]
+                if not paras:
+                    paras = ['x']
+                chars_per_line = max(1, txt_w / max(1, font_px * 0.55))
+                n_visual = sum(
+                    max(1, math.ceil(len(p) / chars_per_line))
+                    for p in paras
+                )
+
+                line_h_px    = font_px * 1.16
+                est_text_h   = n_visual * line_h_px
+                eff_inner_h  = max(1, h - tIns_px - bIns_px)
+
+                # Apply vertical centering for anchor='ctr' when text fits
+                if bp['anchor'] == 'ctr' and est_text_h < eff_inner_h:
+                    txt_y = round(y + tIns_px + (eff_inner_h - est_text_h) / 2)
+                else:
+                    txt_y = y + tIns_px
+
                 txt = {
                     'type':       'Textbox',
-                    'left':       x,
-                    'top':        y,
-                    'width':      w,
+                    'left':       round(txt_x),
+                    'top':        round(txt_y),
+                    'width':      txt_w,
                     'text':       text,
                     'fontSize':   font_px,
                     'fontWeight': props['font_weight'],
                     'fontFamily': props['font_family'],
                     'fill':       text_color,
                     'textAlign':  props['text_align'],
+                    # Clip overflowing text to original shape bounds —
+                    # matches PPTX rendering where text boxes don't expand.
+                    'clipPath': {
+                        'type':               'Rect',
+                        'left':               x,
+                        'top':                y,
+                        'width':              w,
+                        'height':             h,
+                        'absolutePositioned': True,
+                    },
                 }
                 results.append(txt)
         except Exception:
