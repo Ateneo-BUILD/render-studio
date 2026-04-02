@@ -20,7 +20,6 @@ import sys
 import json
 import base64
 import traceback
-import math
 
 try:
     from pptx import Presentation
@@ -414,7 +413,7 @@ def shape_to_objects(shape, sx, sy):
                 if not text_color:
                     text_color = _default_text_color(fill_color)
 
-                # ── Text layout: insets + shrink-to-fit + vertical centering ──
+                # ── Text layout: insets + vertical centering ──────────────
                 bp = get_bodyPr_props(tf)
 
                 # Horizontal insets → shrink textbox left/width
@@ -426,36 +425,14 @@ def shape_to_objects(shape, sx, sy):
                 txt_x = x + lIns_px
                 txt_w = max(1, w - lIns_px - rIns_px)
 
-                # Estimate visual line count (0.55 = avg char width as a
-                # fraction of font size for Inter/sans-serif).
-                paras = [p for p in text.split('\n') if p.strip()] or ['x']
-                def _count_lines(fp):
-                    cpl = max(1.0, txt_w / max(1.0, fp * 0.55))
-                    return sum(max(1, math.ceil(len(p) / cpl)) for p in paras)
-
-                n_visual   = _count_lines(font_px)
-                est_text_h = n_visual * font_px * 1.16
-
-                # Shrink-to-fit: if estimated text height exceeds the shape
-                # height, binary-search for the largest font that fits.
-                # Uses full shape height (h), not the inset-reduced height,
-                # so tight headings that nearly fill their box aren't shrunk.
-                if est_text_h > h * 0.98:
-                    lo, hi = 8.0, float(font_px)
-                    for _ in range(10):
-                        mid = (lo + hi) / 2.0
-                        if _count_lines(mid) * mid * 1.16 <= h:
-                            lo = mid
-                        else:
-                            hi = mid
-                    font_px    = max(8, int(lo))  # floor to guarantee fit
-                    n_visual   = _count_lines(font_px)
-                    est_text_h = n_visual * font_px * 1.16
-
-                # Vertical centering for anchor='ctr'
+                # Vertical centering for anchor='ctr'.
+                # Estimate single-line height; only center when text is
+                # clearly short (1 PPTX paragraph, won't fill the box).
                 eff_inner_h = max(1, h - tIns_px - bIns_px)
-                if bp['anchor'] == 'ctr' and est_text_h < eff_inner_h:
-                    txt_y = round(y + tIns_px + (eff_inner_h - est_text_h) / 2)
+                n_pptx_paras = max(1, len([p for p in text.split('\n') if p.strip()]))
+                est_single_h = n_pptx_paras * font_px * 1.16
+                if bp['anchor'] == 'ctr' and est_single_h < eff_inner_h * 0.85:
+                    txt_y = round(y + tIns_px + (eff_inner_h - est_single_h) / 2)
                 else:
                     txt_y = y + tIns_px
 
