@@ -413,28 +413,16 @@ def shape_to_objects(shape, sx, sy):
                 if not text_color:
                     text_color = _default_text_color(fill_color)
 
-                # ── Text layout: insets + vertical centering ──────────────
+                # ── Text layout: apply insets, pass shape height as data ──
                 bp = get_bodyPr_props(tf)
 
-                # Horizontal insets → shrink textbox left/width
                 lIns_px = round(bp['lIns'] * sx)
                 rIns_px = round(bp['rIns'] * sx)
                 tIns_px = round(bp['tIns'] * sy)
-                bIns_px = round(bp['bIns'] * sy)
 
                 txt_x = x + lIns_px
                 txt_w = max(1, w - lIns_px - rIns_px)
-
-                # Vertical centering for anchor='ctr'.
-                # Estimate single-line height; only center when text is
-                # clearly short (1 PPTX paragraph, won't fill the box).
-                eff_inner_h = max(1, h - tIns_px - bIns_px)
-                n_pptx_paras = max(1, len([p for p in text.split('\n') if p.strip()]))
-                est_single_h = n_pptx_paras * font_px * 1.16
-                if bp['anchor'] == 'ctr' and est_single_h < eff_inner_h * 0.85:
-                    txt_y = round(y + tIns_px + (eff_inner_h - est_single_h) / 2)
-                else:
-                    txt_y = y + tIns_px
+                txt_y = y + tIns_px
 
                 txt = {
                     'type':       'Textbox',
@@ -447,6 +435,10 @@ def shape_to_objects(shape, sx, sy):
                     'fontFamily': props['font_family'],
                     'fill':       text_color,
                     'textAlign':  props['text_align'],
+                    # Shape bounds for browser-side fit/center
+                    '_shapeTop':    y,
+                    '_shapeHeight': h,
+                    '_anchor':      bp['anchor'],
                 }
                 results.append(txt)
         except Exception:

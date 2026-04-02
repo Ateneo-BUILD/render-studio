@@ -23,7 +23,7 @@ const SlideCanvas = forwardRef(function SlideCanvas(
   // ── Imperative API for parent ──────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
     getCanvas: () => canvasRef.current,
-    toJSON: () => canvasRef.current?.toJSON(['richObjectId', 'enterAnimation']),
+    toJSON: () => canvasRef.current?.toJSON(['richObjectId', 'enterAnimation', '_shapeHeight', '_shapeTop', '_anchor']),
     toDataURL: (opts) => canvasRef.current?.toDataURL(opts),
     add: (obj) => { canvasRef.current?.add(obj); canvasRef.current?.setActiveObject(obj); canvasRef.current?.renderAll(); },
     remove: (obj) => { canvasRef.current?.remove(obj); canvasRef.current?.renderAll(); },
@@ -48,6 +48,27 @@ const SlideCanvas = forwardRef(function SlideCanvas(
           if (objects[i]) {
             if (jsonObj.richObjectId) objects[i].richObjectId = jsonObj.richObjectId;
             if (jsonObj.enterAnimation) objects[i].enterAnimation = jsonObj.enterAnimation;
+          }
+        });
+        // ── PPTX import: shrink-to-fit + vertical center using real font metrics ──
+        objects.forEach((obj, i) => {
+          const jObj = json.objects[i];
+          if (!jObj || obj.type !== 'Textbox' || !jObj._shapeHeight) return;
+          const shapeH = jObj._shapeHeight;
+          const shapeTop = jObj._shapeTop ?? obj.top;
+          const anchor = jObj._anchor ?? 't';
+          // Shrink font until text fits within the original shape height
+          let attempts = 0;
+          while (obj.calcTextHeight() > shapeH && obj.fontSize > 8 && attempts < 20) {
+            obj.set('fontSize', obj.fontSize - 1);
+            attempts++;
+          }
+          // Vertically center for anchor='ctr'
+          if (anchor === 'ctr') {
+            const renderedH = obj.calcTextHeight();
+            if (renderedH < shapeH) {
+              obj.set('top', shapeTop + (shapeH - renderedH) / 2);
+            }
           }
         });
       } else {
