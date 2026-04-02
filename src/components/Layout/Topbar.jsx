@@ -102,6 +102,7 @@ export default function Topbar() {
 
       const res = await fetch('/api/import/pptx', {
         method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
         body: formData,
       });
       const data = await res.json();
