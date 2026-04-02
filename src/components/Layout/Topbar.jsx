@@ -86,7 +86,12 @@ export default function Topbar() {
 
   const handleImportFile = useCallback(async (e) => {
     const file = e.target.files?.[0];
-    if (!file || !activeProjectId) return;
+    if (!file) return;
+    if (!activeProjectId) {
+      setImportStatus('error');
+      setImportError('Open a project first before importing.');
+      return;
+    }
 
     setImportStatus('loading');
     setImportError('');
@@ -177,16 +182,14 @@ export default function Topbar() {
         </button>
       )}
 
-      {activeProject && (
-        <button
-          className="topbar-btn"
-          onClick={() => { setImportOpen(true); setImportStatus('idle'); setImportError(''); }}
-          title="Import a .pptx file as an editable slide deck"
-        >
-          <FileInput size={13} />
-          Import
-        </button>
-      )}
+      <button
+        className="topbar-btn"
+        onClick={() => { setImportOpen(true); setImportStatus('idle'); setImportError(''); }}
+        title="Import a .pptx file as an editable slide deck"
+      >
+        <FileInput size={13} />
+        Import
+      </button>
 
       {activeFile && (
         <button
