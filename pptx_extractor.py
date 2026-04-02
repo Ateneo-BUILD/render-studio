@@ -270,24 +270,30 @@ def shape_to_objects(shape, sx, sy):
     # ── Picture ───────────────────────────────────────────────────────────────
     if shape_type == MSO_SHAPE_TYPE.PICTURE:
         try:
-            img_bytes   = shape.image.blob
+            from PIL import Image as PILImage
+            from io import BytesIO
+            img_bytes    = shape.image.blob
             content_type = shape.image.content_type or 'image/png'
-            b64 = base64.b64encode(img_bytes).decode()
+            b64          = base64.b64encode(img_bytes).decode()
+
+            # Get natural image size so Fabric.js scale is correct
+            pil_img = PILImage.open(BytesIO(img_bytes))
+            nat_w, nat_h = pil_img.size
+
             results.append({
                 'type':    'Image',
                 'left':    x,
                 'top':     y,
-                'width':   w,
-                'height':  h,
                 'src':     f'data:{content_type};base64,{b64}',
-                'scaleX':  1,
-                'scaleY':  1,
+                'scaleX':  w / nat_w if nat_w else 1,
+                'scaleY':  h / nat_h if nat_h else 1,
             })
         except Exception:
             pass
         return results
 
     # ── Line ──────────────────────────────────────────────────────────────────
+    # Fabric.js v6 Line: left/top = center; x1/y1/x2/y2 = offsets from center
     if shape_type == MSO_SHAPE_TYPE.LINE:
         try:
             stroke = None
@@ -295,12 +301,15 @@ def shape_to_objects(shape, sx, sy):
                 stroke = resolve_color(shape.line.color)
             except Exception:
                 pass
+            cx, cy = x + w // 2, y + h // 2
             results.append({
                 'type':        'Line',
-                'x1':          x,
-                'y1':          y,
-                'x2':          x + w,
-                'y2':          y + h,
+                'left':        cx,
+                'top':         cy,
+                'x1':          -(w // 2),
+                'y1':          -(h // 2),
+                'x2':          w // 2,
+                'y2':          h // 2,
                 'stroke':      stroke or '#94a3b8',
                 'strokeWidth': max(1, round(shape.line.width * sy)) if shape.line.width else 2,
                 'fill':        '',
@@ -407,9 +416,13 @@ def _is_title_placeholder(shape) -> bool:
 
 
 def _default_text_color(bg_hex: str) -> str:
-    """Return dark or light text based on background brightness."""
+    """
+    Return dark or light text based on background brightness.
+    When bg_hex is None/unknown (transparent shape), assume light slide
+    background and return dark text.
+    """
     if not bg_hex or not bg_hex.startswith('#') or len(bg_hex) < 7:
-        return '#ffffff'
+        return '#111827'  # most slides are light; dark text is safe default
     try:
         r = int(bg_hex[1:3], 16)
         g = int(bg_hex[3:5], 16)
@@ -417,7 +430,7 @@ def _default_text_color(bg_hex: str) -> str:
         lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
         return '#111827' if lum > 0.55 else '#ffffff'
     except Exception:
-        return '#ffffff'
+        return '#111827'
 
 
 # ── Main converter ────────────────────────────────────────────────────────────
