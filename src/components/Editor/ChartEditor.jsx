@@ -11,6 +11,7 @@ import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
 import ReelExport from './ReelExport.jsx';
 import DataBindDialog from './DataBindDialog.jsx';
+import ChartVisualEditor from './ChartVisualEditor.jsx';
 
 // ── Chart templates ──────────────────────────────────────────────────────────
 
@@ -509,6 +510,7 @@ export default function ChartEditor({ fileId }) {
   const [reelOpen,     setReelOpen]     = useState(false);
   const [bindOpen,     setBindOpen]     = useState(false);
   const [shareOpen,    setShareOpen]    = useState(false);
+  const [viewMode,     setViewMode]     = useState('visual'); // 'source' | 'visual'
   const projectFiles = useStore(s => s.projectFiles);
   const dsFiles = projectFiles.filter(f => f.name.endsWith('.datasource'));
   const extraContext = useProjectAiContext(fileId, aiOpen);
@@ -617,6 +619,19 @@ export default function ChartEditor({ fileId }) {
         </button>
 
         <span className="md-toolbar-sep" />
+        <div className="chart-view-toggle">
+          <button
+            className={`chart-view-btn${viewMode === 'visual' ? ' active' : ''}`}
+            onClick={() => setViewMode('visual')}
+            title="Visual editor"
+          >Visual</button>
+          <button
+            className={`chart-view-btn${viewMode === 'source' ? ' active' : ''}`}
+            onClick={() => setViewMode('source')}
+            title="JSON source"
+          >Source</button>
+        </div>
+        <span className="md-toolbar-sep" />
         <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
           {isDirty ? '● unsaved' : '✓ saved'}
         </span>
@@ -658,16 +673,27 @@ export default function ChartEditor({ fileId }) {
         />
       )}
 
-      {/* CodeMirror */}
-      <div className="md-codemirror">
-        <CodeMirror
-          value={content}
-          onChange={onChange}
-          theme={appTheme === 'light' ? 'light' : dracula}
-          extensions={[json(), studioTheme, baseKeymap, lineWrap]}
-          basicSetup={{ tabSize: 2 }}
+      {/* Source / Visual toggle */}
+      {viewMode === 'source' ? (
+        <div className="md-codemirror">
+          <CodeMirror
+            value={content}
+            onChange={onChange}
+            theme={appTheme === 'light' ? 'light' : dracula}
+            extensions={[json(), studioTheme, baseKeymap, lineWrap]}
+            basicSetup={{ tabSize: 2 }}
+          />
+        </div>
+      ) : (
+        <ChartVisualEditor
+          spec={parsedSpec}
+          onChange={(newSpec) => {
+            const json = JSON.stringify(newSpec, null, 2);
+            updateContent(fileId, json);
+            debouncedSave();
+          }}
         />
-      </div>
+      )}
 
       {/* Reel export modal */}
       {reelOpen && parsedSpec && (
