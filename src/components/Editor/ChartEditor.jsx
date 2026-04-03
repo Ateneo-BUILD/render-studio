@@ -259,6 +259,36 @@ const CHART_TEMPLATES = {
     },
     colorRange: ['#dbeafe', '#1e3a8a'],
   }, null, 2),
+
+  'Choropleth – Layered (Trade Routes)': JSON.stringify({
+    type: 'choropleth',
+    title: 'ASEAN Trade Hubs & Routes',
+    map: 'world',
+    layers: [
+      {
+        type: 'fill',
+        data: { PH: 80, SG: 95, TH: 70, VN: 65, MY: 75, ID: 60 },
+        colorRange: ['#1e293b', '#3b82f6'],
+      },
+      {
+        type: 'bubble',
+        data: [
+          { lat: 14.5, lng: 121.0, size: 40, label: 'Manila', color: '#f59e0b' },
+          { lat: 1.35, lng: 103.8, size: 55, label: 'Singapore', color: '#22c55e' },
+          { lat: 13.75, lng: 100.5, size: 35, label: 'Bangkok', color: '#06b6d4' },
+          { lat: 21.0, lng: 105.8, size: 30, label: 'Hanoi', color: '#a855f7' },
+        ],
+      },
+      {
+        type: 'line',
+        data: [
+          { from: [1.35, 103.8], to: [14.5, 121.0], value: 25, color: '#22c55e' },
+          { from: [1.35, 103.8], to: [13.75, 100.5], value: 20, color: '#22c55e' },
+          { from: [14.5, 121.0], to: [21.0, 105.8], value: 12, color: '#f59e0b' },
+        ],
+      },
+    ],
+  }, null, 2),
 };
 
 
@@ -297,9 +327,18 @@ Supported chart types:
 { "type": "sankey", "title": "...",
   "nodes": ["A","B","C"], "links": [{ "source": 0, "target": 2, "value": 10 }] }
 
-9. Choropleth map:
+9. Choropleth map (simple):
 { "type": "choropleth", "title": "...", "map": "world",
-  "data": { "US": 100, "CN": 80 }, "colorRange": ["#low","#high"] }`;
+  "data": { "US": 100, "CN": 80 }, "colorRange": ["#low","#high"] }
+
+10. Choropleth with layers (for geospatial):
+{ "type": "choropleth", "title": "...", "map": "world",
+  "layers": [
+    { "type": "fill", "data": { "US": 100 }, "colorRange": ["#low","#high"] },
+    { "type": "bubble", "data": [{ "lat": 40.7, "lng": -74.0, "size": 50, "label": "NYC", "color": "#hex" }] },
+    { "type": "line", "data": [{ "from": [40.7,-74], "to": [51.5,-0.1], "value": 30, "color": "#hex" }] },
+    { "type": "heatmap", "data": [{ "lat": 40.7, "lng": -74.0, "value": 80 }], "radius": 20, "colorRange": ["rgba(0,0,255,0)","rgba(255,0,0,0.6)"] }
+  ] }`;
 
 // ── Component ────────────────────────────────────────────────────────────────
 

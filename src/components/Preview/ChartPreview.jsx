@@ -784,7 +784,22 @@ function SankeyChart({ spec }) {
   return <div ref={ref} className="chart-canvas" />;
 }
 
-// ─── Choropleth Map ──────────────────────────────────────────────────────────
+// ─── Choropleth Map (with layers) ────────────────────────────────────────────
+//
+// Supports a "layers" array for stacking multiple data layers on a single map:
+//   fill    — colour regions by value  { type:"fill", data:{US:100}, colorRange:[…] }
+//   bubble  — circles at lat/lng       { type:"bubble", data:[{lat,lng,size,label,color}] }
+//   line    — arcs between points      { type:"line", data:[{from:[lat,lng],to:[lat,lng],value,color}] }
+//   heatmap — density overlay          { type:"heatmap", data:[{lat,lng,value}], colorRange:[…] }
+//
+// Backwards-compatible: flat "data" object (no layers) renders as a single fill layer.
+
+// Simple equirectangular projection for lat/lng → SVG coords
+function _geoProject(lat, lng, vbW, vbH) {
+  const x = ((lng + 180) / 360) * vbW;
+  const y = ((90 - lat) / 180) * vbH;
+  return [x, y];
+}
 
 function ChoroplethChart({ spec }) {
   const ref = useRef(null);
@@ -792,15 +807,19 @@ function ChoroplethChart({ spec }) {
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || !spec.data) return;
+    if (!el) return;
+
+    // Normalise layers: support flat "data" for backwards compat
+    let layers;
+    if (spec.layers) {
+      layers = spec.layers;
+    } else if (spec.data) {
+      layers = [{ type: 'fill', data: spec.data, colorRange: spec.colorRange }];
+    } else {
+      return;
+    }
 
     const mapName = spec.map || 'world';
-    const values = spec.data; // { "US": 100, "CN": 80, ... }
-    const vals = Object.values(values).filter(v => typeof v === 'number');
-    const extent = [d3.min(vals) ?? 0, d3.max(vals) ?? 100];
-    const colorRange = spec.colorRange || ['#dbeafe', '#1e3a8a'];
-    const color = d3.scaleLinear().domain(extent).range(colorRange);
-
     const { width } = el.getBoundingClientRect();
     const W = Math.max(300, width);
     const H = Math.min(400, W * 0.55);
@@ -808,7 +827,6 @@ function ChoroplethChart({ spec }) {
     d3.select(el).selectAll('*').remove();
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
 
-    // Load the SVG map from /maps/
     fetch(`/maps/${mapName}.svg`)
       .then(r => r.ok ? r.text() : null)
       .then(svgText => {
@@ -818,35 +836,125 @@ function ChoroplethChart({ spec }) {
             .text(`Map "${mapName}" not found in /maps/`);
           return;
         }
-        // Parse SVG to get paths
+
         const parser = new DOMParser();
         const doc = parser.parseFromString(svgText, 'image/svg+xml');
-        const paths = doc.querySelectorAll('path[id]');
+        const pathEls = doc.querySelectorAll('path[id]');
         const srcSvg = doc.querySelector('svg');
         const vb = srcSvg?.getAttribute('viewBox') || `0 0 ${W} ${H}`;
-
-        const g = svg.append('g');
-        // Fit the viewBox into our dimensions
         const [, , vbW, vbH] = vb.split(/\s+/).map(Number);
-        const scale = Math.min(W / vbW, H / vbH) * 0.92;
-        const tx = (W - vbW * scale) / 2;
-        const ty = (H - vbH * scale) / 2;
-        g.attr('transform', `translate(${tx},${ty}) scale(${scale})`);
+        const mapScale = Math.min(W / vbW, H / vbH) * 0.92;
+        const tx = (W - vbW * mapScale) / 2;
+        const ty = (H - vbH * mapScale) / 2;
 
-        paths.forEach(p => {
-          const id = p.getAttribute('id');
-          const val = values[id];
-          const pathEl = g.append('path')
-            .attr('d', p.getAttribute('d'))
-            .attr('fill', val != null ? color(val) : '#1e293b')
-            .attr('stroke', '#334155').attr('stroke-width', 0.5 / scale)
-            .style('cursor', val != null ? 'pointer' : 'default');
-          if (val != null) {
-            pathEl
-              .on('mouseenter', (e) => setTooltip({ x: e.clientX, y: e.clientY, label: id, value: val }))
-              .on('mouseleave', () => setTooltip(null));
+        const root = svg.append('g').attr('transform', `translate(${tx},${ty}) scale(${mapScale})`);
+
+        // ── Render layers in order ────────────────────────────────────────
+        layers.forEach((layer, li) => {
+          const lg = root.append('g').attr('class', `layer-${li}`);
+
+          // ── Fill layer ──────────────────────────────────────────────────
+          if (layer.type === 'fill') {
+            const values = layer.data || {};
+            const vals = Object.values(values).filter(v => typeof v === 'number');
+            const extent = [d3.min(vals) ?? 0, d3.max(vals) ?? 100];
+            const cr = layer.colorRange || ['#dbeafe', '#1e3a8a'];
+            const color = d3.scaleLinear().domain(extent).range(cr);
+
+            pathEls.forEach(p => {
+              const id = p.getAttribute('id');
+              const val = values[id];
+              const pathD = lg.append('path')
+                .attr('d', p.getAttribute('d'))
+                .attr('fill', val != null ? color(val) : '#1e293b')
+                .attr('stroke', '#334155').attr('stroke-width', 0.5 / mapScale)
+                .style('cursor', val != null ? 'pointer' : 'default');
+              if (val != null) {
+                pathD
+                  .on('mouseenter', (e) => setTooltip({ x: e.clientX, y: e.clientY, label: id, value: val }))
+                  .on('mouseleave', () => setTooltip(null));
+              }
+            });
+          }
+
+          // ── Bubble layer ────────────────────────────────────────────────
+          if (layer.type === 'bubble' && Array.isArray(layer.data)) {
+            const sizeExtent = d3.extent(layer.data, d => d.size ?? 1);
+            const r = d3.scaleSqrt().domain([sizeExtent[0], sizeExtent[1] || 1]).range([3 / mapScale, 18 / mapScale]);
+            layer.data.forEach((d, i) => {
+              const [px, py] = _geoProject(d.lat, d.lng, vbW, vbH);
+              lg.append('circle')
+                .attr('cx', px).attr('cy', py)
+                .attr('r', 0)
+                .attr('fill', d.color || PALETTE[i % PALETTE.length])
+                .attr('fill-opacity', 0.75)
+                .attr('stroke', '#fff').attr('stroke-width', 0.8 / mapScale)
+                .style('cursor', 'pointer')
+                .on('mouseenter', (e) => setTooltip({ x: e.clientX, y: e.clientY, label: d.label || '', value: d.size ?? '' }))
+                .on('mouseleave', () => setTooltip(null))
+                .transition().duration(500).delay(i * 40)
+                .attr('r', r(d.size ?? 1));
+              if (d.label) {
+                lg.append('text')
+                  .attr('x', px).attr('y', py - r(d.size ?? 1) - 3 / mapScale)
+                  .attr('text-anchor', 'middle')
+                  .attr('fill', '#e2e8f0').attr('font-size', (9 / mapScale) + 'px')
+                  .text(d.label);
+              }
+            });
+          }
+
+          // ── Line / arc layer ────────────────────────────────────────────
+          if (layer.type === 'line' && Array.isArray(layer.data)) {
+            layer.data.forEach((d, i) => {
+              const [x1, y1] = _geoProject(d.from[0], d.from[1], vbW, vbH);
+              const [x2, y2] = _geoProject(d.to[0], d.to[1], vbW, vbH);
+              const mx = (x1 + x2) / 2;
+              const my = Math.min(y1, y2) - Math.abs(x2 - x1) * 0.15; // arc upward
+              const thickness = Math.max(0.8, Math.min(6, (d.value || 1) * 0.15)) / mapScale;
+              lg.append('path')
+                .attr('d', `M${x1},${y1} Q${mx},${my} ${x2},${y2}`)
+                .attr('stroke', d.color || PALETTE[i % PALETTE.length])
+                .attr('stroke-width', thickness)
+                .attr('fill', 'none').attr('stroke-opacity', 0).attr('stroke-linecap', 'round')
+                .transition().duration(700).delay(i * 60)
+                .attr('stroke-opacity', 0.7);
+            });
+          }
+
+          // ── Heatmap density layer ───────────────────────────────────────
+          if (layer.type === 'heatmap' && Array.isArray(layer.data)) {
+            const cr = layer.colorRange || ['rgba(0,0,255,0)', 'rgba(255,0,0,0.6)'];
+            const maxVal = d3.max(layer.data, d => d.value) || 1;
+            const radius = (layer.radius || 20) / mapScale;
+            layer.data.forEach(d => {
+              const [px, py] = _geoProject(d.lat, d.lng, vbW, vbH);
+              const intensity = (d.value || 0) / maxVal;
+              const defs = svg.select('defs').empty() ? svg.append('defs') : svg.select('defs');
+              const gradId = `hg-${li}-${px.toFixed(0)}-${py.toFixed(0)}`;
+              const grad = defs.append('radialGradient').attr('id', gradId);
+              grad.append('stop').attr('offset', '0%').attr('stop-color', cr[1] || '#ff0000').attr('stop-opacity', intensity);
+              grad.append('stop').attr('offset', '100%').attr('stop-color', cr[0] || '#0000ff').attr('stop-opacity', 0);
+              lg.append('circle')
+                .attr('cx', px).attr('cy', py).attr('r', radius)
+                .attr('fill', `url(#${gradId})`).attr('pointer-events', 'none');
+            });
           }
         });
+
+        // Re-draw base map borders on top if there are overlay layers
+        if (layers.length > 1 || layers[0]?.type !== 'fill') {
+          const hasFill = layers.some(l => l.type === 'fill');
+          if (!hasFill) {
+            const borderG = root.append('g');
+            pathEls.forEach(p => {
+              borderG.append('path')
+                .attr('d', p.getAttribute('d'))
+                .attr('fill', '#1e293b').attr('fill-opacity', 0.3)
+                .attr('stroke', '#334155').attr('stroke-width', 0.5 / mapScale);
+            });
+          }
+        }
       });
 
   }, [spec]);
