@@ -159,7 +159,7 @@ export default function ChartVisualEditor({ spec, onChange }) {
       <Field label="Chart Type">
         <select className="cve-input" value={type || ''} onChange={e => set('type', e.target.value)}>
           <option value="">— pick —</option>
-          {['bar','line','pie','donut','stackedbar','radar','treemap','funnel','gauge','kpi','bubble','sankey','heatmap','voronoi','racingbar','choropleth'].map(t =>
+          {['bar','line','pie','donut','stackedbar','radar','treemap','funnel','gauge','kpi','bubble','sankey','heatmap','pictorial','voronoi','racingbar','choropleth'].map(t =>
             <option key={t} value={t}>{t}</option>
           )}
         </select>
@@ -323,6 +323,36 @@ export default function ChartVisualEditor({ spec, onChange }) {
             <ColorInput value={spec.colorRange?.[1]} onChange={v => set('colorRange', [spec.colorRange?.[0] || '#f0f9ff', v])} />
           </div>
           <div className="cve-section-label">Data (edit in Source view for matrix)</div>
+        </>
+      )}
+
+      {/* ── Pictorial ─────────────────────────────────────────────────── */}
+      {type === 'pictorial' && (
+        <>
+          <Field label="Icon">
+            <select className="cve-input" value={spec.icon || 'person'} onChange={e => set('icon', e.target.value)}>
+              {['person','phone','car','house','coffin','cigarette','bullet','bag','tree','dollar','heart','star','drop','bolt','skull'].map(i =>
+                <option key={i} value={i}>{i}</option>
+              )}
+            </select>
+          </Field>
+          <Field label="Unit Value">
+            <input className="cve-input" type="number" value={spec.unitValue ?? 1} onChange={e => setNum('unitValue', e.target.value)} />
+          </Field>
+          <Field label="Unit Label">
+            <input className="cve-input" value={spec.unitLabel || ''} onChange={e => set('unitLabel', e.target.value)} placeholder="e.g. = 10M units" />
+          </Field>
+          <Field label="Icon Size">
+            <input className="cve-input" type="number" value={spec.iconSize ?? 20} onChange={e => setNum('iconSize', e.target.value)} min={8} max={48} />
+          </Field>
+          <Field label="Direction">
+            <select className="cve-input" value={spec.vertical === false ? 'horizontal' : 'vertical'} onChange={e => set('vertical', e.target.value === 'vertical')}>
+              <option value="vertical">Vertical (columns)</option>
+              <option value="horizontal">Horizontal (rows)</option>
+            </select>
+          </Field>
+          <div className="cve-section-label">Data</div>
+          <DataTable data={spec.data || []} onChange={v => set('data', v)} fields={['label', 'value', 'color']} />
         </>
       )}
 

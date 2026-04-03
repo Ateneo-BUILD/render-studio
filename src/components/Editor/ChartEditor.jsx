@@ -249,6 +249,37 @@ const CHART_TEMPLATES = {
     ],
   }, null, 2),
 
+  'Pictorial – Smartphone Sales': JSON.stringify({
+    type: 'pictorial',
+    title: 'Smartphone Sales by Brand (millions)',
+    icon: 'phone',
+    unitValue: 50,
+    unitLabel: '= 50M units',
+    iconSize: 18,
+    data: [
+      { label: 'Samsung', value: 270, color: '#3b82f6' },
+      { label: 'Apple', value: 230, color: '#64748b' },
+      { label: 'Xiaomi', value: 150, color: '#f59e0b' },
+      { label: 'Oppo', value: 110, color: '#22c55e' },
+    ],
+  }, null, 2),
+
+  'Pictorial – Population': JSON.stringify({
+    type: 'pictorial',
+    title: 'City Population (millions)',
+    icon: 'person',
+    unitValue: 5,
+    unitLabel: '= 5M people',
+    vertical: false,
+    iconSize: 16,
+    data: [
+      { label: 'Tokyo', value: 37, color: '#ef4444' },
+      { label: 'Delhi', value: 30, color: '#f59e0b' },
+      { label: 'Shanghai', value: 27, color: '#3b82f6' },
+      { label: 'São Paulo', value: 22, color: '#22c55e' },
+    ],
+  }, null, 2),
+
   'Choropleth – World GDP': JSON.stringify({
     type: 'choropleth',
     title: 'GDP by Country (trillions USD)',
@@ -449,7 +480,13 @@ For donut: use "type": "donut" and optionally "centerLabel": "$2.4M"
 15. KPI card:
 { "type": "kpi", "title": "...", "value": 284000, "previous": 256000, "unit": "$", "subtitle": "vs last month" }
 
-16. Choropleth with layers (for geospatial):
+16. Pictorial / isotype chart:
+{ "type": "pictorial", "title": "...", "icon": "person", "unitValue": 10, "unitLabel": "= 10M",
+  "vertical": true, "iconSize": 20,
+  "data": [{ "label": "A", "value": 100, "color": "#hex" }] }
+Icons: person, phone, car, house, coffin, cigarette, bullet, bag, tree, dollar, heart, star, drop, bolt, skull
+
+17. Choropleth with layers (for geospatial):
 { "type": "choropleth", "title": "...", "map": "world",
   "layers": [
     { "type": "fill", "data": { "US": 100 }, "colorRange": ["#low","#high"] },

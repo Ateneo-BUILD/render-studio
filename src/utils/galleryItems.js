@@ -214,6 +214,25 @@ export const GALLERY_ITEMS = [
     }, null, 2),
   },
   {
+    id: 'pictorial-chart',
+    icon: 'Users',
+    title: 'Pictorial / Isotype Chart',
+    desc: 'Magazine-style stacked icon chart — each icon represents a unit of data.',
+    category: 'Chart',
+    accent: '#f97316',
+    filename: 'phones-sold.chart',
+    content: JSON.stringify({
+      type: 'pictorial', title: 'Smartphone Sales by Brand (millions)',
+      icon: 'phone', unitValue: 50, unitLabel: '= 50M units', iconSize: 18,
+      data: [
+        { label: 'Samsung', value: 270, color: '#3b82f6' },
+        { label: 'Apple', value: 230, color: '#64748b' },
+        { label: 'Xiaomi', value: 150, color: '#f59e0b' },
+        { label: 'Oppo', value: 110, color: '#22c55e' },
+      ],
+    }, null, 2),
+  },
+  {
     id: 'bar-chart',
     icon: 'BarChart2',
     title: 'Animated Bar Chart',

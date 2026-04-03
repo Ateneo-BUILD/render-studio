@@ -17,6 +17,7 @@
  *   radar      — spider / radar polygon chart
  *   treemap    — nested rectangle hierarchy
  *   kpi        — big number with trend indicator
+ *   pictorial  — isotype / pictogram bar chart with stacked icons
  *
  * Spec DSL (JSON):
  *
@@ -1194,6 +1195,176 @@ function KpiChart({ spec }) {
   return <div ref={ref} className="chart-canvas" />;
 }
 
+// ─── Pictorial / Isotype Chart ───────────────────────────────────────────────
+
+// Built-in icon SVG paths (viewBox 0 0 24 24)
+const PICTORIAL_ICONS = {
+  person:    'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 8c-4 0-7 2-7 4v2h14v-2c0-2-3-4-7-4z',
+  phone:     'M7 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H7zm5 18a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4-4H8V5h8v11z',
+  car:       'M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11m-14 0h14v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-6zm2.5 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  house:     'M3 12l9-9 9 9m-2 0v7a1 1 0 0 1-1 1h-4v-5h-4v5H6a1 1 0 0 1-1-1v-7',
+  coffin:    'M8 2l-3 5v10l3 5h8l3-5V7l-3-5H8zm4 5v6m-2-3h4',
+  cigarette: 'M3 16h13a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3v4zm13 0h5v-4h-5v4zM18 8c0-2 1-3 1-5M20 8c0-2 1-3 1-5',
+  bullet:    'M7 4h5l4 4v8l-4 4H7V4zm0 4h5m-5 4h5',
+  bag:       'M6 7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7zm3-2V3a3 3 0 0 1 6 0v2',
+  tree:      'M12 3L5 14h4v7h6v-7h4L12 3z',
+  dollar:    'M12 2v20m-4-4a4 4 0 0 0 8 0c0-2-2-3-4-3.5S8 13 8 11a4 4 0 0 1 8 0',
+  heart:     'M12 21C6 17 2 13 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.3.8 4.5 2.1C13.2 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5 22 13 18 17 12 21z',
+  star:      'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 18l-6.2 3 1.2-6.8-5-4.9 6.9-1L12 2z',
+  drop:      'M12 2C8 8 4 12 4 15a8 8 0 0 0 16 0c0-3-4-7-8-13z',
+  bolt:      'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+  skull:     'M12 2a8 8 0 0 0-8 8c0 3 1.5 5.5 4 7v3h8v-3c2.5-1.5 4-4 4-7a8 8 0 0 0-8-8zm-2 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z',
+};
+
+function PictorialChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data?.length) return;
+
+    const iconName = spec.icon || 'person';
+    const iconPath = PICTORIAL_ICONS[iconName] || PICTORIAL_ICONS.person;
+    const unitValue = spec.unitValue || 1;
+    const vertical = spec.vertical !== false; // default vertical stacking
+
+    const data = spec.data;
+    const maxVal = d3.max(data, d => d.value) || 1;
+    const maxIcons = Math.ceil(maxVal / unitValue);
+    const iconSize = spec.iconSize || 20;
+    const iconGap = 2;
+
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const labelW = 100;
+    const legendH = spec.unitLabel ? 30 : 0;
+
+    let H, margin;
+    if (vertical) {
+      // Vertical: columns side by side, icons stack upward
+      margin = { top: 12, right: 16, bottom: 28 + legendH, left: 16 };
+      const colH = maxIcons * (iconSize + iconGap);
+      H = colH + margin.top + margin.bottom;
+    } else {
+      // Horizontal: rows, icons go right
+      margin = { top: 12, right: 16, bottom: 12 + legendH, left: labelW };
+      const rowH = iconSize + 12;
+      H = data.length * rowH + margin.top + margin.bottom;
+    }
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+    const innerW = W - margin.left - margin.right;
+
+    if (vertical) {
+      const colW = Math.min(iconSize * 2.5, innerW / data.length);
+      const colH = maxIcons * (iconSize + iconGap);
+
+      data.forEach((d, di) => {
+        const n = Math.ceil(d.value / unitValue);
+        const partial = (d.value % unitValue) / unitValue;
+        const cx = di * colW + colW / 2 + (innerW - data.length * colW) / 2;
+        const color = d.color || PALETTE[di % PALETTE.length];
+
+        for (let i = 0; i < n; i++) {
+          const isLast = (i === n - 1) && partial > 0 && partial < 1;
+          const iy = colH - (i + 1) * (iconSize + iconGap);
+          const iconG = g.append('g')
+            .attr('transform', `translate(${cx - iconSize / 2},${iy})`);
+
+          if (isLast) {
+            // Partial icon: clip
+            const clipId = `pic-clip-${di}-${i}`;
+            svg.append('defs').append('clipPath').attr('id', clipId)
+              .append('rect').attr('x', 0).attr('y', iconSize * (1 - partial))
+              .attr('width', iconSize).attr('height', iconSize * partial);
+            iconG.append('path').attr('d', iconPath)
+              .attr('transform', `scale(${iconSize / 24})`)
+              .attr('fill', color).attr('opacity', 0.4);
+            iconG.append('path').attr('d', iconPath)
+              .attr('transform', `scale(${iconSize / 24})`)
+              .attr('fill', color).attr('clip-path', `url(#${clipId})`);
+          } else {
+            iconG.append('path').attr('d', iconPath)
+              .attr('transform', `scale(${iconSize / 24})`)
+              .attr('fill', color)
+              .attr('opacity', 0)
+              .transition().duration(200).delay(i * 30 + di * 60)
+              .attr('opacity', 0.9);
+          }
+        }
+
+        // Label below
+        g.append('text')
+          .attr('x', cx).attr('y', colH + 16)
+          .attr('text-anchor', 'middle').attr('fill', '#94a3b8')
+          .attr('font-size', '11px').text(d.label);
+      });
+    } else {
+      // Horizontal rows
+      const rowH = iconSize + 12;
+      data.forEach((d, di) => {
+        const n = Math.ceil(d.value / unitValue);
+        const partial = (d.value % unitValue) / unitValue;
+        const color = d.color || PALETTE[di % PALETTE.length];
+        const ry = di * rowH;
+
+        // Row label
+        g.append('text')
+          .attr('x', -8).attr('y', ry + iconSize / 2 + 4)
+          .attr('text-anchor', 'end').attr('fill', '#94a3b8')
+          .attr('font-size', '11px').text(d.label);
+
+        for (let i = 0; i < n; i++) {
+          const isLast = (i === n - 1) && partial > 0 && partial < 1;
+          const ix = i * (iconSize + iconGap);
+          const iconG = g.append('g')
+            .attr('transform', `translate(${ix},${ry})`);
+
+          if (isLast) {
+            const clipId = `pic-clip-${di}-${i}`;
+            svg.append('defs').append('clipPath').attr('id', clipId)
+              .append('rect').attr('x', 0).attr('y', 0)
+              .attr('width', iconSize * partial).attr('height', iconSize);
+            iconG.append('path').attr('d', iconPath)
+              .attr('transform', `scale(${iconSize / 24})`)
+              .attr('fill', color).attr('opacity', 0.4);
+            iconG.append('path').attr('d', iconPath)
+              .attr('transform', `scale(${iconSize / 24})`)
+              .attr('fill', color).attr('clip-path', `url(#${clipId})`);
+          } else {
+            iconG.append('path').attr('d', iconPath)
+              .attr('transform', `scale(${iconSize / 24})`)
+              .attr('fill', color)
+              .attr('opacity', 0)
+              .transition().duration(150).delay(i * 20 + di * 80)
+              .attr('opacity', 0.9);
+          }
+        }
+
+        // Value at end
+        g.append('text')
+          .attr('x', n * (iconSize + iconGap) + 6).attr('y', ry + iconSize / 2 + 4)
+          .attr('fill', '#64748b').attr('font-size', '10px')
+          .text(formatValue(d.value));
+      });
+    }
+
+    // Unit legend
+    if (spec.unitLabel) {
+      const leg = svg.append('g').attr('transform', `translate(${margin.left}, ${H - legendH + 4})`);
+      leg.append('path').attr('d', iconPath)
+        .attr('transform', `scale(${12 / 24})`).attr('fill', '#64748b');
+      leg.append('text').attr('x', 18).attr('y', 10)
+        .attr('fill', '#64748b').attr('font-size', '10px').text(spec.unitLabel);
+    }
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
 // ─── Choropleth Map (with layers) ────────────────────────────────────────────
 //
 // Supports a "layers" array for stacking multiple data layers on a single map:
@@ -1420,7 +1591,8 @@ export default function ChartPreview({ content }) {
 "type": "stackedbar"  — grouped or stacked bars
 "type": "radar"       — spider / radar polygon
 "type": "treemap"     — nested rectangles
-"type": "kpi"         — big number with trend`}</pre>
+"type": "kpi"         — big number with trend
+"type": "pictorial"   — isotype bar with stacked icons`}</pre>
       </div>
     );
   }
@@ -1444,8 +1616,9 @@ export default function ChartPreview({ content }) {
       {spec.type === 'radar'      && <RadarChart     spec={spec} />}
       {spec.type === 'treemap'    && <TreemapChart   spec={spec} />}
       {spec.type === 'kpi'        && <KpiChart       spec={spec} />}
+      {spec.type === 'pictorial'  && <PictorialChart spec={spec} />}
 
-      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi'].includes(spec.type) && (
+      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi','pictorial'].includes(spec.type) && (
         <div className="chart-error">
           Unknown type: <code>{spec.type}</code>.
         </div>
