@@ -5,19 +5,34 @@
  *   bar        — animated horizontal bar chart
  *   racingbar  — racing bar chart with play/pause controls
  *   voronoi    — animated Voronoi tessellation with moving points
+ *   heatmap    — colour-coded matrix grid
+ *   gauge      — radial gauge / KPI dial
+ *   funnel     — funnel / conversion chart
+ *   bubble     — bubble (scatter with size) chart
+ *   sankey     — flow / Sankey diagram
+ *   choropleth — map with region colours
  *
  * Spec DSL (JSON):
  *
  * Bar:
- *   { "type": "bar", "title": "My Chart",
- *     "data": [{ "label": "A", "value": 100, "color": "#4299e1" }, ...] }
- *
- * Racing Bar:
- *   { "type": "racingbar", "title": "Top Cities", "topN": 8, "fps": 2,
- *     "frames": [{ "year": 2020, "data": [{ "label": "Manila", "value": 1.8 }, ...] }, ...] }
- *
- * Voronoi:
- *   { "type": "voronoi", "title": "Voronoi", "points": 30, "speed": 1.0 }
+ *   { "type": "bar", "title": "...", "data": [{ "label": "A", "value": 100 }] }
+ * Heatmap:
+ *   { "type": "heatmap", "title": "...", "rows": ["Mon","Tue"], "cols": ["9am","10am"],
+ *     "data": [[1,2],[3,4]], "colorRange": ["#f0f9ff","#1e40af"] }
+ * Gauge:
+ *   { "type": "gauge", "title": "...", "value": 72, "min": 0, "max": 100, "unit": "%",
+ *     "zones": [{ "from": 0, "to": 50, "color": "#ef4444" }, ...] }
+ * Funnel:
+ *   { "type": "funnel", "title": "...", "data": [{ "label": "Visits", "value": 10000 }] }
+ * Bubble:
+ *   { "type": "bubble", "title": "...", "xLabel": "X", "yLabel": "Y",
+ *     "data": [{ "label": "A", "x": 10, "y": 20, "size": 5 }] }
+ * Sankey:
+ *   { "type": "sankey", "title": "...",
+ *     "nodes": ["A","B","C"], "links": [{ "source": 0, "target": 2, "value": 10 }] }
+ * Choropleth:
+ *   { "type": "choropleth", "title": "...", "map": "world",
+ *     "data": { "US": 100, "CN": 80 }, "colorRange": ["#dbeafe","#1e3a8a"] }
  */
 
 import { useRef, useEffect, useState, useMemo } from 'react';
@@ -370,6 +385,488 @@ function VoronoiChart({ spec }) {
   return <div ref={ref} className="chart-canvas chart-voronoi" />;
 }
 
+// ─── Heatmap ─────────────────────────────────────────────────────────────────
+
+function HeatmapChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data?.length) return;
+
+    const rows = spec.rows || spec.data.map((_, i) => `Row ${i + 1}`);
+    const cols = spec.cols || (spec.data[0] || []).map((_, i) => `Col ${i + 1}`);
+    const flat = [];
+    spec.data.forEach((row, ri) => {
+      row.forEach((val, ci) => flat.push({ row: ri, col: ci, value: val }));
+    });
+
+    const allVals = flat.map(d => d.value);
+    const minV = d3.min(allVals) ?? 0;
+    const maxV = d3.max(allVals) ?? 1;
+
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const margin = { top: 40, right: 16, bottom: 16, left: 80 };
+    const cellW = Math.min(48, (W - margin.left - margin.right) / cols.length);
+    const cellH = Math.min(36, 280 / rows.length);
+    const innerW = cols.length * cellW;
+    const innerH = rows.length * cellH;
+    const H = innerH + margin.top + margin.bottom;
+
+    const colorRange = spec.colorRange || ['#f0f9ff', '#1e40af'];
+    const color = d3.scaleLinear().domain([minV, maxV]).range(colorRange);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', margin.left + innerW + margin.right).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Column labels
+    g.selectAll('.col-label')
+      .data(cols).join('text').attr('class', 'col-label')
+      .attr('x', (_, i) => i * cellW + cellW / 2).attr('y', -6)
+      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '10px')
+      .text(d => d);
+
+    // Row labels
+    g.selectAll('.row-label')
+      .data(rows).join('text').attr('class', 'row-label')
+      .attr('x', -8).attr('y', (_, i) => i * cellH + cellH / 2 + 4)
+      .attr('text-anchor', 'end').attr('fill', '#94a3b8').attr('font-size', '11px')
+      .text(d => d);
+
+    // Cells
+    g.selectAll('.cell')
+      .data(flat).join('rect').attr('class', 'cell')
+      .attr('x', d => d.col * cellW).attr('y', d => d.row * cellH)
+      .attr('width', cellW - 1.5).attr('height', cellH - 1.5)
+      .attr('rx', 2).attr('fill', d => color(d.value))
+      .attr('opacity', 0)
+      .transition().duration(400).delay((_, i) => i * 8).attr('opacity', 1);
+
+    // Value labels inside cells
+    g.selectAll('.cell-val')
+      .data(flat).join('text').attr('class', 'cell-val')
+      .attr('x', d => d.col * cellW + cellW / 2).attr('y', d => d.row * cellH + cellH / 2 + 4)
+      .attr('text-anchor', 'middle').attr('font-size', Math.min(10, cellH * 0.4) + 'px')
+      .attr('fill', d => d3.lab(color(d.value)).l > 55 ? '#1e293b' : '#f8fafc')
+      .text(d => formatValue(d.value));
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Gauge ───────────────────────────────────────────────────────────────────
+
+function GaugeChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const value = spec.value ?? 0;
+    const min   = spec.min ?? 0;
+    const max   = spec.max ?? 100;
+    const unit  = spec.unit ?? '';
+    const zones = spec.zones || [
+      { from: min, to: min + (max - min) * 0.33, color: '#ef4444' },
+      { from: min + (max - min) * 0.33, to: min + (max - min) * 0.66, color: '#f59e0b' },
+      { from: min + (max - min) * 0.66, to: max, color: '#22c55e' },
+    ];
+
+    const { width } = el.getBoundingClientRect();
+    const size = Math.min(Math.max(200, width), 400);
+    const cx = size / 2, cy = size * 0.55;
+    const radius = size * 0.38;
+    const arcWidth = radius * 0.22;
+    const startAngle = -Math.PI * 0.75;
+    const endAngle   =  Math.PI * 0.75;
+    const angleScale = d3.scaleLinear().domain([min, max]).range([startAngle, endAngle]).clamp(true);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', size).attr('height', size * 0.7);
+
+    const arc = d3.arc().innerRadius(radius - arcWidth).outerRadius(radius);
+
+    // Zone arcs
+    zones.forEach(z => {
+      svg.append('path')
+        .attr('transform', `translate(${cx},${cy})`)
+        .attr('d', arc({ startAngle: angleScale(z.from), endAngle: angleScale(z.to) }))
+        .attr('fill', z.color).attr('opacity', 0.3);
+    });
+
+    // Value arc
+    const valAngle = angleScale(value);
+    svg.append('path')
+      .attr('transform', `translate(${cx},${cy})`)
+      .attr('d', arc({ startAngle, endAngle: startAngle }))
+      .attr('fill', zones.find(z => value >= z.from && value <= z.to)?.color || '#3b82f6')
+      .transition().duration(900).ease(d3.easeCubicOut)
+      .attrTween('d', () => {
+        const interp = d3.interpolate(startAngle, valAngle);
+        return t => arc({ startAngle, endAngle: interp(t) });
+      });
+
+    // Needle
+    const needleLen = radius * 0.72;
+    svg.append('line')
+      .attr('x1', cx).attr('y1', cy).attr('x2', cx).attr('y2', cy - needleLen)
+      .attr('stroke', '#e2e8f0').attr('stroke-width', 2).attr('stroke-linecap', 'round')
+      .attr('transform', `rotate(${startAngle * 180 / Math.PI}, ${cx}, ${cy})`)
+      .transition().duration(900).ease(d3.easeCubicOut)
+      .attr('transform', `rotate(${valAngle * 180 / Math.PI}, ${cx}, ${cy})`);
+
+    svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 5).attr('fill', '#cbd5e1');
+
+    // Value text
+    svg.append('text').attr('x', cx).attr('y', cy + radius * 0.45)
+      .attr('text-anchor', 'middle').attr('font-size', size * 0.1 + 'px')
+      .attr('font-weight', '700').attr('fill', '#e2e8f0')
+      .text(`${value}${unit}`);
+
+    // Min / Max labels
+    svg.append('text').attr('x', cx - radius * 0.85).attr('y', cy + radius * 0.2)
+      .attr('text-anchor', 'middle').attr('font-size', '10px').attr('fill', '#64748b')
+      .text(min);
+    svg.append('text').attr('x', cx + radius * 0.85).attr('y', cy + radius * 0.2)
+      .attr('text-anchor', 'middle').attr('font-size', '10px').attr('fill', '#64748b')
+      .text(max);
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Funnel ──────────────────────────────────────────────────────────────────
+
+function FunnelChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data?.length) return;
+
+    const data = spec.data;
+    const maxVal = d3.max(data, d => d.value) || 1;
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const margin = { top: 12, right: 24, bottom: 12, left: 24 };
+    const stepH = 44;
+    const gap = 4;
+    const innerW = W - margin.left - margin.right;
+    const H = data.length * (stepH + gap) + margin.top + margin.bottom;
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    data.forEach((d, i) => {
+      const frac = d.value / maxVal;
+      const barW = innerW * Math.max(0.08, frac);
+      const x = (innerW - barW) / 2;
+      const y = i * (stepH + gap);
+      const color = d.color || PALETTE[i % PALETTE.length];
+
+      // Trapezoid bar
+      const nextFrac = data[i + 1] ? Math.max(0.08, data[i + 1].value / maxVal) : frac * 0.7;
+      const nextW = innerW * nextFrac;
+      const x1 = x, x2 = x + barW;
+      const nx1 = (innerW - nextW) / 2, nx2 = nx1 + nextW;
+      g.append('polygon')
+        .attr('points', `${x1},${y} ${x2},${y} ${nx2},${y + stepH} ${nx1},${y + stepH}`)
+        .attr('fill', color).attr('opacity', 0)
+        .transition().duration(500).delay(i * 80).attr('opacity', 0.85);
+
+      // Label
+      g.append('text')
+        .attr('x', innerW / 2).attr('y', y + stepH / 2 + 1)
+        .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+        .attr('fill', '#fff').attr('font-size', '12px').attr('font-weight', '600')
+        .attr('opacity', 0)
+        .text(`${d.label}  ${formatValue(d.value)}`)
+        .transition().duration(400).delay(i * 80 + 200).attr('opacity', 1);
+
+      // Conversion rate
+      if (i > 0) {
+        const pct = ((d.value / data[i - 1].value) * 100).toFixed(1);
+        g.append('text')
+          .attr('x', innerW - 4).attr('y', y + 4)
+          .attr('text-anchor', 'end').attr('fill', '#64748b').attr('font-size', '10px')
+          .text(`${pct}%`);
+      }
+    });
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Bubble Chart ────────────────────────────────────────────────────────────
+
+function BubbleChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data?.length) return;
+
+    const data = spec.data;
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const H = Math.min(400, W * 0.65);
+    const margin = { top: 16, right: 24, bottom: 40, left: 50 };
+    const innerW = W - margin.left - margin.right;
+    const innerH = H - margin.top - margin.bottom;
+
+    const xExtent = d3.extent(data, d => d.x);
+    const yExtent = d3.extent(data, d => d.y);
+    const sizeExtent = d3.extent(data, d => d.size ?? 1);
+
+    const x = d3.scaleLinear().domain([xExtent[0] * 0.9, xExtent[1] * 1.1]).range([0, innerW]);
+    const y = d3.scaleLinear().domain([yExtent[0] * 0.9, yExtent[1] * 1.1]).range([innerH, 0]);
+    const r = d3.scaleSqrt().domain([sizeExtent[0], sizeExtent[1]]).range([4, 32]);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Axes
+    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(6))
+      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+    g.append('g').call(d3.axisLeft(y).ticks(6))
+      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+    g.selectAll('.domain, .tick line').attr('stroke', '#334155');
+
+    // Axis labels
+    if (spec.xLabel) {
+      svg.append('text').attr('x', margin.left + innerW / 2).attr('y', H - 4)
+        .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '11px')
+        .text(spec.xLabel);
+    }
+    if (spec.yLabel) {
+      svg.append('text').attr('x', 14).attr('y', margin.top + innerH / 2)
+        .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '11px')
+        .attr('transform', `rotate(-90, 14, ${margin.top + innerH / 2})`)
+        .text(spec.yLabel);
+    }
+
+    // Bubbles
+    g.selectAll('.bubble')
+      .data(data).join('circle').attr('class', 'bubble')
+      .attr('cx', d => x(d.x)).attr('cy', d => y(d.y))
+      .attr('r', 0)
+      .attr('fill', (d, i) => pickColor(d, i)).attr('fill-opacity', 0.7)
+      .attr('stroke', (d, i) => pickColor(d, i)).attr('stroke-width', 1.5).attr('stroke-opacity', 0.9)
+      .transition().duration(600).delay((_, i) => i * 40)
+      .attr('r', d => r(d.size ?? 1));
+
+    // Labels
+    g.selectAll('.b-label')
+      .data(data).join('text').attr('class', 'b-label')
+      .attr('x', d => x(d.x)).attr('y', d => y(d.y) - r(d.size ?? 1) - 4)
+      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '10px')
+      .text(d => d.label || '');
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Sankey Diagram ──────────────────────────────────────────────────────────
+
+function SankeyChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.nodes?.length || !spec.links?.length) return;
+
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const H = Math.min(420, W * 0.55);
+    const margin = { top: 12, right: 16, bottom: 12, left: 16 };
+
+    const nodes = spec.nodes.map((n, i) => ({ name: typeof n === 'string' ? n : n.name, index: i }));
+    const links = spec.links.map(l => ({ source: l.source, target: l.target, value: l.value }));
+
+    // Simple Sankey layout (no d3-sankey dependency)
+    // Group nodes into columns by topological depth
+    const adj = new Map();
+    nodes.forEach(n => adj.set(n.index, { depth: 0, sources: [], targets: [] }));
+    links.forEach(l => {
+      adj.get(l.target).sources.push(l.source);
+      adj.get(l.source).targets.push(l.target);
+    });
+    // BFS to assign depths
+    const visited = new Set();
+    const queue = nodes.filter(n => adj.get(n.index).sources.length === 0).map(n => n.index);
+    if (queue.length === 0) queue.push(0); // fallback
+    queue.forEach(idx => visited.add(idx));
+    let head = 0;
+    while (head < queue.length) {
+      const idx = queue[head++];
+      const info = adj.get(idx);
+      info.targets.forEach(t => {
+        const tInfo = adj.get(t);
+        tInfo.depth = Math.max(tInfo.depth, info.depth + 1);
+        if (!visited.has(t)) { visited.add(t); queue.push(t); }
+      });
+    }
+
+    const maxDepth = d3.max(nodes, n => adj.get(n.index).depth) || 1;
+    const innerW = W - margin.left - margin.right;
+    const innerH = H - margin.top - margin.bottom;
+    const colW = 18;
+    const colSpacing = (innerW - colW) / Math.max(1, maxDepth);
+
+    // Layout nodes vertically within each column
+    const columns = Array.from({ length: maxDepth + 1 }, () => []);
+    nodes.forEach(n => columns[adj.get(n.index).depth].push(n));
+    columns.forEach(col => {
+      const totalVal = col.reduce((s, n) => {
+        const val = d3.sum(links.filter(l => l.source === n.index || l.target === n.index), l => l.value);
+        return s + Math.max(1, val);
+      }, 0);
+      let y = 0;
+      col.forEach(n => {
+        const val = d3.sum(links.filter(l => l.source === n.index || l.target === n.index), l => l.value) || 1;
+        const h = Math.max(8, (val / totalVal) * innerH * 0.85);
+        n.x = adj.get(n.index).depth * colSpacing;
+        n.y = y;
+        n.h = h;
+        y += h + 6;
+      });
+      // Centre column vertically
+      const totalH = y - 6;
+      const offset = (innerH - totalH) / 2;
+      col.forEach(n => n.y += Math.max(0, offset));
+    });
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Links as curved paths
+    links.forEach((l, li) => {
+      const sNode = nodes[l.source];
+      const tNode = nodes[l.target];
+      if (!sNode || !tNode) return;
+      const sy = sNode.y + sNode.h / 2;
+      const ty = tNode.y + tNode.h / 2;
+      const sx = sNode.x + colW;
+      const tx = tNode.x;
+      const thickness = Math.max(2, Math.min(sNode.h, tNode.h) * 0.6);
+      g.append('path')
+        .attr('d', `M${sx},${sy} C${(sx + tx) / 2},${sy} ${(sx + tx) / 2},${ty} ${tx},${ty}`)
+        .attr('stroke', PALETTE[li % PALETTE.length]).attr('stroke-width', thickness)
+        .attr('fill', 'none').attr('stroke-opacity', 0)
+        .transition().duration(600).delay(li * 50).attr('stroke-opacity', 0.35);
+    });
+
+    // Node rects
+    nodes.forEach((n, i) => {
+      g.append('rect')
+        .attr('x', n.x).attr('y', n.y).attr('width', colW).attr('height', n.h)
+        .attr('rx', 3).attr('fill', PALETTE[i % PALETTE.length]).attr('opacity', 0.85);
+      g.append('text')
+        .attr('x', n.x + (adj.get(n.index).depth === maxDepth ? -6 : colW + 6))
+        .attr('y', n.y + n.h / 2 + 4)
+        .attr('text-anchor', adj.get(n.index).depth === maxDepth ? 'end' : 'start')
+        .attr('fill', '#cbd5e1').attr('font-size', '11px')
+        .text(n.name);
+    });
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Choropleth Map ──────────────────────────────────────────────────────────
+
+function ChoroplethChart({ spec }) {
+  const ref = useRef(null);
+  const [tooltip, setTooltip] = useState(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data) return;
+
+    const mapName = spec.map || 'world';
+    const values = spec.data; // { "US": 100, "CN": 80, ... }
+    const vals = Object.values(values).filter(v => typeof v === 'number');
+    const extent = [d3.min(vals) ?? 0, d3.max(vals) ?? 100];
+    const colorRange = spec.colorRange || ['#dbeafe', '#1e3a8a'];
+    const color = d3.scaleLinear().domain(extent).range(colorRange);
+
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const H = Math.min(400, W * 0.55);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+
+    // Load the SVG map from /maps/
+    fetch(`/maps/${mapName}.svg`)
+      .then(r => r.ok ? r.text() : null)
+      .then(svgText => {
+        if (!svgText) {
+          svg.append('text').attr('x', W / 2).attr('y', H / 2)
+            .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '13px')
+            .text(`Map "${mapName}" not found in /maps/`);
+          return;
+        }
+        // Parse SVG to get paths
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgText, 'image/svg+xml');
+        const paths = doc.querySelectorAll('path[id]');
+        const srcSvg = doc.querySelector('svg');
+        const vb = srcSvg?.getAttribute('viewBox') || `0 0 ${W} ${H}`;
+
+        const g = svg.append('g');
+        // Fit the viewBox into our dimensions
+        const [, , vbW, vbH] = vb.split(/\s+/).map(Number);
+        const scale = Math.min(W / vbW, H / vbH) * 0.92;
+        const tx = (W - vbW * scale) / 2;
+        const ty = (H - vbH * scale) / 2;
+        g.attr('transform', `translate(${tx},${ty}) scale(${scale})`);
+
+        paths.forEach(p => {
+          const id = p.getAttribute('id');
+          const val = values[id];
+          const pathEl = g.append('path')
+            .attr('d', p.getAttribute('d'))
+            .attr('fill', val != null ? color(val) : '#1e293b')
+            .attr('stroke', '#334155').attr('stroke-width', 0.5 / scale)
+            .style('cursor', val != null ? 'pointer' : 'default');
+          if (val != null) {
+            pathEl
+              .on('mouseenter', (e) => setTooltip({ x: e.clientX, y: e.clientY, label: id, value: val }))
+              .on('mouseleave', () => setTooltip(null));
+          }
+        });
+      });
+
+  }, [spec]);
+
+  return (
+    <div ref={ref} className="chart-canvas" style={{ position: 'relative' }}>
+      {tooltip && (
+        <div style={{
+          position: 'fixed', left: tooltip.x + 10, top: tooltip.y - 30,
+          background: '#1e293b', color: '#e2e8f0', padding: '4px 10px',
+          borderRadius: 4, fontSize: 12, pointerEvents: 'none', zIndex: 999,
+          border: '1px solid #334155',
+        }}>
+          <strong>{tooltip.label}</strong>: {formatValue(tooltip.value)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Public component ─────────────────────────────────────────────────────────
 
 export default function ChartPreview({ content }) {
@@ -391,9 +888,15 @@ export default function ChartPreview({ content }) {
     return (
       <div className="chart-hint">
         <p>Add a <code>"type"</code> field to your chart spec:</p>
-        <pre>{`"type": "bar"        — animated bar chart
-"type": "racingbar"  — racing bar with play/pause
-"type": "voronoi"    — animated Voronoi tessellation`}</pre>
+        <pre>{`"type": "bar"         — animated bar chart
+"type": "racingbar"   — racing bar with play/pause
+"type": "voronoi"     — animated Voronoi tessellation
+"type": "heatmap"     — colour-coded matrix
+"type": "gauge"       — radial KPI dial
+"type": "funnel"      — conversion funnel
+"type": "bubble"      — scatter with bubble sizes
+"type": "sankey"      — flow / Sankey diagram
+"type": "choropleth"  — coloured region map`}</pre>
       </div>
     );
   }
@@ -402,14 +905,20 @@ export default function ChartPreview({ content }) {
     <div className="chart-preview-wrap">
       {spec.title && <div className="chart-title">{spec.title}</div>}
 
-      {spec.type === 'bar'       && <BarChart    spec={spec} />}
-      {spec.type === 'racingbar' && <RacingBar   spec={spec} />}
-      {spec.type === 'voronoi'   && <VoronoiChart spec={spec} />}
+      {spec.type === 'bar'        && <BarChart       spec={spec} />}
+      {spec.type === 'racingbar'  && <RacingBar      spec={spec} />}
+      {spec.type === 'voronoi'    && <VoronoiChart   spec={spec} />}
+      {spec.type === 'heatmap'    && <HeatmapChart   spec={spec} />}
+      {spec.type === 'gauge'      && <GaugeChart     spec={spec} />}
+      {spec.type === 'funnel'     && <FunnelChart    spec={spec} />}
+      {spec.type === 'bubble'     && <BubbleChart    spec={spec} />}
+      {spec.type === 'sankey'     && <SankeyChart    spec={spec} />}
+      {spec.type === 'choropleth' && <ChoroplethChart spec={spec} />}
 
-      {!['bar', 'racingbar', 'voronoi'].includes(spec.type) && (
+      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth'].includes(spec.type) && (
         <div className="chart-error">
           Unknown type: <code>{spec.type}</code>.<br />
-          Supported: <code>bar</code>, <code>racingbar</code>, <code>voronoi</code>.
+          Supported: <code>bar</code>, <code>racingbar</code>, <code>voronoi</code>, <code>heatmap</code>, <code>gauge</code>, <code>funnel</code>, <code>bubble</code>, <code>sankey</code>, <code>choropleth</code>.
         </div>
       )}
     </div>

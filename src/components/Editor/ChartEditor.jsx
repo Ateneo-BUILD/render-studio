@@ -176,6 +176,89 @@ const CHART_TEMPLATES = {
     points: 20,
     speed: 3.5,
   }, null, 2),
+
+  'Heatmap – Weekly Activity': JSON.stringify({
+    type: 'heatmap',
+    title: 'Weekly Activity (commits)',
+    rows: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+    cols: ['9am', '10am', '11am', '12pm', '1pm', '2pm', '3pm', '4pm', '5pm'],
+    data: [
+      [2, 5, 8, 4, 3, 6, 9, 7, 1],
+      [3, 7, 12, 6, 2, 8, 11, 5, 3],
+      [1, 4, 9, 14, 5, 7, 10, 8, 2],
+      [4, 6, 7, 3, 8, 12, 6, 4, 1],
+      [6, 3, 5, 2, 1, 4, 3, 2, 0],
+    ],
+    colorRange: ['#0f172a', '#3b82f6'],
+  }, null, 2),
+
+  'Gauge – Server Load': JSON.stringify({
+    type: 'gauge',
+    title: 'Server CPU Load',
+    value: 72,
+    min: 0,
+    max: 100,
+    unit: '%',
+    zones: [
+      { from: 0, to: 40, color: '#22c55e' },
+      { from: 40, to: 75, color: '#f59e0b' },
+      { from: 75, to: 100, color: '#ef4444' },
+    ],
+  }, null, 2),
+
+  'Funnel – Sales Pipeline': JSON.stringify({
+    type: 'funnel',
+    title: 'Sales Pipeline',
+    data: [
+      { label: 'Leads', value: 12000, color: '#3b82f6' },
+      { label: 'Qualified', value: 7200, color: '#6366f1' },
+      { label: 'Proposal', value: 3100, color: '#8b5cf6' },
+      { label: 'Negotiation', value: 1400, color: '#a855f7' },
+      { label: 'Closed Won', value: 680, color: '#22c55e' },
+    ],
+  }, null, 2),
+
+  'Bubble – Country Metrics': JSON.stringify({
+    type: 'bubble',
+    title: 'GDP vs Life Expectancy',
+    xLabel: 'GDP per capita (K)',
+    yLabel: 'Life Expectancy',
+    data: [
+      { label: 'US', x: 63, y: 78, size: 331, color: '#3b82f6' },
+      { label: 'China', x: 12, y: 77, size: 1400, color: '#ef4444' },
+      { label: 'Japan', x: 40, y: 84, size: 126, color: '#f59e0b' },
+      { label: 'Germany', x: 46, y: 81, size: 83, color: '#22c55e' },
+      { label: 'India', x: 2.3, y: 70, size: 1380, color: '#a855f7' },
+      { label: 'Brazil', x: 8.7, y: 76, size: 212, color: '#06b6d4' },
+      { label: 'Nigeria', x: 2.1, y: 55, size: 206, color: '#f97316' },
+    ],
+  }, null, 2),
+
+  'Sankey – Energy Flow': JSON.stringify({
+    type: 'sankey',
+    title: 'Energy Sources → Usage',
+    nodes: ['Solar', 'Wind', 'Gas', 'Electricity', 'Heat', 'Transport'],
+    links: [
+      { source: 0, target: 3, value: 40 },
+      { source: 1, target: 3, value: 30 },
+      { source: 2, target: 3, value: 20 },
+      { source: 2, target: 4, value: 35 },
+      { source: 3, target: 5, value: 50 },
+      { source: 3, target: 4, value: 25 },
+    ],
+  }, null, 2),
+
+  'Choropleth – World GDP': JSON.stringify({
+    type: 'choropleth',
+    title: 'GDP by Country (trillions USD)',
+    map: 'world',
+    data: {
+      US: 25.5, CN: 18.0, JP: 4.2, DE: 4.1, GB: 3.1, IN: 3.4,
+      FR: 2.8, BR: 1.9, CA: 2.1, KR: 1.7, AU: 1.7, RU: 1.8,
+      MX: 1.3, ID: 1.3, SA: 1.1, IT: 2.0, ES: 1.4,
+    },
+    colorRange: ['#dbeafe', '#1e3a8a'],
+  }, null, 2),
 };
 
 
@@ -193,7 +276,30 @@ Supported chart types:
   "frames": [{ "year": N, "data": [{ "label": "...", "value": N }] }] }
 
 3. Voronoi tessellation:
-{ "type": "voronoi", "title": "...", "points": 30, "speed": 1.0 }`;
+{ "type": "voronoi", "title": "...", "points": 30, "speed": 1.0 }
+
+4. Heatmap:
+{ "type": "heatmap", "title": "...", "rows": ["R1","R2"], "cols": ["C1","C2"],
+  "data": [[1,2],[3,4]], "colorRange": ["#low","#high"] }
+
+5. Gauge:
+{ "type": "gauge", "title": "...", "value": 72, "min": 0, "max": 100, "unit": "%",
+  "zones": [{ "from": 0, "to": 50, "color": "#hex" }] }
+
+6. Funnel:
+{ "type": "funnel", "title": "...", "data": [{ "label": "Step", "value": N, "color": "#hex" }] }
+
+7. Bubble chart:
+{ "type": "bubble", "title": "...", "xLabel": "X", "yLabel": "Y",
+  "data": [{ "label": "A", "x": 10, "y": 20, "size": 5, "color": "#hex" }] }
+
+8. Sankey diagram:
+{ "type": "sankey", "title": "...",
+  "nodes": ["A","B","C"], "links": [{ "source": 0, "target": 2, "value": 10 }] }
+
+9. Choropleth map:
+{ "type": "choropleth", "title": "...", "map": "world",
+  "data": { "US": 100, "CN": 80 }, "colorRange": ["#low","#high"] }`;
 
 // ── Component ────────────────────────────────────────────────────────────────
 
