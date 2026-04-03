@@ -559,7 +559,22 @@ INTERACTIVE SIMULATION STARTERS (params control the starting state; live control
 { "type": "sir", "title": "COVID-19 Spread Simulation", "population": 10000,
   "infected0": 10, "beta": 0.3, "gamma": 0.1 }
   beta: transmission rate per day, gamma: recovery rate per day.
-  R₀ = β/γ is shown live. Herd immunity threshold = 1 − 1/R₀.`;
+  R₀ = β/γ is shown live. Herd immunity threshold = 1 − 1/R₀.
+
+OPTIONAL STYLE OBJECT (all chart types support this):
+Add a "style" key to control fonts and colors. All fields are optional; unset fields use defaults.
+{ "style": {
+    "fontFamily": "Georgia, serif",   // font for all chart text (default: inherited from page)
+    "labelSize": 10,                  // axis tick labels, legend text (default: 10)
+    "valueSize": 12,                  // bar values, data labels (default: 12)
+    "titleSize": 15,                  // chart title font size in px (default: 15)
+    "labelColor": "#94a3b8",          // axis labels / legend (default: #94a3b8)
+    "valueColor": "#e2e8f0",          // data value labels (default: #e2e8f0)
+    "dimColor": "#64748b",            // secondary/dim text (default: #64748b)
+    "titleColor": "#e2e8f0",          // title color (default: #e2e8f0)
+    "titleWeight": "600"              // title font-weight (default: "600")
+  } }
+Example: { "type": "bar", "title": "Sales", "style": { "fontFamily": "Georgia", "labelSize": 12 }, "data": [...] }`;
 
 // ── Component ────────────────────────────────────────────────────────────────
 

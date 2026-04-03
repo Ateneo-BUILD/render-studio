@@ -178,6 +178,43 @@ export default function ChartVisualEditor({ spec, onChange }) {
         </Field>
       </div>
 
+      {/* ── Style (fonts & colors) ──────────────────────────────────────── */}
+      <div className="cve-section-label">Style</div>
+      <Field label="Font Family">
+        <input className="cve-input" value={spec.style?.fontFamily || ''} placeholder="inherit (default)"
+          onChange={e => onChange({ ...spec, style: { ...(spec.style || {}), fontFamily: e.target.value || undefined } })} />
+      </Field>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Field label="Label size (px)">
+          <input className="cve-input" type="number" value={spec.style?.labelSize || ''} placeholder="10"
+            onChange={e => onChange({ ...spec, style: { ...(spec.style || {}), labelSize: Number(e.target.value) || undefined } })} min={6} max={24} step={1} />
+        </Field>
+        <Field label="Value size (px)">
+          <input className="cve-input" type="number" value={spec.style?.valueSize || ''} placeholder="12"
+            onChange={e => onChange({ ...spec, style: { ...(spec.style || {}), valueSize: Number(e.target.value) || undefined } })} min={6} max={32} step={1} />
+        </Field>
+        <Field label="Title size (px)">
+          <input className="cve-input" type="number" value={spec.style?.titleSize || ''} placeholder="15"
+            onChange={e => onChange({ ...spec, style: { ...(spec.style || {}), titleSize: Number(e.target.value) || undefined } })} min={8} max={48} step={1} />
+        </Field>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Field label="Label color">
+          <ColorInput value={spec.style?.labelColor || '#94a3b8'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), labelColor: v } })} />
+        </Field>
+        <Field label="Value color">
+          <ColorInput value={spec.style?.valueColor || '#e2e8f0'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), valueColor: v } })} />
+        </Field>
+        <Field label="Dim color">
+          <ColorInput value={spec.style?.dimColor || '#64748b'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), dimColor: v } })} />
+        </Field>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Field label="Title color">
+          <ColorInput value={spec.style?.titleColor || '#e2e8f0'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), titleColor: v } })} />
+        </Field>
+      </div>
+
       {/* ── Bar / Funnel / Pie / Donut ─────────────────────────────────── */}
       {(type === 'bar' || type === 'funnel' || type === 'pie' || type === 'donut') && (
         <>

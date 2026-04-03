@@ -78,6 +78,24 @@ function formatValue(v) {
   return String(v);
 }
 
+// ─── Style resolver ───────────────────────────────────────────────────────────
+// Merges spec.style with defaults.  All chart components call resolveStyle() to
+// get typed tokens instead of hardcoded color/size literals.
+
+function resolveStyle(style = {}) {
+  return {
+    fontFamily:  style.fontFamily  ?? 'inherit',
+    titleSize:   style.titleSize   ?? 15,
+    titleColor:  style.titleColor  ?? '#e2e8f0',
+    titleWeight: style.titleWeight ?? '600',
+    labelSize:   style.labelSize   ?? 10,
+    labelColor:  style.labelColor  ?? '#94a3b8',
+    valueSize:   style.valueSize   ?? 12,
+    valueColor:  style.valueColor  ?? '#e2e8f0',
+    dimColor:    style.dimColor    ?? '#64748b',
+  };
+}
+
 // ─── Bar Chart ────────────────────────────────────────────────────────────────
 
 function BarChart({ spec }) {
@@ -86,6 +104,7 @@ function BarChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const sorted = [...spec.data].sort((a, b) => b.value - a.value);
     const { W } = chartSize(el, spec);
@@ -121,8 +140,9 @@ function BarChart({ spec }) {
       .attr('x', -8)
       .attr('y', d => y(d.label) + y.bandwidth() / 2 + 4)
       .attr('text-anchor', 'end')
-      .attr('fill', '#a0a0a0')
-      .attr('font-size', '12px')
+      .attr('fill', st.labelColor)
+      .attr('font-size', `${st.valueSize}px`)
+      .attr('font-family', st.fontFamily)
       .text(d => d.label);
 
     // Bars
@@ -148,8 +168,9 @@ function BarChart({ spec }) {
       .attr('class', 'val-label')
       .attr('y', d => y(d.label) + y.bandwidth() / 2 + 4)
       .attr('x', d => x(d.value) + 6)
-      .attr('fill', '#777')
-      .attr('font-size', '11px')
+      .attr('fill', st.dimColor)
+      .attr('font-size', `${st.labelSize + 1}px`)
+      .attr('font-family', st.fontFamily)
       .attr('opacity', 0)
       .text(d => formatValue(d.value))
       .transition()
@@ -189,6 +210,7 @@ function RacingBar({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !frames.length) return;
+    const st = resolveStyle(spec?.style);
 
     const currentData = frames[frame];
     if (!currentData) return;
@@ -247,7 +269,8 @@ function RacingBar({ spec }) {
       .join(
         enter => enter.append('text').attr('class', 'rlabel')
           .attr('x', -8).attr('y', innerH).attr('text-anchor', 'end')
-          .attr('fill', '#a0a0a0').attr('font-size', '12px').attr('opacity', 0),
+          .attr('font-family', st.fontFamily)
+          .attr('fill', st.labelColor).attr('font-size', `${st.valueSize}px`).attr('opacity', 0),
         update => update,
         exit => exit.transition(t).attr('opacity', 0).remove()
       )
@@ -261,8 +284,8 @@ function RacingBar({ spec }) {
       .data(sorted, d => d.label)
       .join(
         enter => enter.append('text').attr('class', 'rval')
-          .attr('x', 6).attr('y', innerH).attr('fill', '#777')
-          .attr('font-size', '11px').attr('opacity', 0),
+          .attr('x', 6).attr('y', innerH).attr('fill', st.dimColor)
+          .attr('font-size', `${st.labelSize + 1}px`).attr('opacity', 0).attr('font-family', st.fontFamily),
         update => update,
         exit => exit.transition(t).attr('opacity', 0).remove()
       )
@@ -413,6 +436,7 @@ function HeatmapChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const rows = spec.rows || spec.data.map((_, i) => `Row ${i + 1}`);
     const cols = spec.cols || (spec.data[0] || []).map((_, i) => `Col ${i + 1}`);
@@ -444,14 +468,16 @@ function HeatmapChart({ spec }) {
     g.selectAll('.col-label')
       .data(cols).join('text').attr('class', 'col-label')
       .attr('x', (_, i) => i * cellW + cellW / 2).attr('y', -6)
-      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '10px')
+      .attr('text-anchor', 'middle').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`)
+      .attr('font-family', st.fontFamily)
       .text(d => d);
 
     // Row labels
     g.selectAll('.row-label')
       .data(rows).join('text').attr('class', 'row-label')
       .attr('x', -8).attr('y', (_, i) => i * cellH + cellH / 2 + 4)
-      .attr('text-anchor', 'end').attr('fill', '#94a3b8').attr('font-size', '11px')
+      .attr('text-anchor', 'end').attr('fill', st.labelColor).attr('font-size', `${st.labelSize + 1}px`)
+      .attr('font-family', st.fontFamily)
       .text(d => d);
 
     // Cells
@@ -485,6 +511,7 @@ function GaugeChart({ spec }) {
     const el = ref.current;
     if (!el) return;
 
+    const st = resolveStyle(spec?.style);
     const value = spec.value ?? 0;
     const min   = spec.min ?? 0;
     const max   = spec.max ?? 100;
@@ -541,17 +568,17 @@ function GaugeChart({ spec }) {
 
     // Value text
     svg.append('text').attr('x', cx).attr('y', cy + radius * 0.45)
-      .attr('text-anchor', 'middle').attr('font-size', size * 0.1 + 'px')
-      .attr('font-weight', '700').attr('fill', '#e2e8f0')
+      .attr('text-anchor', 'middle').attr('font-size', Math.max(size * 0.1, st.valueSize) + 'px')
+      .attr('font-weight', '700').attr('fill', st.valueColor).attr('font-family', st.fontFamily)
       .text(`${value}${unit}`);
 
     // Min / Max labels
     svg.append('text').attr('x', cx - radius * 0.85).attr('y', cy + radius * 0.2)
-      .attr('text-anchor', 'middle').attr('font-size', '10px').attr('fill', '#64748b')
-      .text(min);
+      .attr('text-anchor', 'middle').attr('font-size', `${st.labelSize}px`).attr('fill', st.dimColor)
+      .attr('font-family', st.fontFamily).text(min);
     svg.append('text').attr('x', cx + radius * 0.85).attr('y', cy + radius * 0.2)
-      .attr('text-anchor', 'middle').attr('font-size', '10px').attr('fill', '#64748b')
-      .text(max);
+      .attr('text-anchor', 'middle').attr('font-size', `${st.labelSize}px`).attr('fill', st.dimColor)
+      .attr('font-family', st.fontFamily).text(max);
 
   }, [spec]);
 
@@ -566,6 +593,7 @@ function FunnelChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const data = spec.data;
     const maxVal = d3.max(data, d => d.value) || 1;
@@ -601,8 +629,8 @@ function FunnelChart({ spec }) {
       g.append('text')
         .attr('x', innerW / 2).attr('y', y + stepH / 2 + 1)
         .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-        .attr('fill', '#fff').attr('font-size', '12px').attr('font-weight', '600')
-        .attr('opacity', 0)
+        .attr('fill', '#fff').attr('font-size', `${st.valueSize}px`).attr('font-weight', '600')
+        .attr('font-family', st.fontFamily).attr('opacity', 0)
         .text(`${d.label}  ${formatValue(d.value)}`)
         .transition().duration(400).delay(i * 80 + 200).attr('opacity', 1);
 
@@ -611,8 +639,8 @@ function FunnelChart({ spec }) {
         const pct = ((d.value / data[i - 1].value) * 100).toFixed(1);
         g.append('text')
           .attr('x', innerW - 4).attr('y', y + 4)
-          .attr('text-anchor', 'end').attr('fill', '#64748b').attr('font-size', '10px')
-          .text(`${pct}%`);
+          .attr('text-anchor', 'end').attr('fill', st.dimColor).attr('font-size', `${st.labelSize}px`)
+          .attr('font-family', st.fontFamily).text(`${pct}%`);
       }
     });
 
@@ -629,6 +657,7 @@ function BubbleChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const data = spec.data;
     const { W, H } = chartSize(el, spec, 0.65);
@@ -650,20 +679,21 @@ function BubbleChart({ spec }) {
 
     // Axes
     g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(6))
-      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+      .selectAll('text').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`).attr('font-family', st.fontFamily);
     g.append('g').call(d3.axisLeft(y).ticks(6))
-      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+      .selectAll('text').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`).attr('font-family', st.fontFamily);
     g.selectAll('.domain, .tick line').attr('stroke', '#334155');
 
     // Axis labels
     if (spec.xLabel) {
       svg.append('text').attr('x', margin.left + innerW / 2).attr('y', H - 4)
-        .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '11px')
-        .text(spec.xLabel);
+        .attr('text-anchor', 'middle').attr('fill', st.labelColor).attr('font-size', `${st.labelSize + 1}px`)
+        .attr('font-family', st.fontFamily).text(spec.xLabel);
     }
     if (spec.yLabel) {
       svg.append('text').attr('x', 14).attr('y', margin.top + innerH / 2)
-        .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '11px')
+        .attr('text-anchor', 'middle').attr('fill', st.labelColor).attr('font-size', `${st.labelSize + 1}px`)
+        .attr('font-family', st.fontFamily)
         .attr('transform', `rotate(-90, 14, ${margin.top + innerH / 2})`)
         .text(spec.yLabel);
     }
@@ -682,8 +712,8 @@ function BubbleChart({ spec }) {
     g.selectAll('.b-label')
       .data(data).join('text').attr('class', 'b-label')
       .attr('x', d => x(d.x)).attr('y', d => y(d.y) - r(d.size ?? 1) - 4)
-      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '10px')
-      .text(d => d.label || '');
+      .attr('text-anchor', 'middle').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`)
+      .attr('font-family', st.fontFamily).text(d => d.label || '');
 
   }, [spec]);
 
@@ -698,6 +728,7 @@ function SankeyChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.nodes?.length || !spec.links?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const { W, H } = chartSize(el, spec, 0.55);
     const margin = { top: 12, right: 16, bottom: 12, left: 16 };
@@ -788,8 +819,8 @@ function SankeyChart({ spec }) {
         .attr('x', n.x + (adj.get(n.index).depth === maxDepth ? -6 : colW + 6))
         .attr('y', n.y + n.h / 2 + 4)
         .attr('text-anchor', adj.get(n.index).depth === maxDepth ? 'end' : 'start')
-        .attr('fill', '#cbd5e1').attr('font-size', '11px')
-        .text(n.name);
+        .attr('fill', st.valueColor).attr('font-size', `${st.labelSize + 1}px`)
+        .attr('font-family', st.fontFamily).text(n.name);
     });
 
   }, [spec]);
@@ -805,6 +836,7 @@ function LineChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.series?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const series = spec.series; // [{ label, data: [{x,y}] or values:[N], color }]
     const labels = spec.labels; // optional x-axis labels
@@ -830,9 +862,9 @@ function LineChart({ spec }) {
 
     // Grid
     g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(6).tickFormat(i => labels?.[i] ?? i))
-      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+      .selectAll('text').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`).attr('font-family', st.fontFamily);
     g.append('g').call(d3.axisLeft(y).ticks(5))
-      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+      .selectAll('text').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`).attr('font-family', st.fontFamily);
     g.selectAll('.domain, .tick line').attr('stroke', '#334155');
 
     // Lines + dots
@@ -860,13 +892,14 @@ function LineChart({ spec }) {
       normSeries.forEach((s, i) => {
         leg.append('rect').attr('x', i * 100).attr('y', 0).attr('width', 10).attr('height', 10).attr('rx', 2)
           .attr('fill', s.color || PALETTE[i % PALETTE.length]);
-        leg.append('text').attr('x', i * 100 + 14).attr('y', 9).attr('fill', '#94a3b8').attr('font-size', '10px')
-          .text(s.label || `Series ${i + 1}`);
+        leg.append('text').attr('x', i * 100 + 14).attr('y', 9).attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`)
+          .attr('font-family', st.fontFamily).text(s.label || `Series ${i + 1}`);
       });
     }
 
     if (spec.xLabel) svg.append('text').attr('x', margin.left + innerW / 2).attr('y', H - 4)
-      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '11px').text(spec.xLabel);
+      .attr('text-anchor', 'middle').attr('fill', st.labelColor).attr('font-size', `${st.labelSize + 1}px`)
+      .attr('font-family', st.fontFamily).text(spec.xLabel);
 
   }, [spec]);
 
@@ -881,6 +914,7 @@ function PieChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const { W: size, H } = chartSize(el, spec, 0.75);
     const cx = size * 0.38, cy = H / 2;
@@ -910,15 +944,15 @@ function PieChart({ spec }) {
       const ly = i * 20;
       leg.append('rect').attr('x', 0).attr('y', ly).attr('width', 10).attr('height', 10).attr('rx', 2)
         .attr('fill', pickColor(d, i));
-      leg.append('text').attr('x', 16).attr('y', ly + 9).attr('fill', '#cbd5e1').attr('font-size', '11px')
-        .text(`${d.label} (${formatValue(d.value)})`);
+      leg.append('text').attr('x', 16).attr('y', ly + 9).attr('fill', st.valueColor).attr('font-size', `${st.labelSize + 1}px`)
+        .attr('font-family', st.fontFamily).text(`${d.label} (${formatValue(d.value)})`);
     });
 
     // Center label for donut
     if (spec.donut && spec.centerLabel) {
       g.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em')
-        .attr('fill', '#e2e8f0').attr('font-size', outerR * 0.28 + 'px').attr('font-weight', '700')
-        .text(spec.centerLabel);
+        .attr('fill', st.valueColor).attr('font-size', outerR * 0.28 + 'px').attr('font-weight', '700')
+        .attr('font-family', st.fontFamily).text(spec.centerLabel);
     }
 
   }, [spec]);
@@ -934,6 +968,7 @@ function StackedBarChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.categories?.length || !spec.series?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const { categories, series } = spec;
     const grouped = spec.grouped === true;
@@ -966,9 +1001,9 @@ function StackedBarChart({ spec }) {
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
     g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(5).tickFormat(v => formatValue(v)))
-      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+      .selectAll('text').attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`).attr('font-family', st.fontFamily);
     g.append('g').call(d3.axisLeft(y0))
-      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '11px');
+      .selectAll('text').attr('fill', st.labelColor).attr('font-size', `${st.labelSize + 1}px`).attr('font-family', st.fontFamily);
     g.selectAll('.domain, .tick line').attr('stroke', '#334155');
 
     if (grouped) {
@@ -1001,8 +1036,8 @@ function StackedBarChart({ spec }) {
       const lx = i * 100;
       leg.append('rect').attr('x', lx).attr('y', 0).attr('width', 10).attr('height', 10).attr('rx', 2)
         .attr('fill', s.color || PALETTE[i % PALETTE.length]);
-      leg.append('text').attr('x', lx + 14).attr('y', 9).attr('fill', '#94a3b8').attr('font-size', '10px')
-        .text(s.label);
+      leg.append('text').attr('x', lx + 14).attr('y', 9).attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`)
+        .attr('font-family', st.fontFamily).text(s.label);
     });
 
   }, [spec]);
@@ -1018,6 +1053,7 @@ function RadarChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.axes?.length || !spec.series?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const { axes, series } = spec;
     const maxVal = spec.max || d3.max(series, s => d3.max(s.values)) || 100;
@@ -1054,7 +1090,8 @@ function RadarChart({ spec }) {
       const ly = (radius + 16) * Math.sin(a);
       g.append('text').attr('x', lx).attr('y', ly + 4)
         .attr('text-anchor', Math.abs(lx) < 5 ? 'middle' : lx > 0 ? 'start' : 'end')
-        .attr('fill', '#94a3b8').attr('font-size', '10px').text(ax);
+        .attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`)
+        .attr('font-family', st.fontFamily).text(ax);
     });
 
     // Data polygons
@@ -1086,8 +1123,8 @@ function RadarChart({ spec }) {
         const lx = i * 100;
         leg.append('rect').attr('x', lx).attr('y', 0).attr('width', 10).attr('height', 10).attr('rx', 2)
           .attr('fill', s.color || PALETTE[i % PALETTE.length]);
-        leg.append('text').attr('x', lx + 14).attr('y', 9).attr('fill', '#94a3b8').attr('font-size', '10px')
-          .text(s.label);
+        leg.append('text').attr('x', lx + 14).attr('y', 9).attr('fill', st.labelColor).attr('font-size', `${st.labelSize}px`)
+          .attr('font-family', st.fontFamily).text(s.label);
       });
     }
 
@@ -1104,6 +1141,7 @@ function TreemapChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.children?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const { W, H } = chartSize(el, spec, 0.55);
 
@@ -1126,13 +1164,14 @@ function TreemapChart({ spec }) {
         svg.append('text')
           .attr('x', d.x0 + 6).attr('y', d.y0 + 15)
           .attr('fill', d3.lab(color).l > 55 ? '#1e293b' : '#f8fafc')
-          .attr('font-size', Math.min(12, w / 6) + 'px').attr('font-weight', '600')
-          .text(d.data.name || d.data.label || '');
+          .attr('font-size', Math.min(st.valueSize, w / 6) + 'px').attr('font-weight', '600')
+          .attr('font-family', st.fontFamily).text(d.data.name || d.data.label || '');
         if (h > 34) {
           svg.append('text')
             .attr('x', d.x0 + 6).attr('y', d.y0 + 28)
             .attr('fill', d3.lab(color).l > 55 ? '#475569' : '#cbd5e1')
-            .attr('font-size', Math.min(10, w / 8) + 'px')
+            .attr('font-size', Math.min(st.labelSize, w / 8) + 'px')
+            .attr('font-family', st.fontFamily)
             .text(formatValue(d.data.value));
         }
       }
@@ -1151,6 +1190,7 @@ function KpiChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const st = resolveStyle(spec?.style);
 
     const value = spec.value ?? 0;
     const prev = spec.previous;
@@ -1169,7 +1209,7 @@ function KpiChart({ spec }) {
     // Big value
     svg.append('text').attr('x', W / 2).attr('y', H * 0.50)
       .attr('text-anchor', 'middle').attr('font-size', `${fs}px`).attr('font-weight', '800')
-      .attr('fill', '#e2e8f0')
+      .attr('fill', st.valueColor).attr('font-family', st.fontFamily)
       .text(`${typeof value === 'number' ? formatValue(value) : value}${unit}`);
 
     // Trend
@@ -1187,7 +1227,7 @@ function KpiChart({ spec }) {
     if (spec.subtitle) {
       svg.append('text').attr('x', W / 2).attr('y', H * 0.94)
         .attr('text-anchor', 'middle').attr('font-size', `${Math.round(fs * 0.29)}px`)
-        .attr('fill', '#64748b')
+        .attr('fill', st.dimColor).attr('font-family', st.fontFamily)
         .text(spec.subtitle);
     }
 
@@ -1223,6 +1263,7 @@ function PictorialChart({ spec }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
+    const st = resolveStyle(spec?.style);
 
     const iconName = spec.icon || 'person';
     const iconPath = PICTORIAL_ICONS[iconName] || PICTORIAL_ICONS.person;
@@ -1298,8 +1339,8 @@ function PictorialChart({ spec }) {
         // Label below
         g.append('text')
           .attr('x', cx).attr('y', colH + 16)
-          .attr('text-anchor', 'middle').attr('fill', '#94a3b8')
-          .attr('font-size', '11px').text(d.label);
+          .attr('text-anchor', 'middle').attr('fill', st.labelColor)
+          .attr('font-size', `${st.labelSize + 1}px`).attr('font-family', st.fontFamily).text(d.label);
       });
     } else {
       // Horizontal rows
@@ -1313,8 +1354,8 @@ function PictorialChart({ spec }) {
         // Row label
         g.append('text')
           .attr('x', -8).attr('y', ry + iconSize / 2 + 4)
-          .attr('text-anchor', 'end').attr('fill', '#94a3b8')
-          .attr('font-size', '11px').text(d.label);
+          .attr('text-anchor', 'end').attr('fill', st.labelColor)
+          .attr('font-size', `${st.labelSize + 1}px`).attr('font-family', st.fontFamily).text(d.label);
 
         for (let i = 0; i < n; i++) {
           const isLast = (i === n - 1) && partial > 0 && partial < 1;
@@ -1346,8 +1387,8 @@ function PictorialChart({ spec }) {
         // Value at end
         g.append('text')
           .attr('x', n * (iconSize + iconGap) + 6).attr('y', ry + iconSize / 2 + 4)
-          .attr('fill', '#64748b').attr('font-size', '10px')
-          .text(formatValue(d.value));
+          .attr('fill', st.dimColor).attr('font-size', `${st.labelSize}px`)
+          .attr('font-family', st.fontFamily).text(formatValue(d.value));
       });
     }
 
@@ -1357,7 +1398,8 @@ function PictorialChart({ spec }) {
       leg.append('path').attr('d', iconPath)
         .attr('transform', `scale(${12 / 24})`).attr('fill', '#64748b');
       leg.append('text').attr('x', 18).attr('y', 10)
-        .attr('fill', '#64748b').attr('font-size', '10px').text(spec.unitLabel);
+        .attr('fill', st.dimColor).attr('font-size', `${st.labelSize}px`)
+        .attr('font-family', st.fontFamily).text(spec.unitLabel);
     }
 
   }, [spec]);
@@ -1400,6 +1442,7 @@ function ChoroplethChart({ spec }) {
       return;
     }
 
+    const st = resolveStyle(spec?.style);
     const mapName = spec.map || 'world';
     const { W, H } = chartSize(el, spec, 0.55);
 
@@ -1411,8 +1454,8 @@ function ChoroplethChart({ spec }) {
       .then(svgText => {
         if (!svgText) {
           svg.append('text').attr('x', W / 2).attr('y', H / 2)
-            .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '13px')
-            .text(`Map "${mapName}" not found in /maps/`);
+            .attr('text-anchor', 'middle').attr('fill', st.labelColor).attr('font-size', `${st.labelSize + 3}px`)
+            .attr('font-family', st.fontFamily).text(`Map "${mapName}" not found in /maps/`);
           return;
         }
 
@@ -1477,8 +1520,8 @@ function ChoroplethChart({ spec }) {
                 lg.append('text')
                   .attr('x', px).attr('y', py - r(d.size ?? 1) - 3 / mapScale)
                   .attr('text-anchor', 'middle')
-                  .attr('fill', '#e2e8f0').attr('font-size', (9 / mapScale) + 'px')
-                  .text(d.label);
+                  .attr('fill', st.valueColor).attr('font-size', (9 / mapScale) + 'px')
+                  .attr('font-family', st.fontFamily).text(d.label);
               }
             });
           }
@@ -1595,9 +1638,18 @@ export default function ChartPreview({ content }) {
     );
   }
 
+  const st = resolveStyle(spec?.style);
+
   return (
     <div className="chart-preview-wrap">
-      {spec.title && <div className="chart-title">{spec.title}</div>}
+      {spec.title && (
+        <div className="chart-title" style={{
+          fontSize: st.titleSize,
+          color: st.titleColor,
+          fontWeight: st.titleWeight,
+          fontFamily: st.fontFamily !== 'inherit' ? st.fontFamily : undefined,
+        }}>{spec.title}</div>
+      )}
 
       {spec.type === 'bar'        && <BarChart       spec={spec} />}
       {spec.type === 'racingbar'  && <RacingBar      spec={spec} />}
