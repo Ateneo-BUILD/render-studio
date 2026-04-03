@@ -393,28 +393,14 @@ function erlangC(c, rho) {
   return term / (sum + term);
 }
 
+// Theoretical mean wait time for M/M/c (Wq via Erlang C)
 function theoreticalWq(lambda, mu, c) {
-  const rho = lambda / (c * mu);
-  if (rho >= 1) return Infinity;
-  const C = erlangC(c, rho);
-  return C / (c * mu * (1 - rho)) + 0; // Wq = Cq/lambda, Cq = C*rho/(1-rho)
-  // Actually: Wq = C(c,rho)/(c*mu*(1-rho)) then / lambda... let me fix
-}
-
-// Corrected theoretical Wq
-function _theoreticalWq(lambda, mu, c) {
   const rho = lambda / (c * mu);
   if (rho >= 1) return Infinity;
   const C  = erlangC(c, rho);
   const Lq = C * rho / (1 - rho);
   return Lq / lambda;
 }
-
-// Override with corrected version
-QueueingChart.displayName = 'QueueingChart';
-const _origRender = QueueingChart;
-// (theoreticalWq is used in JSX above — patching inline)
-function theoreticalWq(lambda, mu, c) { return _theoreticalWq(lambda, mu, c); }
 
 
 // ── Monte Carlo π ─────────────────────────────────────────────────────────────
