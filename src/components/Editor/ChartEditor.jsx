@@ -260,6 +260,100 @@ const CHART_TEMPLATES = {
     colorRange: ['#dbeafe', '#1e3a8a'],
   }, null, 2),
 
+  'Line – Monthly Revenue': JSON.stringify({
+    type: 'line',
+    title: 'Monthly Revenue by Product',
+    xLabel: 'Month',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    series: [
+      { label: 'Product A', values: [42, 55, 38, 67, 71, 83], color: '#3b82f6' },
+      { label: 'Product B', values: [28, 32, 45, 41, 52, 60], color: '#22c55e' },
+    ],
+  }, null, 2),
+
+  'Pie – Market Share': JSON.stringify({
+    type: 'pie',
+    title: 'Browser Market Share 2024',
+    data: [
+      { label: 'Chrome', value: 65, color: '#3b82f6' },
+      { label: 'Safari', value: 19, color: '#64748b' },
+      { label: 'Edge', value: 5, color: '#06b6d4' },
+      { label: 'Firefox', value: 3, color: '#f97316' },
+      { label: 'Other', value: 8, color: '#475569' },
+    ],
+  }, null, 2),
+
+  'Donut – Budget Allocation': JSON.stringify({
+    type: 'donut',
+    title: 'Q4 Budget Allocation',
+    centerLabel: '$2.4M',
+    data: [
+      { label: 'Engineering', value: 980, color: '#6366f1' },
+      { label: 'Marketing', value: 540, color: '#f59e0b' },
+      { label: 'Sales', value: 420, color: '#22c55e' },
+      { label: 'Operations', value: 310, color: '#ef4444' },
+      { label: 'R&D', value: 150, color: '#06b6d4' },
+    ],
+  }, null, 2),
+
+  'Stacked Bar – Quarterly': JSON.stringify({
+    type: 'stackedbar',
+    title: 'Revenue by Region (quarterly)',
+    categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+    series: [
+      { label: 'Americas', values: [120, 135, 142, 168], color: '#3b82f6' },
+      { label: 'EMEA', values: [80, 92, 88, 105], color: '#22c55e' },
+      { label: 'APAC', values: [60, 74, 85, 97], color: '#f59e0b' },
+    ],
+  }, null, 2),
+
+  'Grouped Bar – Comparison': JSON.stringify({
+    type: 'stackedbar',
+    title: 'Feature Scores: Ours vs Competitor',
+    grouped: true,
+    categories: ['Performance', 'UX', 'Reliability', 'Docs', 'Support'],
+    series: [
+      { label: 'Ours', values: [92, 88, 95, 78, 91], color: '#3b82f6' },
+      { label: 'Competitor', values: [85, 79, 90, 82, 73], color: '#94a3b8' },
+    ],
+  }, null, 2),
+
+  'Radar – Team Skills': JSON.stringify({
+    type: 'radar',
+    title: 'Team Capability Assessment',
+    axes: ['Frontend', 'Backend', 'DevOps', 'Design', 'Data', 'Security'],
+    series: [
+      { label: 'Current', values: [85, 90, 60, 70, 55, 65], color: '#3b82f6' },
+      { label: 'Target', values: [90, 90, 85, 80, 80, 85], color: '#22c55e' },
+    ],
+  }, null, 2),
+
+  'Treemap – Disk Usage': JSON.stringify({
+    type: 'treemap',
+    title: 'Disk Usage by Category',
+    data: {
+      name: 'root',
+      children: [
+        { name: 'Videos', value: 42000, color: '#6366f1' },
+        { name: 'Photos', value: 28000, color: '#3b82f6' },
+        { name: 'Documents', value: 12000, color: '#22c55e' },
+        { name: 'Apps', value: 18000, color: '#f59e0b' },
+        { name: 'Music', value: 8000, color: '#ef4444' },
+        { name: 'System', value: 15000, color: '#64748b' },
+        { name: 'Cache', value: 6000, color: '#475569' },
+      ],
+    },
+  }, null, 2),
+
+  'KPI – Monthly Revenue': JSON.stringify({
+    type: 'kpi',
+    title: 'Monthly Recurring Revenue',
+    value: 284000,
+    previous: 256000,
+    unit: '',
+    subtitle: 'vs last month',
+  }, null, 2),
+
   'Choropleth – Layered (Trade Routes)': JSON.stringify({
     type: 'choropleth',
     title: 'ASEAN Trade Hubs & Routes',
@@ -331,7 +425,30 @@ Supported chart types:
 { "type": "choropleth", "title": "...", "map": "world",
   "data": { "US": 100, "CN": 80 }, "colorRange": ["#low","#high"] }
 
-10. Choropleth with layers (for geospatial):
+10. Line chart:
+{ "type": "line", "title": "...", "xLabel": "X", "labels": ["Jan","Feb"],
+  "series": [{ "label": "A", "values": [10,20], "color": "#hex" }] }
+
+11. Pie / donut:
+{ "type": "pie", "title": "...", "data": [{ "label": "A", "value": 50, "color": "#hex" }] }
+For donut: use "type": "donut" and optionally "centerLabel": "$2.4M"
+
+12. Stacked / grouped bar:
+{ "type": "stackedbar", "title": "...", "grouped": false,
+  "categories": ["Q1","Q2"], "series": [{ "label": "A", "values": [10,20], "color": "#hex" }] }
+
+13. Radar / spider:
+{ "type": "radar", "title": "...", "axes": ["A","B","C"],
+  "series": [{ "label": "Team", "values": [80,90,70], "color": "#hex" }] }
+
+14. Treemap:
+{ "type": "treemap", "title": "...",
+  "data": { "name": "root", "children": [{ "name": "A", "value": 100, "color": "#hex" }] } }
+
+15. KPI card:
+{ "type": "kpi", "title": "...", "value": 284000, "previous": 256000, "unit": "$", "subtitle": "vs last month" }
+
+16. Choropleth with layers (for geospatial):
 { "type": "choropleth", "title": "...", "map": "world",
   "layers": [
     { "type": "fill", "data": { "US": 100 }, "colorRange": ["#low","#high"] },

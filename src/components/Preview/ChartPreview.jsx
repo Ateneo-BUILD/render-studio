@@ -11,6 +11,12 @@
  *   bubble     — bubble (scatter with size) chart
  *   sankey     — flow / Sankey diagram
  *   choropleth — map with region colours
+ *   line       — multi-series line / time series
+ *   pie        — pie or donut chart
+ *   stackedbar — grouped or stacked bar chart
+ *   radar      — spider / radar polygon chart
+ *   treemap    — nested rectangle hierarchy
+ *   kpi        — big number with trend indicator
  *
  * Spec DSL (JSON):
  *
@@ -784,6 +790,410 @@ function SankeyChart({ spec }) {
   return <div ref={ref} className="chart-canvas" />;
 }
 
+// ─── Line Chart ──────────────────────────────────────────────────────────────
+
+function LineChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.series?.length) return;
+
+    const series = spec.series; // [{ label, data: [{x,y}] or values:[N], color }]
+    const labels = spec.labels; // optional x-axis labels
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const H = Math.min(360, W * 0.55);
+    const margin = { top: 16, right: 20, bottom: 36, left: 50 };
+    const innerW = W - margin.left - margin.right;
+    const innerH = H - margin.top - margin.bottom;
+
+    // Normalise data: accept values[] (indexed) or data[{x,y}]
+    const normSeries = series.map(s => {
+      if (s.data) return s;
+      return { ...s, data: (s.values || []).map((v, i) => ({ x: i, y: v })) };
+    });
+
+    const allX = normSeries.flatMap(s => s.data.map(d => d.x));
+    const allY = normSeries.flatMap(s => s.data.map(d => d.y));
+    const x = d3.scaleLinear().domain(d3.extent(allX)).range([0, innerW]);
+    const y = d3.scaleLinear().domain([Math.min(0, d3.min(allY)), d3.max(allY) * 1.1]).range([innerH, 0]);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Grid
+    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(6).tickFormat(i => labels?.[i] ?? i))
+      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+    g.append('g').call(d3.axisLeft(y).ticks(5))
+      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+    g.selectAll('.domain, .tick line').attr('stroke', '#334155');
+
+    // Lines + dots
+    const line = d3.line().x(d => x(d.x)).y(d => y(d.y)).curve(d3.curveMonotoneX);
+    normSeries.forEach((s, si) => {
+      const color = s.color || PALETTE[si % PALETTE.length];
+      const path = g.append('path').datum(s.data)
+        .attr('d', line).attr('fill', 'none')
+        .attr('stroke', color).attr('stroke-width', 2.5);
+      const totalLen = path.node().getTotalLength();
+      path.attr('stroke-dasharray', `${totalLen} ${totalLen}`)
+        .attr('stroke-dashoffset', totalLen)
+        .transition().duration(800).delay(si * 150)
+        .attr('stroke-dashoffset', 0);
+      // Dots
+      g.selectAll(`.dot-${si}`).data(s.data).join('circle')
+        .attr('cx', d => x(d.x)).attr('cy', d => y(d.y))
+        .attr('r', 3).attr('fill', color).attr('opacity', 0)
+        .transition().duration(400).delay((_, i) => si * 150 + 600 + i * 30).attr('opacity', 1);
+    });
+
+    // Legend
+    if (normSeries.length > 1) {
+      const leg = svg.append('g').attr('transform', `translate(${margin.left + 8},${margin.top})`);
+      normSeries.forEach((s, i) => {
+        leg.append('rect').attr('x', i * 100).attr('y', 0).attr('width', 10).attr('height', 10).attr('rx', 2)
+          .attr('fill', s.color || PALETTE[i % PALETTE.length]);
+        leg.append('text').attr('x', i * 100 + 14).attr('y', 9).attr('fill', '#94a3b8').attr('font-size', '10px')
+          .text(s.label || `Series ${i + 1}`);
+      });
+    }
+
+    if (spec.xLabel) svg.append('text').attr('x', margin.left + innerW / 2).attr('y', H - 4)
+      .attr('text-anchor', 'middle').attr('fill', '#94a3b8').attr('font-size', '11px').text(spec.xLabel);
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Pie / Donut Chart ───────────────────────────────────────────────────────
+
+function PieChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data?.length) return;
+
+    const { width } = el.getBoundingClientRect();
+    const size = Math.min(Math.max(220, width), 420);
+    const H = size * 0.75;
+    const cx = size * 0.38, cy = H / 2;
+    const outerR = Math.min(cx, cy) * 0.88;
+    const innerR = spec.donut ? outerR * 0.55 : 0;
+
+    const pie = d3.pie().value(d => d.value).sort(null).padAngle(0.02);
+    const arc = d3.arc().innerRadius(innerR).outerRadius(outerR);
+    const arcs = pie(spec.data);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', size).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
+
+    g.selectAll('path').data(arcs).join('path')
+      .attr('fill', (d, i) => pickColor(d.data, i))
+      .attr('stroke', '#0f172a').attr('stroke-width', 1.5)
+      .transition().duration(700).delay((_, i) => i * 60)
+      .attrTween('d', function (d) {
+        const interp = d3.interpolate({ startAngle: d.startAngle, endAngle: d.startAngle }, d);
+        return t => arc(interp(t));
+      });
+
+    // Legend on the right
+    const leg = svg.append('g').attr('transform', `translate(${cx * 2 + 16}, ${cy - spec.data.length * 9})`);
+    spec.data.forEach((d, i) => {
+      const ly = i * 20;
+      leg.append('rect').attr('x', 0).attr('y', ly).attr('width', 10).attr('height', 10).attr('rx', 2)
+        .attr('fill', pickColor(d, i));
+      leg.append('text').attr('x', 16).attr('y', ly + 9).attr('fill', '#cbd5e1').attr('font-size', '11px')
+        .text(`${d.label} (${formatValue(d.value)})`);
+    });
+
+    // Center label for donut
+    if (spec.donut && spec.centerLabel) {
+      g.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em')
+        .attr('fill', '#e2e8f0').attr('font-size', outerR * 0.28 + 'px').attr('font-weight', '700')
+        .text(spec.centerLabel);
+    }
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Stacked / Grouped Bar Chart ─────────────────────────────────────────────
+
+function StackedBarChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.categories?.length || !spec.series?.length) return;
+
+    const { categories, series } = spec;
+    const grouped = spec.grouped === true;
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const margin = { top: 24, right: 20, bottom: 36, left: 50 };
+    const innerW = W - margin.left - margin.right;
+
+    const keys = series.map(s => s.label);
+    const stackData = categories.map((cat, ci) => {
+      const row = { category: cat };
+      series.forEach(s => { row[s.label] = s.values[ci] ?? 0; });
+      return row;
+    });
+
+    let maxVal;
+    if (grouped) {
+      maxVal = d3.max(series, s => d3.max(s.values)) * 1.1;
+    } else {
+      maxVal = d3.max(stackData, d => keys.reduce((s, k) => s + (d[k] || 0), 0)) * 1.1;
+    }
+
+    const innerH = Math.min(320, categories.length * (grouped ? 50 : 40));
+    const H = innerH + margin.top + margin.bottom;
+
+    const x = d3.scaleLinear().domain([0, maxVal]).range([0, innerW]);
+    const y0 = d3.scaleBand().domain(categories).range([0, innerH]).padding(0.2);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(5).tickFormat(v => formatValue(v)))
+      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '10px');
+    g.append('g').call(d3.axisLeft(y0))
+      .selectAll('text').attr('fill', '#94a3b8').attr('font-size', '11px');
+    g.selectAll('.domain, .tick line').attr('stroke', '#334155');
+
+    if (grouped) {
+      const y1 = d3.scaleBand().domain(keys).range([0, y0.bandwidth()]).padding(0.08);
+      series.forEach((s, si) => {
+        const color = s.color || PALETTE[si % PALETTE.length];
+        g.selectAll(`.gbar-${si}`).data(stackData).join('rect')
+          .attr('y', d => y0(d.category) + y1(s.label))
+          .attr('x', 0).attr('height', y1.bandwidth()).attr('rx', 2)
+          .attr('fill', color).attr('width', 0)
+          .transition().duration(600).delay((_, i) => i * 40 + si * 100)
+          .attr('width', d => x(d[s.label] || 0));
+      });
+    } else {
+      const stack = d3.stack().keys(keys)(stackData);
+      stack.forEach((layer, li) => {
+        const color = series[li]?.color || PALETTE[li % PALETTE.length];
+        g.selectAll(`.sbar-${li}`).data(layer).join('rect')
+          .attr('y', d => y0(d.data.category))
+          .attr('height', y0.bandwidth()).attr('rx', 2)
+          .attr('fill', color).attr('x', 0).attr('width', 0)
+          .transition().duration(600).delay((_, i) => i * 40 + li * 80)
+          .attr('x', d => x(d[0])).attr('width', d => x(d[1]) - x(d[0]));
+      });
+    }
+
+    // Legend
+    const leg = svg.append('g').attr('transform', `translate(${margin.left}, 4)`);
+    series.forEach((s, i) => {
+      const lx = i * 100;
+      leg.append('rect').attr('x', lx).attr('y', 0).attr('width', 10).attr('height', 10).attr('rx', 2)
+        .attr('fill', s.color || PALETTE[i % PALETTE.length]);
+      leg.append('text').attr('x', lx + 14).attr('y', 9).attr('fill', '#94a3b8').attr('font-size', '10px')
+        .text(s.label);
+    });
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Radar / Spider Chart ────────────────────────────────────────────────────
+
+function RadarChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.axes?.length || !spec.series?.length) return;
+
+    const { axes, series } = spec;
+    const maxVal = spec.max || d3.max(series, s => d3.max(s.values)) || 100;
+    const levels = 5;
+    const { width } = el.getBoundingClientRect();
+    const size = Math.min(Math.max(240, width), 420);
+    const cx = size / 2, cy = size / 2;
+    const radius = size * 0.36;
+    const angleSlice = (2 * Math.PI) / axes.length;
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', size).attr('height', size);
+    const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
+
+    // Grid rings
+    for (let lv = 1; lv <= levels; lv++) {
+      const r = (radius / levels) * lv;
+      const pts = axes.map((_, i) => {
+        const a = angleSlice * i - Math.PI / 2;
+        return [r * Math.cos(a), r * Math.sin(a)];
+      });
+      g.append('polygon')
+        .attr('points', pts.map(p => p.join(',')).join(' '))
+        .attr('fill', 'none').attr('stroke', '#334155').attr('stroke-width', 0.8);
+    }
+
+    // Axis lines + labels
+    axes.forEach((ax, i) => {
+      const a = angleSlice * i - Math.PI / 2;
+      g.append('line').attr('x1', 0).attr('y1', 0)
+        .attr('x2', radius * Math.cos(a)).attr('y2', radius * Math.sin(a))
+        .attr('stroke', '#334155').attr('stroke-width', 0.8);
+      const lx = (radius + 16) * Math.cos(a);
+      const ly = (radius + 16) * Math.sin(a);
+      g.append('text').attr('x', lx).attr('y', ly + 4)
+        .attr('text-anchor', Math.abs(lx) < 5 ? 'middle' : lx > 0 ? 'start' : 'end')
+        .attr('fill', '#94a3b8').attr('font-size', '10px').text(ax);
+    });
+
+    // Data polygons
+    const radScale = d3.scaleLinear().domain([0, maxVal]).range([0, radius]);
+    series.forEach((s, si) => {
+      const color = s.color || PALETTE[si % PALETTE.length];
+      const pts = axes.map((_, i) => {
+        const a = angleSlice * i - Math.PI / 2;
+        const r = radScale(s.values[i] ?? 0);
+        return [r * Math.cos(a), r * Math.sin(a)];
+      });
+      g.append('polygon')
+        .attr('points', pts.map(p => '0,0').join(' '))
+        .attr('fill', color).attr('fill-opacity', 0.15)
+        .attr('stroke', color).attr('stroke-width', 2)
+        .transition().duration(700).delay(si * 120)
+        .attr('points', pts.map(p => p.join(',')).join(' '));
+      pts.forEach((p, pi) => {
+        g.append('circle').attr('cx', 0).attr('cy', 0).attr('r', 3).attr('fill', color)
+          .transition().duration(700).delay(si * 120)
+          .attr('cx', p[0]).attr('cy', p[1]);
+      });
+    });
+
+    // Legend
+    if (series.length > 1) {
+      const leg = svg.append('g').attr('transform', `translate(8, ${size - 16})`);
+      series.forEach((s, i) => {
+        const lx = i * 100;
+        leg.append('rect').attr('x', lx).attr('y', 0).attr('width', 10).attr('height', 10).attr('rx', 2)
+          .attr('fill', s.color || PALETTE[i % PALETTE.length]);
+        leg.append('text').attr('x', lx + 14).attr('y', 9).attr('fill', '#94a3b8').attr('font-size', '10px')
+          .text(s.label);
+      });
+    }
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── Treemap ─────────────────────────────────────────────────────────────────
+
+function TreemapChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !spec.data?.children?.length) return;
+
+    const { width } = el.getBoundingClientRect();
+    const W = Math.max(300, width);
+    const H = Math.min(360, W * 0.55);
+
+    const root = d3.hierarchy(spec.data).sum(d => d.value || 0).sort((a, b) => b.value - a.value);
+    d3.treemap().size([W, H]).padding(2).round(true)(root);
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+
+    const leaves = root.leaves();
+    leaves.forEach((d, i) => {
+      const color = d.data.color || PALETTE[i % PALETTE.length];
+      const w = d.x1 - d.x0;
+      const h = d.y1 - d.y0;
+      svg.append('rect')
+        .attr('x', d.x0).attr('y', d.y0).attr('width', w).attr('height', h)
+        .attr('rx', 3).attr('fill', color).attr('opacity', 0)
+        .transition().duration(500).delay(i * 30).attr('opacity', 0.82);
+      if (w > 40 && h > 20) {
+        svg.append('text')
+          .attr('x', d.x0 + 6).attr('y', d.y0 + 15)
+          .attr('fill', d3.lab(color).l > 55 ? '#1e293b' : '#f8fafc')
+          .attr('font-size', Math.min(12, w / 6) + 'px').attr('font-weight', '600')
+          .text(d.data.name || d.data.label || '');
+        if (h > 34) {
+          svg.append('text')
+            .attr('x', d.x0 + 6).attr('y', d.y0 + 28)
+            .attr('fill', d3.lab(color).l > 55 ? '#475569' : '#cbd5e1')
+            .attr('font-size', Math.min(10, w / 8) + 'px')
+            .text(formatValue(d.data.value));
+        }
+      }
+    });
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
+// ─── KPI Card ────────────────────────────────────────────────────────────────
+
+function KpiChart({ spec }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const value = spec.value ?? 0;
+    const prev = spec.previous;
+    const unit = spec.unit || '';
+    const trend = prev != null ? ((value - prev) / Math.abs(prev || 1)) * 100 : null;
+
+    const { width } = el.getBoundingClientRect();
+    const W = Math.min(Math.max(200, width), 360);
+    const H = 120;
+
+    d3.select(el).selectAll('*').remove();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
+
+    // Big value
+    svg.append('text').attr('x', W / 2).attr('y', 58)
+      .attr('text-anchor', 'middle').attr('font-size', '42px').attr('font-weight', '800')
+      .attr('fill', '#e2e8f0')
+      .text(`${typeof value === 'number' ? formatValue(value) : value}${unit}`);
+
+    // Trend
+    if (trend != null) {
+      const up = trend >= 0;
+      const tColor = up ? '#22c55e' : '#ef4444';
+      const arrow = up ? '\u25B2' : '\u25BC';
+      svg.append('text').attr('x', W / 2).attr('y', 88)
+        .attr('text-anchor', 'middle').attr('font-size', '16px').attr('font-weight', '600')
+        .attr('fill', tColor)
+        .text(`${arrow} ${Math.abs(trend).toFixed(1)}%`);
+    }
+
+    // Subtitle
+    if (spec.subtitle) {
+      svg.append('text').attr('x', W / 2).attr('y', 110)
+        .attr('text-anchor', 'middle').attr('font-size', '12px')
+        .attr('fill', '#64748b')
+        .text(spec.subtitle);
+    }
+
+  }, [spec]);
+
+  return <div ref={ref} className="chart-canvas" />;
+}
+
 // ─── Choropleth Map (with layers) ────────────────────────────────────────────
 //
 // Supports a "layers" array for stacking multiple data layers on a single map:
@@ -1004,7 +1414,13 @@ export default function ChartPreview({ content }) {
 "type": "funnel"      — conversion funnel
 "type": "bubble"      — scatter with bubble sizes
 "type": "sankey"      — flow / Sankey diagram
-"type": "choropleth"  — coloured region map`}</pre>
+"type": "choropleth"  — coloured region map
+"type": "line"        — multi-series line chart
+"type": "pie"         — pie chart ("donut" also works)
+"type": "stackedbar"  — grouped or stacked bars
+"type": "radar"       — spider / radar polygon
+"type": "treemap"     — nested rectangles
+"type": "kpi"         — big number with trend`}</pre>
       </div>
     );
   }
@@ -1022,11 +1438,16 @@ export default function ChartPreview({ content }) {
       {spec.type === 'bubble'     && <BubbleChart    spec={spec} />}
       {spec.type === 'sankey'     && <SankeyChart    spec={spec} />}
       {spec.type === 'choropleth' && <ChoroplethChart spec={spec} />}
+      {spec.type === 'line'       && <LineChart      spec={spec} />}
+      {(spec.type === 'pie' || spec.type === 'donut') && <PieChart spec={{ ...spec, donut: spec.type === 'donut' || spec.donut }} />}
+      {spec.type === 'stackedbar' && <StackedBarChart spec={spec} />}
+      {spec.type === 'radar'      && <RadarChart     spec={spec} />}
+      {spec.type === 'treemap'    && <TreemapChart   spec={spec} />}
+      {spec.type === 'kpi'        && <KpiChart       spec={spec} />}
 
-      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth'].includes(spec.type) && (
+      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi'].includes(spec.type) && (
         <div className="chart-error">
-          Unknown type: <code>{spec.type}</code>.<br />
-          Supported: <code>bar</code>, <code>racingbar</code>, <code>voronoi</code>, <code>heatmap</code>, <code>gauge</code>, <code>funnel</code>, <code>bubble</code>, <code>sankey</code>, <code>choropleth</code>.
+          Unknown type: <code>{spec.type}</code>.
         </div>
       )}
     </div>
