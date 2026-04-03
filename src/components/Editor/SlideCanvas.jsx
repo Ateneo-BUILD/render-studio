@@ -12,13 +12,17 @@ const SLIDE_W = 1920;
 const SLIDE_H = 1080;
 
 const SlideCanvas = forwardRef(function SlideCanvas(
-  { fabricJSON, background, onChange, onSelect, onDeselect, onDoubleClick },
+  { fabricJSON, background, onChange, onSelect, onDeselect, onDoubleClick, snapToGrid, gridSize },
   ref,
 ) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);       // fabric.Canvas instance
   const canvasElRef = useRef(null);     // <canvas> DOM element
   const suppressChange = useRef(false); // avoid feedback loop on load
+  const snapRef = useRef(snapToGrid);
+  const gridRef = useRef(gridSize ?? 40);
+  snapRef.current = snapToGrid;
+  gridRef.current = gridSize ?? 40;
 
   // ── Imperative API for parent ──────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
@@ -91,6 +95,17 @@ const SlideCanvas = forwardRef(function SlideCanvas(
     c.on('object:modified', fireChange);
     c.on('object:added', fireChange);
     c.on('object:removed', fireChange);
+
+    // Snap-to-grid
+    c.on('object:moving', (e) => {
+      if (!snapRef.current) return;
+      const g = gridRef.current;
+      const { target } = e;
+      target.set({
+        left: Math.round(target.left / g) * g,
+        top:  Math.round(target.top  / g) * g,
+      });
+    });
 
     // Selection events
     c.on('selection:created', (e) => onSelect?.(e.selected?.[0]));

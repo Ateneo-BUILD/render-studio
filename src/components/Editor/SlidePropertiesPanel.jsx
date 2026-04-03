@@ -4,6 +4,9 @@
 
 import { useState, useEffect, useCallback, useReducer } from 'react';
 
+const SLIDE_W = 1920;
+const SLIDE_H = 1080;
+
 function PropRow({ label, children }) {
   return (
     <div className="slides-prop-row">
@@ -93,6 +96,91 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
 
   const isText = selectedObj && (selectedObj.type === 'Textbox' || selectedObj.type === 'textbox');
 
+  // ── Align / Distribute ────────────────────────────────────────────────────
+  const alignObjects = useCallback(async (direction) => {
+    const c = canvasRef.current?.getCanvas();
+    if (!c) return;
+    const objs = c.getActiveObjects();
+    if (!objs?.length) return;
+
+    // Release from ActiveSelection so obj.left/top are canvas-absolute
+    c.discardActiveObject();
+
+    objs.forEach(obj => {
+      const w = obj.getScaledWidth();
+      const h = obj.getScaledHeight();
+      switch (direction) {
+        case 'left':    obj.set({ left: 0 }); break;
+        case 'centerH': obj.set({ left: (SLIDE_W - w) / 2 }); break;
+        case 'right':   obj.set({ left: SLIDE_W - w }); break;
+        case 'top':     obj.set({ top: 0 }); break;
+        case 'centerV': obj.set({ top: (SLIDE_H - h) / 2 }); break;
+        case 'bottom':  obj.set({ top: SLIDE_H - h }); break;
+      }
+      obj.setCoords();
+    });
+
+    // Restore selection
+    if (objs.length === 1) {
+      c.setActiveObject(objs[0]);
+    } else {
+      const { ActiveSelection } = await import('fabric');
+      const sel = new ActiveSelection(objs, { canvas: c });
+      c.setActiveObject(sel);
+    }
+    c.renderAll();
+    onCanvasChange?.();
+  }, [canvasRef, onCanvasChange]);
+
+  const distributeObjects = useCallback(async (axis) => {
+    const c = canvasRef.current?.getCanvas();
+    if (!c) return;
+    const objs = c.getActiveObjects();
+    if (objs?.length < 3) return; // need 3+ to make distribute meaningful
+
+    c.discardActiveObject();
+
+    if (axis === 'h') {
+      // Sort by left edge (canvas-absolute after discardActiveObject)
+      const sorted = [...objs].sort((a, b) => a.left - b.left);
+      const first = sorted[0];
+      const last  = sorted[sorted.length - 1];
+      const totalObjW = sorted.reduce((s, o) => s + o.getScaledWidth(), 0);
+      const span = (last.left + last.getScaledWidth()) - first.left;
+      const gap  = (span - totalObjW) / (sorted.length - 1);
+      let cursor = first.left + first.getScaledWidth() + gap;
+      sorted.slice(1, -1).forEach(obj => {
+        obj.set({ left: cursor });
+        obj.setCoords();
+        cursor += obj.getScaledWidth() + gap;
+      });
+    } else {
+      const sorted = [...objs].sort((a, b) => a.top - b.top);
+      const first = sorted[0];
+      const last  = sorted[sorted.length - 1];
+      const totalObjH = sorted.reduce((s, o) => s + o.getScaledHeight(), 0);
+      const span = (last.top + last.getScaledHeight()) - first.top;
+      const gap  = (span - totalObjH) / (sorted.length - 1);
+      let cursor = first.top + first.getScaledHeight() + gap;
+      sorted.slice(1, -1).forEach(obj => {
+        obj.set({ top: cursor });
+        obj.setCoords();
+        cursor += obj.getScaledHeight() + gap;
+      });
+    }
+
+    const { ActiveSelection } = await import('fabric');
+    const sel = new ActiveSelection(objs, { canvas: c });
+    c.setActiveObject(sel);
+    c.renderAll();
+    onCanvasChange?.();
+  }, [canvasRef, onCanvasChange]);
+
+  const multiSelected = selectedObj?.type === 'activeSelection' || selectedObj?.type === 'ActiveSelection';
+  const objCount = multiSelected
+    ? (canvasRef.current?.getActiveObjects()?.length ?? 0)
+    : (selectedObj ? 1 : 0);
+
   return (
     <div className="slides-props-panel">
       {/* Slide background — always shown */}
@@ -134,6 +222,32 @@ export default function SlidePropertiesPanel({ selectedObj, canvasRef, backgroun
             <PropRow label="Rot">
               <input type="number" className="slides-prop-input" value={props.angle} onChange={e => updateProp('angle', e.target.value)} />
             </PropRow>
+          </div>
+
+          {/* Align & Distribute */}
+          <div className="slides-prop-group">
+            <div className="slides-prop-label">Align to Slide</div>
+            <div className="slides-align-row">
+              <button className="slides-align-btn" title="Align left"    onClick={() => alignObjects('left')}>⬤←</button>
+              <button className="slides-align-btn" title="Center horiz." onClick={() => alignObjects('centerH')}>↔</button>
+              <button className="slides-align-btn" title="Align right"   onClick={() => alignObjects('right')}>→⬤</button>
+              <button className="slides-align-btn" title="Align top"     onClick={() => alignObjects('top')}>⬤↑</button>
+              <button className="slides-align-btn" title="Center vert."  onClick={() => alignObjects('centerV')}>↕</button>
+              <button className="slides-align-btn" title="Align bottom"  onClick={() => alignObjects('bottom')}>↓⬤</button>
+            </div>
+            {objCount >= 3 && (
+              <>
+                <div className="slides-prop-label" style={{ marginTop: 6 }}>Distribute</div>
+                <div className="slides-align-row">
+                  <button className="slides-align-btn" style={{ flex: 1 }} title="Distribute horizontally" onClick={() => distributeObjects('h')}>
+                    ⇐ ⇒
+                  </button>
+                  <button className="slides-align-btn" style={{ flex: 1 }} title="Distribute vertically" onClick={() => distributeObjects('v')}>
+                    ⇑ ⇓
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Appearance */}

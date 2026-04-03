@@ -51,6 +51,8 @@ export default function SlideEditor({ fileId }) {
   const [selectedObj, setSelectedObj] = useState(null);
   const [presenting, setPresenting] = useState(false);
   const [richEditTarget, setRichEditTarget] = useState(null); // { slideIdx, richObj, fabricObj }
+  const [snapToGrid, setSnapToGrid] = useState(false);
+  const [gridSize, setGridSize] = useState(40);
 
   const canvasRef = useRef(null);
 
@@ -268,6 +270,10 @@ export default function SlideEditor({ fileId }) {
         doc={doc}
         activeIdx={activeIdx}
         commitDoc={commitDoc}
+        snapToGrid={snapToGrid}
+        onSnapToggle={() => setSnapToGrid(v => !v)}
+        gridSize={gridSize}
+        onGridSizeChange={setGridSize}
       />
 
       <div className="slides-editor-body">
@@ -290,6 +296,8 @@ export default function SlideEditor({ fileId }) {
             onSelect={handleSelect}
             onDeselect={handleDeselect}
             onDoubleClick={handleDoubleClick}
+            snapToGrid={snapToGrid}
+            gridSize={gridSize}
           />
         </Suspense>
 

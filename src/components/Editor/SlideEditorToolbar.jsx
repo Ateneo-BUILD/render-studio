@@ -6,9 +6,11 @@ import { useCallback, useState } from 'react';
 import {
   Type, Square, Circle, Triangle, Minus,
   GitBranch, BarChart2, QrCode, ImageIcon,
-  Undo2, Redo2, Play, Save,
+  Undo2, Redo2, Play, Grid3x3,
 } from 'lucide-react';
 import RichObjectEditor from './RichObjectEditor.jsx';
+import useStore from '../../store/index.js';
+import * as api from '../../api.js';
 
 function nanoid() {
   return Math.random().toString(36).slice(2, 10);
@@ -18,8 +20,21 @@ export default function SlideEditorToolbar({
   canvasRef, activeSlide, isDirty,
   onUndo, onRedo, onPresent, onCanvasChange,
   doc, activeIdx, commitDoc,
+  snapToGrid, onSnapToggle, gridSize, onGridSizeChange,
 }) {
   const [insertType, setInsertType] = useState(null); // 'mermaid' | 'chart' | 'qr' | null
+
+  const projectFiles    = useStore(s => s.projectFiles);
+  const activeProjectId = useStore(s => s.activeProjectId);
+
+  const chartFiles = projectFiles
+    .filter(f => f.name.endsWith('.chart'))
+    .map(f => f.name);
+
+  const loadChartFile = useCallback(async (filename) => {
+    const result = await api.readFile(activeProjectId, filename);
+    return typeof result === 'string' ? result : JSON.stringify(result, null, 2);
+  }, [activeProjectId]);
 
   const addObject = useCallback((type) => {
     const c = canvasRef.current;
@@ -151,6 +166,31 @@ export default function SlideEditorToolbar({
           <button className="slides-insert-btn" onClick={addImage} title="Add image from URL">
             <ImageIcon size={13} /> Image
           </button>
+
+          <span className="slides-toolbar-sep" />
+
+          <button
+            className={`slides-insert-btn${snapToGrid ? ' active' : ''}`}
+            onClick={onSnapToggle}
+            title="Toggle snap-to-grid"
+          >
+            <Grid3x3 size={13} /> Snap
+          </button>
+          {snapToGrid && (
+            <select
+              className="slides-prop-input"
+              style={{ height: 24, padding: '0 4px', fontSize: 11 }}
+              value={gridSize}
+              onChange={e => onGridSizeChange(Number(e.target.value))}
+              title="Grid size (px)"
+            >
+              <option value={20}>20px</option>
+              <option value={40}>40px</option>
+              <option value={80}>80px</option>
+              <option value={120}>120px</option>
+              <option value={240}>240px</option>
+            </select>
+          )}
         </div>
 
         <div className="slides-toolbar-right">
@@ -172,6 +212,8 @@ export default function SlideEditorToolbar({
           type={insertType}
           source=""
           isInsert
+          chartFiles={insertType === 'chart' ? chartFiles : undefined}
+          onLoadFile={insertType === 'chart' ? loadChartFile : undefined}
           onApply={(source, svgDataUrl) => handleRichInsert(source, svgDataUrl, insertType)}
           onClose={() => setInsertType(null)}
         />
