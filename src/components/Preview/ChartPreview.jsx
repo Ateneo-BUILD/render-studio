@@ -8,6 +8,12 @@
  *   heatmap    — colour-coded matrix grid
  *   gauge      — radial gauge / KPI dial
  *   funnel     — funnel / conversion chart
+ *
+ * Interactive simulation types (templates/starters):
+ *   queuing       — M/M/c queue discrete-event simulation
+ *   montecarlo-pi — Monte Carlo estimation of π
+ *   burnrate      — Startup cash burn & runway
+ *   sir           — SIR epidemic compartment model
  *   bubble     — bubble (scatter with size) chart
  *   sankey     — flow / Sankey diagram
  *   choropleth — map with region colours
@@ -44,6 +50,7 @@
 
 import { useRef, useEffect, useState, useMemo } from 'react';
 import * as d3 from 'd3';
+import { QueueingChart, MonteCarloChart, BurnRateChart, SIRChart } from './SimCharts.jsx';
 
 // ─── Size helper — all charts call this for consistent spec.width/height ─────
 
@@ -1609,7 +1616,13 @@ export default function ChartPreview({ content }) {
       {spec.type === 'kpi'        && <KpiChart       spec={spec} />}
       {spec.type === 'pictorial'  && <PictorialChart spec={spec} />}
 
-      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi','pictorial'].includes(spec.type) && (
+      {/* ── Interactive simulation types ──────────────────────────────── */}
+      {spec.type === 'queuing'        && <QueueingChart   spec={spec} />}
+      {spec.type === 'montecarlo-pi'  && <MonteCarloChart spec={spec} />}
+      {spec.type === 'burnrate'       && <BurnRateChart   spec={spec} />}
+      {spec.type === 'sir'            && <SIRChart        spec={spec} />}
+
+      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi','pictorial','queuing','montecarlo-pi','burnrate','sir'].includes(spec.type) && (
         <div className="chart-error">
           Unknown type: <code>{spec.type}</code>.
         </div>

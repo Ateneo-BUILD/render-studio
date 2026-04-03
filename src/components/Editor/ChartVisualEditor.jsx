@@ -159,7 +159,7 @@ export default function ChartVisualEditor({ spec, onChange }) {
       <Field label="Chart Type">
         <select className="cve-input" value={type || ''} onChange={e => set('type', e.target.value)}>
           <option value="">— pick —</option>
-          {['bar','line','pie','donut','stackedbar','radar','treemap','funnel','gauge','kpi','bubble','sankey','heatmap','pictorial','voronoi','racingbar','choropleth'].map(t =>
+          {['bar','line','pie','donut','stackedbar','radar','treemap','funnel','gauge','kpi','bubble','sankey','heatmap','pictorial','voronoi','racingbar','choropleth','queuing','montecarlo-pi','burnrate','sir'].map(t =>
             <option key={t} value={t}>{t}</option>
           )}
         </select>
@@ -406,6 +406,89 @@ export default function ChartVisualEditor({ spec, onChange }) {
             <input className="cve-input" type="number" value={spec.fps ?? 2} onChange={e => set('fps', parseFloat(e.target.value) || 2)} min={0.5} max={10} step={0.5} />
           </Field>
           <div className="cve-section-label">Frames: use Source view for full editing</div>
+        </>
+      )}
+
+      {/* ── Simulation starters ─────────────────────────────────────────── */}
+      {type === 'queuing' && (
+        <>
+          <div className="cve-section-label">M/M/c Queue Parameters</div>
+          <Field label="Servers c">
+            <input className="cve-input" type="number" value={spec.servers ?? 3} min={1} max={8}
+              onChange={e => setNum('servers', e.target.value)} />
+          </Field>
+          <Field label="Arrival rate λ">
+            <input className="cve-input" type="number" value={spec.arrivalRate ?? 10} min={1} max={60} step={1}
+              onChange={e => setNum('arrivalRate', e.target.value)} />
+            <span className="cve-dim">/min</span>
+          </Field>
+          <Field label="Service rate μ">
+            <input className="cve-input" type="number" value={spec.serviceRate ?? 5} min={1} max={30} step={1}
+              onChange={e => setNum('serviceRate', e.target.value)} />
+            <span className="cve-dim">/server/min</span>
+          </Field>
+          <div className="cve-section-label">Live sliders available in preview →</div>
+        </>
+      )}
+
+      {type === 'montecarlo-pi' && (
+        <>
+          <div className="cve-section-label">Monte Carlo π Parameters</div>
+          <Field label="Initial speed">
+            <input className="cve-input" type="number" value={spec.speed ?? 20} min={1} max={200}
+              onChange={e => setNum('speed', e.target.value)} />
+            <span className="cve-dim">pts/frame</span>
+          </Field>
+          <div className="cve-section-label">Click ▶ Start in preview to begin sampling</div>
+        </>
+      )}
+
+      {type === 'burnrate' && (
+        <>
+          <div className="cve-section-label">Burn Rate Parameters</div>
+          <Field label="Starting cash">
+            <input className="cve-input" type="number" value={spec.startingCash ?? 1000000} min={10000} step={50000}
+              onChange={e => setNum('startingCash', e.target.value)} />
+          </Field>
+          <Field label="Monthly burn">
+            <input className="cve-input" type="number" value={spec.monthlyBurn ?? 85000} min={1000} step={5000}
+              onChange={e => setNum('monthlyBurn', e.target.value)} />
+          </Field>
+          <Field label="Monthly revenue">
+            <input className="cve-input" type="number" value={spec.monthlyRevenue ?? 20000} min={0} step={5000}
+              onChange={e => setNum('monthlyRevenue', e.target.value)} />
+          </Field>
+          <Field label="Revenue growth">
+            <input className="cve-input" type="number" value={spec.revenueGrowth ?? 0.08} min={0} max={0.5} step={0.01}
+              onChange={e => set('revenueGrowth', parseFloat(e.target.value) || 0)} />
+            <span className="cve-dim">/month</span>
+          </Field>
+        </>
+      )}
+
+      {type === 'sir' && (
+        <>
+          <div className="cve-section-label">SIR Epidemic Parameters</div>
+          <Field label="Population N">
+            <input className="cve-input" type="number" value={spec.population ?? 10000} min={100} step={1000}
+              onChange={e => setNum('population', e.target.value)} />
+          </Field>
+          <Field label="Initial infected">
+            <input className="cve-input" type="number" value={spec.infected0 ?? 10} min={1} max={1000}
+              onChange={e => setNum('infected0', e.target.value)} />
+          </Field>
+          <Field label="β transmission">
+            <input className="cve-input" type="number" value={spec.beta ?? 0.3} min={0.01} max={2} step={0.01}
+              onChange={e => set('beta', parseFloat(e.target.value) || 0.3)} />
+          </Field>
+          <Field label="γ recovery">
+            <input className="cve-input" type="number" value={spec.gamma ?? 0.1} min={0.01} max={0.5} step={0.01}
+              onChange={e => set('gamma', parseFloat(e.target.value) || 0.1)} />
+          </Field>
+          <div className="cve-section-label">
+            R₀ = β/γ = {((spec.beta ?? 0.3) / (spec.gamma ?? 0.1)).toFixed(2)}
+            {((spec.beta ?? 0.3) / (spec.gamma ?? 0.1)) >= 1 ? ' ▲ epidemic' : ' ✓ contained'}
+          </div>
         </>
       )}
     </div>

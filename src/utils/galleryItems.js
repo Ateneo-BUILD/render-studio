@@ -809,6 +809,72 @@ export const GALLERY_ITEMS = [
       ],
     }, null, 2),
   },
+
+  // ── Simulation starters ───────────────────────────────────────────────────
+  {
+    id: 'sim-queuing',
+    icon: 'Users',
+    title: 'Queue Theory Simulator',
+    desc: 'M/M/c queue — adjust arrival rate, service rate & server count. Watch utilisation and wait times live.',
+    category: 'Simulator',
+    accent: '#10b981',
+    filename: 'restaurant-queue.chart',
+    content: JSON.stringify({
+      type: 'queuing',
+      title: 'Restaurant Queue Simulator',
+      servers: 3,
+      arrivalRate: 10,
+      serviceRate: 5,
+    }, null, 2),
+  },
+  {
+    id: 'sim-montecarlo',
+    icon: 'Circle',
+    title: 'Monte Carlo: Estimate π',
+    desc: 'Throw random darts at a circle. Converge on π using probability — classic Monte Carlo method.',
+    category: 'Simulator',
+    accent: '#6366f1',
+    filename: 'montecarlo-pi.chart',
+    content: JSON.stringify({
+      type: 'montecarlo-pi',
+      title: 'Estimating π with Monte Carlo',
+      speed: 20,
+    }, null, 2),
+  },
+  {
+    id: 'sim-burnrate',
+    icon: 'TrendingDown',
+    title: 'Burn Rate & Runway',
+    desc: 'Interactive startup cash projection — drag sliders to see how burn, revenue, and growth affect runway.',
+    category: 'Simulator',
+    accent: '#f59e0b',
+    filename: 'startup-runway.chart',
+    content: JSON.stringify({
+      type: 'burnrate',
+      title: 'Startup Runway Projection',
+      startingCash: 1000000,
+      monthlyBurn: 85000,
+      monthlyRevenue: 20000,
+      revenueGrowth: 0.08,
+    }, null, 2),
+  },
+  {
+    id: 'sim-sir',
+    icon: 'Activity',
+    title: 'SIR Epidemic Model',
+    desc: 'Susceptible–Infected–Recovered dynamics. Tune β and γ to control R₀ and herd immunity threshold.',
+    category: 'Simulator',
+    accent: '#ef4444',
+    filename: 'sir-epidemic.chart',
+    content: JSON.stringify({
+      type: 'sir',
+      title: 'SIR Epidemic Model',
+      population: 10000,
+      infected0: 10,
+      beta: 0.3,
+      gamma: 0.1,
+    }, null, 2),
+  },
 ];
 
 export function applyBrandToContent(item, brand) {

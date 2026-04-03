@@ -415,6 +415,48 @@ const CHART_TEMPLATES = {
       },
     ],
   }, null, 2),
+
+  // ── Simulation starters ───────────────────────────────────────────────────
+
+  'Sim – Restaurant Queue (M/M/3)': JSON.stringify({
+    type: 'queuing',
+    title: 'Restaurant Queue',
+    servers: 3,
+    arrivalRate: 10,
+    serviceRate: 5,
+  }, null, 2),
+
+  'Sim – Call Centre (understaffed)': JSON.stringify({
+    type: 'queuing',
+    title: 'Call Centre — Understaffed',
+    servers: 2,
+    arrivalRate: 12,
+    serviceRate: 5,
+  }, null, 2),
+
+  'Sim – Monte Carlo π': JSON.stringify({
+    type: 'montecarlo-pi',
+    title: 'Estimating π with Monte Carlo',
+    speed: 20,
+  }, null, 2),
+
+  'Sim – Startup Runway': JSON.stringify({
+    type: 'burnrate',
+    title: 'Startup Runway Projection',
+    startingCash: 1000000,
+    monthlyBurn: 85000,
+    monthlyRevenue: 20000,
+    revenueGrowth: 0.08,
+  }, null, 2),
+
+  'Sim – SIR Epidemic': JSON.stringify({
+    type: 'sir',
+    title: 'SIR Epidemic Model',
+    population: 10000,
+    infected0: 10,
+    beta: 0.3,
+    gamma: 0.1,
+  }, null, 2),
 };
 
 
@@ -493,7 +535,31 @@ Icons: person, phone, car, house, coffin, cigarette, bullet, bag, tree, dollar, 
     { "type": "bubble", "data": [{ "lat": 40.7, "lng": -74.0, "size": 50, "label": "NYC", "color": "#hex" }] },
     { "type": "line", "data": [{ "from": [40.7,-74], "to": [51.5,-0.1], "value": 30, "color": "#hex" }] },
     { "type": "heatmap", "data": [{ "lat": 40.7, "lng": -74.0, "value": 80 }], "radius": 20, "colorRange": ["rgba(0,0,255,0)","rgba(255,0,0,0.6)"] }
-  ] }`;
+  ] }
+
+INTERACTIVE SIMULATION STARTERS (params control the starting state; live controls are built into the preview):
+
+18. M/M/c Queuing theory (restaurant, bank, call centre):
+{ "type": "queuing", "title": "Restaurant Queue", "servers": 3, "arrivalRate": 10, "serviceRate": 5 }
+  servers: number of parallel servers (1–6)
+  arrivalRate: customers per sim-minute (Poisson process)
+  serviceRate: customers served per server per sim-minute (Exponential service times)
+  Live controls: λ, μ, c sliders + play/pause/reset. Metrics: ρ utilisation, Lq, Wq, served count.
+
+19. Monte Carlo π estimation:
+{ "type": "montecarlo-pi", "title": "Estimating π with Monte Carlo", "speed": 20 }
+  speed: initial points-per-frame (1–200). User can adjust. Shows running π estimate and % error.
+
+20. Burn rate / runway projection:
+{ "type": "burnrate", "title": "Startup Runway", "startingCash": 1000000,
+  "monthlyBurn": 85000, "monthlyRevenue": 20000, "revenueGrowth": 0.08 }
+  revenueGrowth: fractional monthly growth (0.08 = 8%/mo). Live sliders update chart instantly.
+
+21. SIR epidemic model:
+{ "type": "sir", "title": "COVID-19 Spread Simulation", "population": 10000,
+  "infected0": 10, "beta": 0.3, "gamma": 0.1 }
+  beta: transmission rate per day, gamma: recovery rate per day.
+  R₀ = β/γ is shown live. Herd immunity threshold = 1 − 1/R₀.`;
 
 // ── Component ────────────────────────────────────────────────────────────────
 
