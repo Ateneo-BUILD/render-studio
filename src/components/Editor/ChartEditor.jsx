@@ -658,13 +658,15 @@ export default function ChartEditor({ fileId }) {
         <span className="md-toolbar-sep" />
         <div className="chart-view-toggle">
           <button
+            type="button"
             className={`chart-view-btn${viewMode === 'visual' ? ' active' : ''}`}
-            onClick={() => setViewMode('visual')}
+            onMouseDown={(e) => { e.preventDefault(); setViewMode('visual'); }}
             title="Visual editor"
           >Visual</button>
           <button
+            type="button"
             className={`chart-view-btn${viewMode === 'source' ? ' active' : ''}`}
-            onClick={() => setViewMode('source')}
+            onMouseDown={(e) => { e.preventDefault(); setViewMode('source'); }}
             title="JSON source"
           >Source</button>
         </div>

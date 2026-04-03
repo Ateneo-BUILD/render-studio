@@ -45,6 +45,15 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
 import * as d3 from 'd3';
 
+// ─── Size helper — all charts call this for consistent spec.width/height ─────
+
+function chartSize(el, spec, defaultRatio = 0.55) {
+  const { width: containerW } = el.getBoundingClientRect();
+  const W = spec.width || Math.max(300, containerW);
+  const H = spec.height || Math.round(W * defaultRatio);
+  return { W, H };
+}
+
 // ─── Colour helpers ───────────────────────────────────────────────────────────
 
 const PALETTE = d3.schemeTableau10;
@@ -72,8 +81,7 @@ function BarChart({ spec }) {
     if (!el || !spec.data?.length) return;
 
     const sorted = [...spec.data].sort((a, b) => b.value - a.value);
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
+    const { W } = chartSize(el, spec);
     const margin = { top: 16, right: 70, bottom: 12, left: 120 };
     const barH = 30;
     const innerH = sorted.length * (barH + 8);
@@ -182,8 +190,7 @@ function RacingBar({ spec }) {
       .sort((a, b) => b.value - a.value)
       .slice(0, topN);
 
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
+    const { W } = chartSize(el, spec);
     const margin = { top: 16, right: 80, bottom: 16, left: 130 };
     const barH = 32;
     const innerH = sorted.length * (barH + 6);
@@ -324,8 +331,7 @@ function VoronoiChart({ spec }) {
     const el = ref.current;
     if (!el) return;
 
-    const W = el.offsetWidth  || 480;
-    const H = el.offsetHeight || 320;
+    const { W, H } = chartSize(el, spec, 0.67);
     const n = Math.min(Math.max(spec.points || 25, 3), 120);
     const speed = Math.max(0.2, Math.min(spec.speed || 1.0, 5));
 
@@ -412,8 +418,7 @@ function HeatmapChart({ spec }) {
     const minV = d3.min(allVals) ?? 0;
     const maxV = d3.max(allVals) ?? 1;
 
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
+    const { W } = chartSize(el, spec);
     const margin = { top: 40, right: 16, bottom: 16, left: 80 };
     const cellW = Math.min(48, (W - margin.left - margin.right) / cols.length);
     const cellH = Math.min(36, 280 / rows.length);
@@ -483,8 +488,7 @@ function GaugeChart({ spec }) {
       { from: min + (max - min) * 0.66, to: max, color: '#22c55e' },
     ];
 
-    const { width } = el.getBoundingClientRect();
-    const size = Math.min(Math.max(200, width), 400);
+    const { W: size } = chartSize(el, spec, 0.78);
     const cx = size / 2, cy = size * 0.48;
     const radius = size * 0.34;
     const arcWidth = radius * 0.22;
@@ -558,8 +562,7 @@ function FunnelChart({ spec }) {
 
     const data = spec.data;
     const maxVal = d3.max(data, d => d.value) || 1;
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
+    const { W } = chartSize(el, spec);
     const margin = { top: 12, right: 24, bottom: 12, left: 24 };
     const stepH = 44;
     const gap = 4;
@@ -621,9 +624,7 @@ function BubbleChart({ spec }) {
     if (!el || !spec.data?.length) return;
 
     const data = spec.data;
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
-    const H = Math.min(400, W * 0.65);
+    const { W, H } = chartSize(el, spec, 0.65);
     const margin = { top: 16, right: 24, bottom: 40, left: 50 };
     const innerW = W - margin.left - margin.right;
     const innerH = H - margin.top - margin.bottom;
@@ -691,9 +692,7 @@ function SankeyChart({ spec }) {
     const el = ref.current;
     if (!el || !spec.nodes?.length || !spec.links?.length) return;
 
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
-    const H = Math.min(420, W * 0.55);
+    const { W, H } = chartSize(el, spec, 0.55);
     const margin = { top: 12, right: 16, bottom: 12, left: 16 };
 
     const nodes = spec.nodes.map((n, i) => ({ name: typeof n === 'string' ? n : n.name, index: i }));
@@ -802,9 +801,7 @@ function LineChart({ spec }) {
 
     const series = spec.series; // [{ label, data: [{x,y}] or values:[N], color }]
     const labels = spec.labels; // optional x-axis labels
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
-    const H = Math.min(360, W * 0.55);
+    const { W, H } = chartSize(el, spec, 0.55);
     const margin = { top: 16, right: 20, bottom: 36, left: 50 };
     const innerW = W - margin.left - margin.right;
     const innerH = H - margin.top - margin.bottom;
@@ -878,9 +875,7 @@ function PieChart({ spec }) {
     const el = ref.current;
     if (!el || !spec.data?.length) return;
 
-    const { width } = el.getBoundingClientRect();
-    const size = Math.min(Math.max(220, width), 420);
-    const H = size * 0.75;
+    const { W: size, H } = chartSize(el, spec, 0.75);
     const cx = size * 0.38, cy = H / 2;
     const outerR = Math.min(cx, cy) * 0.88;
     const innerR = spec.donut ? outerR * 0.55 : 0;
@@ -935,8 +930,7 @@ function StackedBarChart({ spec }) {
 
     const { categories, series } = spec;
     const grouped = spec.grouped === true;
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
+    const { W } = chartSize(el, spec);
     const margin = { top: 24, right: 20, bottom: 36, left: 50 };
     const innerW = W - margin.left - margin.right;
 
@@ -1022,7 +1016,7 @@ function RadarChart({ spec }) {
     const maxVal = spec.max || d3.max(series, s => d3.max(s.values)) || 100;
     const levels = 5;
     const { width } = el.getBoundingClientRect();
-    const size = Math.min(Math.max(240, width), 420);
+    const { W: size } = chartSize(el, spec, 1);
     const cx = size / 2, cy = size / 2;
     const radius = size * 0.36;
     const angleSlice = (2 * Math.PI) / axes.length;
@@ -1104,9 +1098,7 @@ function TreemapChart({ spec }) {
     const el = ref.current;
     if (!el || !spec.data?.children?.length) return;
 
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
-    const H = Math.min(360, W * 0.55);
+    const { W, H } = chartSize(el, spec, 0.55);
 
     const root = d3.hierarchy(spec.data).sum(d => d.value || 0).sort((a, b) => b.value - a.value);
     d3.treemap().size([W, H]).padding(2).round(true)(root);
@@ -1158,16 +1150,18 @@ function KpiChart({ spec }) {
     const unit = spec.unit || '';
     const trend = prev != null ? ((value - prev) / Math.abs(prev || 1)) * 100 : null;
 
-    const { width } = el.getBoundingClientRect();
-    const W = Math.min(Math.max(200, width), 360);
-    const H = 120;
+    const containerW = el.getBoundingClientRect().width || 360;
+    const W = spec.width  || Math.min(Math.max(200, containerW), 480);
+    const H = spec.height || 120;
 
     d3.select(el).selectAll('*').remove();
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);
 
+    const fs = Math.round(H * 0.35);
+
     // Big value
-    svg.append('text').attr('x', W / 2).attr('y', 58)
-      .attr('text-anchor', 'middle').attr('font-size', '42px').attr('font-weight', '800')
+    svg.append('text').attr('x', W / 2).attr('y', H * 0.50)
+      .attr('text-anchor', 'middle').attr('font-size', `${fs}px`).attr('font-weight', '800')
       .attr('fill', '#e2e8f0')
       .text(`${typeof value === 'number' ? formatValue(value) : value}${unit}`);
 
@@ -1176,16 +1170,16 @@ function KpiChart({ spec }) {
       const up = trend >= 0;
       const tColor = up ? '#22c55e' : '#ef4444';
       const arrow = up ? '\u25B2' : '\u25BC';
-      svg.append('text').attr('x', W / 2).attr('y', 88)
-        .attr('text-anchor', 'middle').attr('font-size', '16px').attr('font-weight', '600')
+      svg.append('text').attr('x', W / 2).attr('y', H * 0.76)
+        .attr('text-anchor', 'middle').attr('font-size', `${Math.round(fs * 0.38)}px`).attr('font-weight', '600')
         .attr('fill', tColor)
         .text(`${arrow} ${Math.abs(trend).toFixed(1)}%`);
     }
 
     // Subtitle
     if (spec.subtitle) {
-      svg.append('text').attr('x', W / 2).attr('y', 110)
-        .attr('text-anchor', 'middle').attr('font-size', '12px')
+      svg.append('text').attr('x', W / 2).attr('y', H * 0.94)
+        .attr('text-anchor', 'middle').attr('font-size', `${Math.round(fs * 0.29)}px`)
         .attr('fill', '#64748b')
         .text(spec.subtitle);
     }
@@ -1234,8 +1228,7 @@ function PictorialChart({ spec }) {
     const iconSize = spec.iconSize || 20;
     const iconGap = 2;
 
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
+    const { W } = chartSize(el, spec);
     const labelW = 100;
     const legendH = spec.unitLabel ? 30 : 0;
 
@@ -1401,9 +1394,7 @@ function ChoroplethChart({ spec }) {
     }
 
     const mapName = spec.map || 'world';
-    const { width } = el.getBoundingClientRect();
-    const W = Math.max(300, width);
-    const H = Math.min(400, W * 0.55);
+    const { W, H } = chartSize(el, spec, 0.55);
 
     d3.select(el).selectAll('*').remove();
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H);

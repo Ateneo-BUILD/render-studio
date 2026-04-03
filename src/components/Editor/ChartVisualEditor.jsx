@@ -167,6 +167,16 @@ export default function ChartVisualEditor({ spec, onChange }) {
       <Field label="Title">
         <input className="cve-input" value={spec.title || ''} onChange={e => set('title', e.target.value)} />
       </Field>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Field label="Width (px)">
+          <input className="cve-input" type="number" value={spec.width || ''} placeholder="auto"
+            onChange={e => e.target.value ? setNum('width', e.target.value) : onChange({ ...spec, width: undefined })} min={100} step={10} />
+        </Field>
+        <Field label="Height (px)">
+          <input className="cve-input" type="number" value={spec.height || ''} placeholder="auto"
+            onChange={e => e.target.value ? setNum('height', e.target.value) : onChange({ ...spec, height: undefined })} min={80} step={10} />
+        </Field>
+      </div>
 
       {/* ── Bar / Funnel / Pie / Donut ─────────────────────────────────── */}
       {(type === 'bar' || type === 'funnel' || type === 'pie' || type === 'donut') && (
