@@ -478,15 +478,15 @@ function GaugeChart({ spec }) {
 
     const { width } = el.getBoundingClientRect();
     const size = Math.min(Math.max(200, width), 400);
-    const cx = size / 2, cy = size * 0.55;
-    const radius = size * 0.38;
+    const cx = size / 2, cy = size * 0.48;
+    const radius = size * 0.34;
     const arcWidth = radius * 0.22;
     const startAngle = -Math.PI * 0.75;
     const endAngle   =  Math.PI * 0.75;
     const angleScale = d3.scaleLinear().domain([min, max]).range([startAngle, endAngle]).clamp(true);
 
     d3.select(el).selectAll('*').remove();
-    const svg = d3.select(el).append('svg').attr('width', size).attr('height', size * 0.7);
+    const svg = d3.select(el).append('svg').attr('width', size).attr('height', size * 0.78);
 
     const arc = d3.arc().innerRadius(radius - arcWidth).outerRadius(radius);
 
