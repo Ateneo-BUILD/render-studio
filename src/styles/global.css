@@ -1091,7 +1091,7 @@ body {
 
 .chart-canvas {
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .chart-canvas.chart-voronoi {

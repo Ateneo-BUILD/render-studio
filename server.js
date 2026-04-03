@@ -2127,6 +2127,9 @@ if (!isDev) {
     immutable: true,
   }));
 
+  // SVG maps for choropleth charts
+  app.use('/maps', express.static(path.join(__dirname, 'maps'), { maxAge: '1y', immutable: true }));
+
   // Everything else → no caching so index.html is always fresh after a deploy
   app.use(express.static(distDir, { maxAge: 0, etag: false }));
 
