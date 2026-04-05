@@ -224,7 +224,7 @@ export default function TheatreEditor({ fileId }) {
       const y    = (ov.y    ?? s.y    ?? 0);
       const w    = (ov.width  ?? s.width  ?? 100);
       const h    = (ov.height ?? s.height ?? 60);
-      const rot  = ((s.rotation ?? 0) * Math.PI) / 180;
+      const rot  = (((ov.rotation ?? s.rotation) ?? 0) * Math.PI) / 180;
       const op   = Math.max(0, Math.min(1, s.opacity ?? 1));
       const fill = s.fill ?? '#2563eb';
 
