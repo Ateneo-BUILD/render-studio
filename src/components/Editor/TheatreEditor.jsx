@@ -94,6 +94,20 @@ function fillRoundRect(ctx, x, y, w, h, r) {
   ctx.closePath(); ctx.fill();
 }
 
+// ── Group helpers ─────────────────────────────────────────────────────────────
+function getGroupBounds(group, objects, t) {
+  const children = (group.childIds ?? []).map(id => objects.find(o => o.id === id)).filter(Boolean);
+  if (!children.length) return { x: 0, y: 0, width: 0, height: 0 };
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of children) {
+    const s = getStateAt(c, t);
+    const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
 // ── PropInput ─────────────────────────────────────────────────────────────────
 function PropInput({ label, value, onChange, type = 'number', min, max, step = 1 }) {
   const [local, setLocal] = useState(String(Math.round(value * 100) / 100));
@@ -122,15 +136,17 @@ export default function TheatreEditor({ fileId }) {
   const file = openFiles.find(f => f.id === fileId);
 
   const [spec, setSpec]               = useState(() => parseDoc(file?.content));
-  const [selectedId, setSelectedId]   = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);   // array — supports multi-select
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying]     = useState(false);
   const [isDirty, setIsDirty]         = useState(false);
-  // Force re-render of props panel after keyframe write
   const [propsKey, setPropsKey]       = useState(0);
 
+  // Derived: the single "active" selection (last selected, or null)
+  const selectedId = selectedIds[selectedIds.length - 1] ?? null;
+
   const specRef      = useRef(spec);
-  const selectedRef  = useRef(selectedId);
+  const selectedRef  = useRef(selectedIds);
   const timeRef      = useRef(0);
   const playingRef   = useRef(false);
   const lastTsRef    = useRef(null);
@@ -145,7 +161,7 @@ export default function TheatreEditor({ fileId }) {
   const imgCacheRef  = useRef({});
 
   specRef.current    = spec;
-  selectedRef.current = selectedId;
+  selectedRef.current = selectedIds;
   timeRef.current    = currentTime;
   playingRef.current = isPlaying;
 
@@ -182,7 +198,15 @@ export default function TheatreEditor({ fileId }) {
     ctx.fillStyle = backgroundColor || '#0f172a';
     ctx.fillRect(0, 0, width, height);
 
+    // IDs of objects that belong to a group (don't render independently)
+    const groupedIds = new Set(
+      objects.filter(o => o.type === 'group').flatMap(g => g.childIds ?? [])
+    );
+    const selIds = selectedRef.current;
+
     for (const obj of objects) {
+      // Skip children — they're rendered inside their group block
+      if (groupedIds.has(obj.id)) continue;
       const s    = getStateAt(obj, t);
       const ov   = overrideRef.current[obj.id] ?? {};
       const x    = (ov.x    ?? s.x    ?? 0);
@@ -238,13 +262,13 @@ export default function TheatreEditor({ fileId }) {
         }
       }
 
-      if (selectedRef.current === obj.id) {
+      const isSelected = selIds.includes(obj.id);
+      if (isSelected) {
         ctx.strokeStyle = 'rgba(6,182,212,0.9)';
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(-w/2-2, -h/2-2, w+4, h+4);
         ctx.setLineDash([]);
-        // Corner resize handles
         const HS = 8;
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = '#06b6d4';
@@ -256,6 +280,58 @@ export default function TheatreEditor({ fileId }) {
       }
 
       ctx.restore();
+
+      // ── Group rendering ──────────────────────────────────────────────────
+      if (obj.type === 'group') {
+        // Draw children
+        for (const childId of (obj.childIds ?? [])) {
+          const child = objects.find(o => o.id === childId);
+          if (!child) continue;
+          const cs   = getStateAt(child, t);
+          const ov   = overrideRef.current[childId] ?? {};
+          const cx   = ov.x ?? cs.x ?? 0;
+          const cy2  = ov.y ?? cs.y ?? 0;
+          const cw   = ov.width  ?? cs.width  ?? 100;
+          const ch   = ov.height ?? cs.height ?? 60;
+          const crot = ((cs.rotation ?? 0) * Math.PI) / 180;
+          const cop  = Math.max(0, Math.min(1, cs.opacity ?? 1));
+          const cfill = cs.fill ?? '#2563eb';
+          ctx.save();
+          ctx.globalAlpha = cop;
+          ctx.translate(cx + cw/2, cy2 + ch/2);
+          ctx.rotate(crot);
+          if (child.type === 'rect') { ctx.fillStyle = cfill; fillRoundRect(ctx, -cw/2, -ch/2, cw, ch, 6); }
+          else if (child.type === 'circle') { ctx.fillStyle = cfill; ctx.beginPath(); ctx.ellipse(0,0,Math.max(1,cw/2),Math.max(1,ch/2),0,0,Math.PI*2); ctx.fill(); }
+          else if (child.type === 'text') { const fs = cs.fontSize??40; ctx.fillStyle=cfill; ctx.font=`600 ${fs}px "DM Sans",system-ui,sans-serif`; ctx.textBaseline='middle'; ctx.fillText(child.content||child.label||'Text',-cw/2,0); }
+          else if (child.type === 'image' && child.src) {
+            const ic = imgCacheRef.current; if (ic[child.src]?.complete) ctx.drawImage(ic[child.src],-cw/2,-ch/2,cw,ch); else if (!ic[child.src]) { const i=new Image(); i.crossOrigin='anonymous'; i.src=child.src; ic[child.src]=i; }
+          }
+          ctx.restore();
+        }
+        // Group selection box
+        if (selIds.includes(obj.id)) {
+          const gb = getGroupBounds(obj, objects, t);
+          ctx.strokeStyle = 'rgba(168,85,247,0.9)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(gb.x - 4, gb.y - 4, gb.width + 8, gb.height + 8);
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(168,85,247,0.08)';
+          ctx.fillRect(gb.x - 4, gb.y - 4, gb.width + 8, gb.height + 8);
+        }
+      }
+    }
+    // Multi-select marquee highlight for non-grouped selections
+    if (selIds.length > 1 && selIds.every(id => !objects.find(o=>o.id===id)?.childIds)) {
+      // draw a subtle combined bounding box
+      let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+      for (const id of selIds) {
+        const o = objects.find(ob=>ob.id===id); if (!o) continue;
+        const s = getStateAt(o,t); const x=s.x??0,y=s.y??0,w=s.width??100,h=s.height??60;
+        minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x+w);maxY=Math.max(maxY,y+h);
+      }
+      ctx.strokeStyle='rgba(168,85,247,0.5)'; ctx.lineWidth=1; ctx.setLineDash([4,3]);
+      ctx.strokeRect(minX-6,minY-6,maxX-minX+12,maxY-minY+12); ctx.setLineDash([]);
     }
   }, []);
 
@@ -318,13 +394,46 @@ export default function TheatreEditor({ fileId }) {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault(); saveFile(fileId); setIsDirty(false);
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.length > 0) {
         e.preventDefault();
-        const id = selectedRef.current;
-        commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) });
-        setSelectedId(null);
+        const ids = selectedRef.current;
+        commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => !ids.includes(o.id)) });
+        setSelectedIds([]);
       }
-      if (e.key === 'Escape') setSelectedId(null);
+      if (e.key === 'Escape') { setSelectedIds([]); return; }
+      // Cmd+G — group selected
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'g') {
+        e.preventDefault();
+        const ids = selectedRef.current;
+        if (ids.length < 2) return;
+        const groupId = nanoid();
+        const objs = specRef.current.objects;
+        // Preserve z-order: non-selected objects first, then selected (inside group), then group on top
+        const nonSelected = objs.filter(o => !ids.includes(o.id));
+        const selected    = objs.filter(o =>  ids.includes(o.id));
+        const groupCount  = objs.filter(o => o.type === 'group').length;
+        const newGroup = { id: groupId, type: 'group', label: `Group ${groupCount + 1}`, childIds: ids };
+        commitDoc({ ...specRef.current, objects: [...nonSelected, ...selected, newGroup] });
+        setSelectedIds([groupId]);
+        return;
+      }
+      // Cmd+Shift+G — ungroup
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'g') {
+        e.preventDefault();
+        const ids = selectedRef.current;
+        const objs = specRef.current.objects;
+        let newObjs = [...objs];
+        const freed = [];
+        for (const id of ids) {
+          const grp = newObjs.find(o => o.id === id && o.type === 'group');
+          if (!grp) continue;
+          freed.push(...(grp.childIds ?? []));
+          newObjs = newObjs.filter(o => o.id !== id);
+        }
+        commitDoc({ ...specRef.current, objects: newObjs });
+        setSelectedIds(freed);
+        return;
+      }
     };
     document.addEventListener('keydown', h);
     return () => document.removeEventListener('keydown', h);
@@ -351,12 +460,12 @@ export default function TheatreEditor({ fileId }) {
     return null;
   }, []);
 
-  // Returns which resize corner the mouse is near (for selected obj), or null
+  // Returns resize corner name if mouse is near a corner handle of the single selected object
   const hitCorner = useCallback((mx, my) => {
-    const selId = selectedRef.current;
-    if (!selId) return null;
-    const obj = specRef.current.objects.find(o => o.id === selId);
-    if (!obj) return null;
+    const ids = selectedRef.current;
+    if (ids.length !== 1) return null;
+    const obj = specRef.current.objects.find(o => o.id === ids[0]);
+    if (!obj || obj.type === 'group') return null;
     const s = getStateAt(obj, timeRef.current);
     const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
     const HIT = 12;
@@ -369,28 +478,52 @@ export default function TheatreEditor({ fileId }) {
 
   const handleMouseDown = useCallback((e) => {
     const { mx, my } = getCanvasMouse(e);
-    // Check corners of selected object first
+    const shift = e.shiftKey;
+    const objects = specRef.current.objects;
+    const t = timeRef.current;
+
+    // Check resize corner on single selected non-group object
     const corner = hitCorner(mx, my);
     if (corner) {
-      const obj = specRef.current.objects.find(o => o.id === selectedRef.current);
-      const s = getStateAt(obj, timeRef.current);
-      dragRef.current = {
-        mode: 'resize', corner,
-        objId: obj.id,
-        origX: s.x ?? 0, origY: s.y ?? 0,
-        origW: s.width ?? 100, origH: s.height ?? 60,
-      };
+      const obj = objects.find(o => o.id === selectedRef.current[0]);
+      const s = getStateAt(obj, t);
+      dragRef.current = { mode: 'resize', corner, objId: obj.id,
+        origX: s.x??0, origY: s.y??0, origW: s.width??100, origH: s.height??60 };
       e.preventDefault();
       return;
     }
+
+    // Check groups first (click on child → select group)
+    const groupedMap = {};
+    for (const o of objects) if (o.type === 'group') for (const cid of (o.childIds??[])) groupedMap[cid] = o.id;
+
     const hit = findHit(mx, my);
     if (hit) {
-      const s = getStateAt(hit, timeRef.current);
-      dragRef.current = { mode: 'move', objId: hit.id, offX: mx - (s.x ?? 0), offY: my - (s.y ?? 0) };
-      setSelectedId(hit.id);
+      const effectiveId = groupedMap[hit.id] ?? hit.id;
+      const effectiveObj = objects.find(o => o.id === effectiveId);
+
+      if (shift) {
+        // Toggle selection
+        setSelectedIds(prev => prev.includes(effectiveId) ? prev.filter(id => id !== effectiveId) : [...prev, effectiveId]);
+      } else {
+        setSelectedIds([effectiveId]);
+        // Start move drag
+        if (effectiveObj?.type === 'group') {
+          // Capture original positions of all children
+          const childStates = {};
+          for (const cid of (effectiveObj.childIds ?? [])) {
+            const child = objects.find(o => o.id === cid);
+            if (child) { const cs = getStateAt(child, t); childStates[cid] = { x: cs.x??0, y: cs.y??0 }; }
+          }
+          dragRef.current = { mode: 'group-move', groupId: effectiveId, startMx: mx, startMy: my, childStates };
+        } else {
+          const s = getStateAt(effectiveObj ?? hit, t);
+          dragRef.current = { mode: 'move', objId: effectiveId, offX: mx-(s.x??0), offY: my-(s.y??0) };
+        }
+      }
       e.preventDefault();
     } else {
-      setSelectedId(null);
+      if (!shift) setSelectedIds([]);
     }
   }, [getCanvasMouse, findHit, hitCorner]);
 
@@ -401,29 +534,38 @@ export default function TheatreEditor({ fileId }) {
       const d = dragRef.current;
       if (d.mode === 'move') {
         overrideRef.current[d.objId] = { x: mx - d.offX, y: my - d.offY };
+      } else if (d.mode === 'group-move') {
+        const dx = mx - d.startMx, dy = my - d.startMy;
+        for (const [cid, orig] of Object.entries(d.childStates)) {
+          overrideRef.current[cid] = { x: orig.x + dx, y: orig.y + dy };
+        }
       } else if (d.mode === 'resize') {
         const MIN = 20;
         let nx = d.origX, ny = d.origY, nw = d.origW, nh = d.origH;
-        if (d.corner === 'br') { nw = Math.max(MIN, mx - d.origX); nh = Math.max(MIN, my - d.origY); }
-        if (d.corner === 'bl') { nx = Math.min(mx, d.origX + d.origW - MIN); nw = (d.origX + d.origW) - nx; nh = Math.max(MIN, my - d.origY); }
-        if (d.corner === 'tr') { nw = Math.max(MIN, mx - d.origX); ny = Math.min(my, d.origY + d.origH - MIN); nh = (d.origY + d.origH) - ny; }
-        if (d.corner === 'tl') { nx = Math.min(mx, d.origX + d.origW - MIN); nw = (d.origX + d.origW) - nx; ny = Math.min(my, d.origY + d.origH - MIN); nh = (d.origY + d.origH) - ny; }
+        if (d.corner==='br') { nw=Math.max(MIN,mx-d.origX); nh=Math.max(MIN,my-d.origY); }
+        if (d.corner==='bl') { nx=Math.min(mx,d.origX+d.origW-MIN); nw=(d.origX+d.origW)-nx; nh=Math.max(MIN,my-d.origY); }
+        if (d.corner==='tr') { nw=Math.max(MIN,mx-d.origX); ny=Math.min(my,d.origY+d.origH-MIN); nh=(d.origY+d.origH)-ny; }
+        if (d.corner==='tl') { nx=Math.min(mx,d.origX+d.origW-MIN); nw=(d.origX+d.origW)-nx; ny=Math.min(my,d.origY+d.origH-MIN); nh=(d.origY+d.origH)-ny; }
         overrideRef.current[d.objId] = { x: nx, y: ny, width: nw, height: nh };
       }
     };
     const onUp = () => {
       if (!dragRef.current) return;
-      const { objId } = dragRef.current;
-      const ov = overrideRef.current[objId];
-      if (ov) { writeKeyframe(objId, ov); delete overrideRef.current[objId]; }
+      const d = dragRef.current;
+      if (d.mode === 'group-move') {
+        for (const cid of Object.keys(d.childStates)) {
+          const ov = overrideRef.current[cid];
+          if (ov) { writeKeyframe(cid, ov); delete overrideRef.current[cid]; }
+        }
+      } else {
+        const ov = overrideRef.current[d.objId];
+        if (ov) { writeKeyframe(d.objId, ov); delete overrideRef.current[d.objId]; }
+      }
       dragRef.current = null;
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-    return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
+    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, [getCanvasMouse, writeKeyframe]);
 
   // ── Add / delete / text update ────────────────────────────────────────────
@@ -431,16 +573,15 @@ export default function TheatreEditor({ fileId }) {
     const id  = nanoid();
     const cnt = specRef.current.objects.length;
     const def = makeDefaults(type, cnt);
-    const dur = specRef.current.duration ?? 4;
     const label = `${type[0].toUpperCase() + type.slice(1)} ${cnt+1}`;
     const newObj = {
       id, type, label,
       content: type === 'text' ? 'Edit me' : '',
       defaults: def,
-      keyframes: [{ t: 0, state: { ...def } }, { t: dur, state: { ...def } }],
+      keyframes: [{ t: 0, state: { ...def } }],
     };
     commitDoc({ ...specRef.current, objects: [...specRef.current.objects, newObj] });
-    setSelectedId(id);
+    setSelectedIds([id]);
   }, [commitDoc]);
 
   const addImage = useCallback((src) => {
@@ -459,7 +600,7 @@ export default function TheatreEditor({ fileId }) {
       keyframes: [{ t: 0, state: { ...def } }, { t: dur, state: { ...def } }],
     };
     commitDoc({ ...specRef.current, objects: [...specRef.current.objects, newObj] });
-    setSelectedId(id);
+    setSelectedIds([id]);
   }, [commitDoc]);
 
   const promptImage = useCallback(() => {
@@ -476,7 +617,7 @@ export default function TheatreEditor({ fileId }) {
 
   const deleteObject = useCallback((id) => {
     commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) });
-    if (selectedRef.current === id) setSelectedId(null);
+    setSelectedIds(prev => prev.filter(i => i !== id));
   }, [commitDoc]);
 
   const updateTextContent = useCallback((id, content) => {
@@ -492,9 +633,9 @@ export default function TheatreEditor({ fileId }) {
   const selState    = selectedObj ? getStateAt(selectedObj, currentTime) : null;
 
   const setProp = useCallback((key, val) => {
-    if (!selectedRef.current) return;
-    writeKeyframe(selectedRef.current, { [key]: val });
-  }, [writeKeyframe]);
+    if (!selectedId) return;
+    writeKeyframe(selectedId, { [key]: val });
+  }, [writeKeyframe, selectedId]);
 
   const duration = spec.duration ?? 4;
 
@@ -554,39 +695,52 @@ export default function TheatreEditor({ fileId }) {
         <div className="theatre-object-panel">
           <div className="theatre-panel-header">Objects</div>
           {spec.objects.length === 0 && <div className="theatre-panel-empty">Add a shape above</div>}
-          {spec.objects.map(obj => (
-            <div
-              key={obj.id}
-              className={`theatre-object-row${selectedId === obj.id ? ' selected' : ''}`}
-              onClick={() => setSelectedId(obj.id)}
-            >
-              <span className="theatre-obj-icon">
-                {obj.type === 'rect'   && <Square    size={11}/>}
-                {obj.type === 'circle' && <Circle    size={11}/>}
-                {obj.type === 'text'   && <Type      size={11}/>}
-                {obj.type === 'image'  && <ImageIcon size={11}/>}
-              </span>
-              <span className="theatre-obj-label">{obj.label}</span>
-              {obj.type === 'text' && (
-                <input
-                  className="theatre-text-input"
-                  value={obj.content || ''}
-                  onChange={e => updateTextContent(obj.id, e.target.value)}
-                  onClick={e => e.stopPropagation()}
-                  placeholder="text…"
-                />
-              )}
-              {obj.type === 'image' && (
-                <span className="theatre-obj-label" style={{ fontSize: 9, opacity: 0.5 }} title={obj.src}>
-                  {obj.src ? obj.src.split('/').pop().slice(0, 16) : 'no src'}
-                </span>
-              )}
-              <span className="theatre-kf-count">{obj.keyframes?.length ?? 0}kf</span>
-              <button className="theatre-delete-btn" onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}>
-                <Trash2 size={11}/>
-              </button>
-            </div>
-          ))}
+          {(() => {
+            const groupedIds = new Set(spec.objects.filter(o => o.type === 'group').flatMap(g => g.childIds ?? []));
+            return spec.objects.map(obj => {
+              const isGrouped = groupedIds.has(obj.id);
+              const isGroup   = obj.type === 'group';
+              return (
+                <div key={obj.id}>
+                  <div
+                    className={`theatre-object-row${selectedIds.includes(obj.id) ? ' selected' : ''}${isGrouped ? ' grouped-child' : ''}`}
+                    style={isGrouped ? { paddingLeft: 24 } : undefined}
+                    onClick={e => {
+                      if (e.shiftKey) setSelectedIds(prev => prev.includes(obj.id) ? prev.filter(i => i !== obj.id) : [...prev, obj.id]);
+                      else setSelectedIds([obj.id]);
+                    }}
+                  >
+                    <span className="theatre-obj-icon">
+                      {isGroup                && <span style={{ fontSize: 9 }}>▶</span>}
+                      {obj.type === 'rect'   && <Square    size={11}/>}
+                      {obj.type === 'circle' && <Circle    size={11}/>}
+                      {obj.type === 'text'   && <Type      size={11}/>}
+                      {obj.type === 'image'  && <ImageIcon size={11}/>}
+                    </span>
+                    <span className="theatre-obj-label">{obj.label}</span>
+                    {obj.type === 'text' && (
+                      <input
+                        className="theatre-text-input"
+                        value={obj.content || ''}
+                        onChange={e => updateTextContent(obj.id, e.target.value)}
+                        onClick={e => e.stopPropagation()}
+                        placeholder="text…"
+                      />
+                    )}
+                    {obj.type === 'image' && (
+                      <span className="theatre-obj-label" style={{ fontSize: 9, opacity: 0.5 }} title={obj.src}>
+                        {obj.src ? obj.src.split('/').pop().slice(0, 16) : 'no src'}
+                      </span>
+                    )}
+                    {!isGroup && <span className="theatre-kf-count">{obj.keyframes?.length ?? 0}kf</span>}
+                    <button className="theatre-delete-btn" onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}>
+                      <Trash2 size={11}/>
+                    </button>
+                  </div>
+                </div>
+              );
+            });
+          })()}
         </div>
 
         {/* Canvas + scrubber */}
@@ -718,7 +872,8 @@ export default function TheatreEditor({ fileId }) {
           {selState && (
             <div className="theatre-props-hint">
               Drag to move · drag corners to resize.<br/>
-              Each change auto-records a keyframe at the current time.
+              Each change auto-records a keyframe.<br/>
+              ⌘G group · ⌘⇧G ungroup · ⇧click multi-select.
             </div>
           )}
         </div>
