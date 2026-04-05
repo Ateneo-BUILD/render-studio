@@ -10,9 +10,11 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon } from 'lucide-react';
+import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon, X } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
+
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'image']);
 
 function nanoid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -133,7 +135,12 @@ export default function TheatreEditor({ fileId }) {
   const openFiles         = useStore(s => s.openFiles);
   const updateFileContent = useStore(s => s.updateFileContent);
   const saveFile          = useStore(s => s.saveFile);
+  const projectFiles      = useStore(s => s.projectFiles);
+  const projectAssets     = useStore(s => s.projectAssets);
   const file = openFiles.find(f => f.id === fileId);
+
+  // Derive projectId from fileId (format: "projectId/filename")
+  const projectId = fileId.split('/')[0];
 
   const [spec, setSpec]               = useState(() => parseDoc(file?.content));
   const [selectedIds, setSelectedIds] = useState([]);   // array — supports multi-select
@@ -141,6 +148,7 @@ export default function TheatreEditor({ fileId }) {
   const [isPlaying, setIsPlaying]     = useState(false);
   const [isDirty, setIsDirty]         = useState(false);
   const [propsKey, setPropsKey]       = useState(0);
+  const [showImagePicker, setShowImagePicker] = useState(false);
 
   // Derived: the single "active" selection (last selected, or null)
   const selectedId = selectedIds[selectedIds.length - 1] ?? null;
@@ -604,15 +612,17 @@ export default function TheatreEditor({ fileId }) {
   }, [commitDoc]);
 
   const promptImage = useCallback(() => {
-    const url = window.prompt('Image URL (or paste a project asset URL):');
-    if (url?.trim()) {
-      // Pre-load to get dimensions
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => { imgCacheRef.current[url.trim()] = img; addImage(url.trim()); };
-      img.onerror = () => addImage(url.trim()); // add anyway, will show placeholder
-      img.src = url.trim();
-    }
+    setShowImagePicker(true);
+  }, []);
+
+  const pickImage = useCallback((url) => {
+    setShowImagePicker(false);
+    if (!url) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { imgCacheRef.current[url] = img; addImage(url); };
+    img.onerror = () => addImage(url);
+    img.src = url;
   }, [addImage]);
 
   const deleteObject = useCallback((id) => {
@@ -878,6 +888,76 @@ export default function TheatreEditor({ fileId }) {
           )}
         </div>
       </div>
+
+      {/* ── Image Picker Modal ──────────────────────────────────────────── */}
+      {showImagePicker && (() => {
+        const imageFiles = projectFiles.filter(f => IMAGE_EXTS.has(f.type));
+        const assetItems = projectAssets ?? [];
+        const hasAny = imageFiles.length > 0 || assetItems.length > 0;
+        return (
+          <div
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            onClick={() => setShowImagePicker(false)}
+          >
+            <div
+              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, width: 480, maxHeight: '70vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+              onClick={e => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--color-border)' }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Pick an image</span>
+                <button className="sidebar-icon-btn" onClick={() => setShowImagePicker(false)}><X size={14}/></button>
+              </div>
+              <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {!hasAny && (
+                  <p style={{ color: 'var(--color-dim)', fontSize: 12, padding: '8px 4px' }}>
+                    No image files in this project yet.<br/>
+                    Upload images via the file tree (+ → Image Asset) or add <code>.png/.jpg</code> files.
+                  </p>
+                )}
+                {imageFiles.map(f => {
+                  const url = `/api/projects/${projectId}/files/${encodeURIComponent(f.name)}/raw`;
+                  return (
+                    <button
+                      key={f.name}
+                      onClick={() => pickImage(url)}
+                      style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 6, padding: 6, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 100 }}
+                      title={f.name}
+                    >
+                      <img
+                        src={url}
+                        alt={f.name}
+                        style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 4, background: '#1e293b' }}
+                        loading="lazy"
+                      />
+                      <span style={{ fontSize: 10, color: 'var(--color-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 88 }}>
+                        {f.name}
+                      </span>
+                    </button>
+                  );
+                })}
+                {assetItems.map(asset => (
+                  <button
+                    key={asset.name}
+                    onClick={() => pickImage(asset.url)}
+                    style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 6, padding: 6, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 100 }}
+                    title={asset.displayName || asset.name}
+                  >
+                    <img
+                      src={asset.url}
+                      alt={asset.displayName || asset.name}
+                      style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 4, background: '#1e293b' }}
+                      loading="lazy"
+                    />
+                    <span style={{ fontSize: 10, color: 'var(--color-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 88 }}>
+                      {asset.displayName || asset.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
