@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save } from 'lucide-react';
+import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 
@@ -24,11 +24,12 @@ function parseDoc(raw) {
   return { version: 1, width: 960, height: 540, duration: 4, backgroundColor: '#0f172a', objects: [] };
 }
 
-function makeDefaults(type, count = 0) {
+function makeDefaults(type, count = 0, extra = {}) {
   const off = count * 30;
   if (type === 'rect')   return { x: 100+off, y: 100+off, width: 220, height: 130, rotation: 0, opacity: 1, fill: '#2563eb' };
   if (type === 'circle') return { x: 200+off, y: 140+off, width: 160, height: 160, rotation: 0, opacity: 1, fill: '#06b6d4' };
   if (type === 'text')   return { x:  80+off, y: 200+off, width: 440, height:  80, rotation: 0, opacity: 1, fill: '#e2e8f0', fontSize: 40 };
+  if (type === 'image')  return { x: 100+off, y: 100+off, width: 320, height: 240, rotation: 0, opacity: 1, ...extra };
   return {};
 }
 
@@ -140,6 +141,8 @@ export default function TheatreEditor({ fileId }) {
   // Drag state
   const dragRef      = useRef(null);  // { objId, offX, offY }
   const overrideRef  = useRef({});    // live drag overrides for rendering
+  // Image cache: url → HTMLImageElement
+  const imgCacheRef  = useRef({});
 
   specRef.current    = spec;
   selectedRef.current = selectedId;
@@ -209,6 +212,30 @@ export default function TheatreEditor({ fileId }) {
         ctx.font = `600 ${fs}px "DM Sans", system-ui, sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.fillText(obj.content || obj.label || 'Text', -w/2, 0);
+      } else if (obj.type === 'image') {
+        const url = obj.src;
+        if (url) {
+          const cache = imgCacheRef.current;
+          if (cache[url]?.complete) {
+            ctx.drawImage(cache[url], -w/2, -h/2, w, h);
+          } else if (!cache[url]) {
+            // Start loading; next frame will draw it
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.src = url;
+            cache[url] = img;
+          }
+        } else {
+          // Placeholder
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-w/2, -h/2, w, h);
+          ctx.fillStyle = '#475569';
+          ctx.font = '14px system-ui';
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'center';
+          ctx.fillText('No image', 0, 0);
+          ctx.textAlign = 'left';
+        }
       }
 
       if (selectedRef.current === obj.id) {
@@ -416,6 +443,37 @@ export default function TheatreEditor({ fileId }) {
     setSelectedId(id);
   }, [commitDoc]);
 
+  const addImage = useCallback((src) => {
+    if (!src) return;
+    const id  = nanoid();
+    const cnt = specRef.current.objects.length;
+    // Try to get natural dimensions from cache, default to 320×240
+    const cached = imgCacheRef.current[src];
+    const w = (cached?.naturalWidth  > 0 ? Math.min(cached.naturalWidth,  specRef.current.width  ?? 960) : 320);
+    const h = (cached?.naturalHeight > 0 ? Math.min(cached.naturalHeight, specRef.current.height ?? 540) : 240);
+    const def = makeDefaults('image', cnt, { width: w, height: h });
+    const dur = specRef.current.duration ?? 4;
+    const newObj = {
+      id, type: 'image', label: `Image ${cnt+1}`, src,
+      defaults: def,
+      keyframes: [{ t: 0, state: { ...def } }, { t: dur, state: { ...def } }],
+    };
+    commitDoc({ ...specRef.current, objects: [...specRef.current.objects, newObj] });
+    setSelectedId(id);
+  }, [commitDoc]);
+
+  const promptImage = useCallback(() => {
+    const url = window.prompt('Image URL (or paste a project asset URL):');
+    if (url?.trim()) {
+      // Pre-load to get dimensions
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => { imgCacheRef.current[url.trim()] = img; addImage(url.trim()); };
+      img.onerror = () => addImage(url.trim()); // add anyway, will show placeholder
+      img.src = url.trim();
+    }
+  }, [addImage]);
+
   const deleteObject = useCallback((id) => {
     commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) });
     if (selectedRef.current === id) setSelectedId(null);
@@ -454,6 +512,7 @@ export default function TheatreEditor({ fileId }) {
           <button className="theatre-insert-btn" onClick={() => addObject('rect')}><Square size={13}/> Rect</button>
           <button className="theatre-insert-btn" onClick={() => addObject('circle')}><Circle size={13}/> Circle</button>
           <button className="theatre-insert-btn" onClick={() => addObject('text')}><Type size={13}/> Text</button>
+          <button className="theatre-insert-btn" onClick={promptImage}><ImageIcon size={13}/> Image</button>
         </div>
         <div className="theatre-toolbar-right">
           <label className="theatre-insert-btn" title="Background color" style={{ gap: 6, cursor: 'pointer' }}>
@@ -502,9 +561,10 @@ export default function TheatreEditor({ fileId }) {
               onClick={() => setSelectedId(obj.id)}
             >
               <span className="theatre-obj-icon">
-                {obj.type === 'rect'   && <Square  size={11}/>}
-                {obj.type === 'circle' && <Circle  size={11}/>}
-                {obj.type === 'text'   && <Type    size={11}/>}
+                {obj.type === 'rect'   && <Square    size={11}/>}
+                {obj.type === 'circle' && <Circle    size={11}/>}
+                {obj.type === 'text'   && <Type      size={11}/>}
+                {obj.type === 'image'  && <ImageIcon size={11}/>}
               </span>
               <span className="theatre-obj-label">{obj.label}</span>
               {obj.type === 'text' && (
@@ -515,6 +575,11 @@ export default function TheatreEditor({ fileId }) {
                   onClick={e => e.stopPropagation()}
                   placeholder="text…"
                 />
+              )}
+              {obj.type === 'image' && (
+                <span className="theatre-obj-label" style={{ fontSize: 9, opacity: 0.5 }} title={obj.src}>
+                  {obj.src ? obj.src.split('/').pop().slice(0, 16) : 'no src'}
+                </span>
               )}
               <span className="theatre-kf-count">{obj.keyframes?.length ?? 0}kf</span>
               <button className="theatre-delete-btn" onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}>
@@ -577,15 +642,39 @@ export default function TheatreEditor({ fileId }) {
               {selectedObj?.type === 'text' && (
                 <PropInput label="px" value={selState.fontSize ?? 40} onChange={v => setProp('fontSize', v)} min={8} max={400} />
               )}
-              <label className="theatre-prop-row">
-                <span className="theatre-prop-label">Fill</span>
-                <input
-                  type="color"
-                  className="theatre-color-input"
-                  value={selState.fill?.startsWith('#') ? selState.fill : '#2563eb'}
-                  onChange={e => setProp('fill', e.target.value)}
-                />
-              </label>
+              {selectedObj?.type !== 'image' && (
+                <label className="theatre-prop-row">
+                  <span className="theatre-prop-label">Fill</span>
+                  <input
+                    type="color"
+                    className="theatre-color-input"
+                    value={selState.fill?.startsWith('#') ? selState.fill : '#2563eb'}
+                    onChange={e => setProp('fill', e.target.value)}
+                  />
+                </label>
+              )}
+              {selectedObj?.type === 'image' && (
+                <label className="theatre-prop-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 3 }}>
+                  <span className="theatre-prop-label" style={{ width: 'auto' }}>URL</span>
+                  <input
+                    className="theatre-prop-input"
+                    style={{ width: '100%' }}
+                    defaultValue={selectedObj.src || ''}
+                    placeholder="https://…"
+                    onBlur={e => {
+                      const url = e.target.value.trim();
+                      if (url && url !== selectedObj.src) {
+                        delete imgCacheRef.current[selectedObj.src];
+                        commitDoc({
+                          ...specRef.current,
+                          objects: specRef.current.objects.map(o => o.id === selectedId ? { ...o, src: url } : o),
+                        });
+                      }
+                    }}
+                    onKeyDown={e => e.key === 'Enter' && e.target.blur()}
+                  />
+                </label>
+              )}
             </div>
           )}
           {selState && selectedObj && (
