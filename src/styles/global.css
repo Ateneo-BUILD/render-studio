@@ -5825,3 +5825,158 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   flex-shrink: 0;
   align-self: center;
 }
+
+/* ── Theatre Editor ─────────────────────────────────────────────────────────── */
+.theatre-editor-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.theatre-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 36px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.theatre-toolbar-left  { display: flex; align-items: center; gap: 8px; flex: 1; }
+.theatre-toolbar-right { display: flex; align-items: center; gap: 6px; }
+
+.editor-type-badge.theatre {
+  background: rgba(168, 85, 247, 0.15);
+  color: #a855f7;
+  border-color: rgba(168, 85, 247, 0.3);
+}
+
+.theatre-insert-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.theatre-insert-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.theatre-insert-btn:hover { background: var(--color-hover); color: var(--color-text); }
+.theatre-insert-btn.active { border-color: var(--cyan); color: var(--cyan); }
+
+.theatre-editor-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Object list panel */
+.theatre-object-panel {
+  width: 200px;
+  min-width: 160px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.theatre-panel-header {
+  padding: 8px 12px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-dim);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.theatre-panel-empty {
+  padding: 16px 12px;
+  font-size: 11px;
+  color: var(--color-dim);
+}
+
+.theatre-object-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  transition: background 0.12s;
+  min-height: 32px;
+}
+.theatre-object-row:hover   { background: var(--color-hover); }
+.theatre-object-row.selected { background: rgba(168, 85, 247, 0.12); }
+
+.theatre-obj-icon { color: var(--color-dim); flex-shrink: 0; }
+.theatre-obj-label {
+  font-size: 11px;
+  color: var(--color-muted);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theatre-text-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  color: var(--color-text);
+  font-size: 10px;
+  padding: 2px 5px;
+  outline: none;
+}
+.theatre-text-input:focus { border-color: var(--cyan); }
+
+.theatre-delete-btn {
+  background: none;
+  border: none;
+  color: var(--color-dim);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.5;
+  transition: opacity 0.15s, color 0.15s;
+}
+.theatre-delete-btn:hover { opacity: 1; color: #ef4444; }
+
+/* Canvas area */
+.theatre-canvas-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #080e17;
+  overflow: hidden;
+  padding: 24px;
+}
+
+.theatre-canvas {
+  display: block;
+  cursor: crosshair;
+  border-radius: 4px;
+  box-shadow: 0 4px 32px rgba(0,0,0,0.6);
+}

@@ -875,6 +875,66 @@ export const GALLERY_ITEMS = [
       gamma: 0.1,
     }, null, 2),
   },
+
+  // ── Theatre.js ──────────────────────────────────────────────────────────────
+  {
+    id: 'theatre-bounce',
+    icon: 'Clapperboard',
+    title: 'Bouncing Ball',
+    desc: 'A circle with keyframed position and color — ready to animate in Theatre.js.',
+    category: 'Animation',
+    accent: '#a855f7',
+    filename: 'bounce.theatre',
+    content: JSON.stringify({
+      version: 1, width: 960, height: 540, duration: 3,
+      backgroundColor: '#0f172a', projectState: {},
+      objects: [
+        {
+          id: 'ball1',
+          type: 'circle',
+          label: 'Ball',
+          content: '',
+          defaults: { x: 380, y: 80, width: 120, height: 120, rotation: 0, opacity: 1, fillHex: '#06b6d4' },
+        },
+      ],
+    }, null, 2),
+  },
+  {
+    id: 'theatre-title',
+    icon: 'Clapperboard',
+    title: 'Animated Title Card',
+    desc: 'Text + rect shapes with opacity and position ready for keyframing.',
+    category: 'Animation',
+    accent: '#a855f7',
+    filename: 'title-card.theatre',
+    content: JSON.stringify({
+      version: 1, width: 960, height: 540, duration: 4,
+      backgroundColor: '#0f172a', projectState: {},
+      objects: [
+        {
+          id: 'bg1',
+          type: 'rect',
+          label: 'Background Bar',
+          content: '',
+          defaults: { x: 0, y: 200, width: 960, height: 140, rotation: 0, opacity: 1, fillHex: '#1e3a5f' },
+        },
+        {
+          id: 'txt1',
+          type: 'text',
+          label: 'Headline',
+          content: 'Render Studio',
+          defaults: { x: 60, y: 235, width: 700, height: 70, rotation: 0, opacity: 1, fillHex: '#e2e8f0', fontSize: 56 },
+        },
+        {
+          id: 'sub1',
+          type: 'text',
+          label: 'Subtitle',
+          content: 'Animate everything.',
+          defaults: { x: 62, y: 305, width: 500, height: 44, rotation: 0, opacity: 1, fillHex: '#94a3b8', fontSize: 30 },
+        },
+      ],
+    }, null, 2),
+  },
 ];
 
 export function applyBrandToContent(item, brand) {

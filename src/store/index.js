@@ -100,9 +100,13 @@ const FILE_TEMPLATES = {
       { type: 'pause', duration: 2 },
     ],
   }, null, 2) + '\n',
+  theatre:   () => JSON.stringify({
+    version: 1, width: 960, height: 540, duration: 5,
+    backgroundColor: '#0f172a', objects: [], projectState: {},
+  }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie', 'theatre']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';
