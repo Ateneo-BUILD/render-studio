@@ -10,7 +10,8 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon, X } from 'lucide-react';
+import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon, X, Download } from 'lucide-react';
+import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 
@@ -196,10 +197,12 @@ export default function TheatreEditor({ fileId }) {
   }, [commitDoc]);
 
   // ── Draw ──────────────────────────────────────────────────────────────────
-  const draw = useCallback((t) => {
-    const canvas = canvasRef.current;
+  // targetCanvas: if provided, draws to it instead of the main canvas (used for GIF export)
+  const draw = useCallback((t, targetCanvas = null) => {
+    const canvas = targetCanvas ?? canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    const isExportFrame = targetCanvas !== null; // suppress handles during export
     const { width, height, backgroundColor, objects } = specRef.current;
 
     ctx.clearRect(0, 0, width, height);
@@ -270,7 +273,7 @@ export default function TheatreEditor({ fileId }) {
         }
       }
 
-      const isSelected = selIds.includes(obj.id);
+      const isSelected = !isExportFrame && selIds.includes(obj.id);
       if (isSelected) {
         ctx.strokeStyle = 'rgba(6,182,212,0.9)';
         ctx.lineWidth = 2;
@@ -285,6 +288,16 @@ export default function TheatreEditor({ fileId }) {
           ctx.fillRect(cx - HS/2, cy - HS/2, HS, HS);
           ctx.strokeRect(cx - HS/2, cy - HS/2, HS, HS);
         });
+        // Rotation handle
+        ctx.globalAlpha = 1;
+        const RH = 24;
+        ctx.strokeStyle = 'rgba(6,182,212,0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, -h/2 - 2); ctx.lineTo(0, -h/2 - RH); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, -h/2 - RH, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
 
       ctx.restore();
@@ -317,7 +330,7 @@ export default function TheatreEditor({ fileId }) {
           ctx.restore();
         }
         // Group selection box
-        if (selIds.includes(obj.id)) {
+        if (!isExportFrame && selIds.includes(obj.id)) {
           const gb = getGroupBounds(obj, objects, t);
           ctx.strokeStyle = 'rgba(168,85,247,0.9)';
           ctx.lineWidth = 2;
@@ -330,7 +343,7 @@ export default function TheatreEditor({ fileId }) {
       }
     }
     // Multi-select marquee highlight for non-grouped selections
-    if (selIds.length > 1 && selIds.every(id => !objects.find(o=>o.id===id)?.childIds)) {
+    if (!isExportFrame && selIds.length > 1 && selIds.every(id => !objects.find(o=>o.id===id)?.childIds)) {
       // draw a subtle combined bounding box
       let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
       for (const id of selIds) {
@@ -468,7 +481,7 @@ export default function TheatreEditor({ fileId }) {
     return null;
   }, []);
 
-  // Returns resize corner name if mouse is near a corner handle of the single selected object
+  // Returns handle name ('tl'|'tr'|'bl'|'br'|'rotate') or null
   const hitCorner = useCallback((mx, my) => {
     const ids = selectedRef.current;
     if (ids.length !== 1) return null;
@@ -476,10 +489,19 @@ export default function TheatreEditor({ fileId }) {
     if (!obj || obj.type === 'group') return null;
     const s = getStateAt(obj, timeRef.current);
     const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
+    const rot = ((s.rotation ?? 0) * Math.PI) / 180;
+    const cx0 = x + w/2, cy0 = y + h/2;
+    // Rotate test point into object-local space
+    const cosR = Math.cos(-rot), sinR = Math.sin(-rot);
+    const lx = cosR*(mx-cx0) - sinR*(my-cy0);
+    const ly = sinR*(mx-cx0) + cosR*(my-cy0);
     const HIT = 12;
-    const corners = { tl: [x, y], tr: [x+w, y], bl: [x, y+h], br: [x+w, y+h] };
-    for (const [name, [cx, cy]] of Object.entries(corners)) {
-      if (Math.abs(mx - cx) < HIT && Math.abs(my - cy) < HIT) return name;
+    // Rotation handle: sits 24px above top-center in local space
+    const RH = 24;
+    if (Math.abs(lx) < HIT && Math.abs(ly - (-h/2 - RH)) < HIT) return 'rotate';
+    const corners = { tl: [-w/2, -h/2], tr: [w/2, -h/2], bl: [-w/2, h/2], br: [w/2, h/2] };
+    for (const [name, [lcx, lcy]] of Object.entries(corners)) {
+      if (Math.abs(lx - lcx) < HIT && Math.abs(ly - lcy) < HIT) return name;
     }
     return null;
   }, []);
@@ -490,13 +512,21 @@ export default function TheatreEditor({ fileId }) {
     const objects = specRef.current.objects;
     const t = timeRef.current;
 
-    // Check resize corner on single selected non-group object
+    // Check resize / rotate corner on single selected non-group object
     const corner = hitCorner(mx, my);
     if (corner) {
       const obj = objects.find(o => o.id === selectedRef.current[0]);
       const s = getStateAt(obj, t);
-      dragRef.current = { mode: 'resize', corner, objId: obj.id,
-        origX: s.x??0, origY: s.y??0, origW: s.width??100, origH: s.height??60 };
+      if (corner === 'rotate') {
+        const cx0 = (s.x??0) + (s.width??100)/2;
+        const cy0 = (s.y??0) + (s.height??60)/2;
+        const startAngle = Math.atan2(my - cy0, mx - cx0);
+        dragRef.current = { mode: 'rotate', objId: obj.id, cx: cx0, cy: cy0,
+          startAngle, origRotation: s.rotation ?? 0 };
+      } else {
+        dragRef.current = { mode: 'resize', corner, objId: obj.id,
+          origX: s.x??0, origY: s.y??0, origW: s.width??100, origH: s.height??60 };
+      }
       e.preventDefault();
       return;
     }
@@ -547,6 +577,10 @@ export default function TheatreEditor({ fileId }) {
         for (const [cid, orig] of Object.entries(d.childStates)) {
           overrideRef.current[cid] = { x: orig.x + dx, y: orig.y + dy };
         }
+      } else if (d.mode === 'rotate') {
+        const angle = Math.atan2(my - d.cy, mx - d.cx);
+        const delta = (angle - d.startAngle) * (180 / Math.PI);
+        overrideRef.current[d.objId] = { rotation: d.origRotation + delta };
       } else if (d.mode === 'resize') {
         const MIN = 20;
         let nx = d.origX, ny = d.origY, nw = d.origW, nh = d.origH;
@@ -638,6 +672,75 @@ export default function TheatreEditor({ fileId }) {
     setIsPlaying(v => !v);
   }, []);
 
+  // ── Export ────────────────────────────────────────────────────────────────
+  const [exportStatus, setExportStatus] = useState(null); // null | string
+
+  const exportWebM = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || exportStatus) return;
+    // Stop playback and reset
+    setIsPlaying(false); playingRef.current = false;
+    timeRef.current = 0; setCurrentTime(0);
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9' : 'video/webm';
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'animation.webm'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportStatus(null);
+    };
+    setExportStatus('Recording…');
+    recorder.start(100);
+    playingRef.current = true; setIsPlaying(true);
+    const dur = specRef.current.duration ?? 4;
+    setTimeout(() => {
+      playingRef.current = false; setIsPlaying(false);
+      recorder.stop();
+    }, (dur + 0.4) * 1000);
+  }, [exportStatus]);
+
+  const exportGIF = useCallback(async () => {
+    if (exportStatus) return;
+    const { width, height, duration: dur = 4 } = specRef.current;
+    const fps = 15;
+    const totalFrames = Math.ceil(dur * fps);
+    const off = document.createElement('canvas');
+    off.width = width; off.height = height;
+
+    setExportStatus('Building GIF…');
+    const encoder = GIFEncoder();
+    const delay = Math.round(1000 / fps);
+
+    // Yield to browser between batches to avoid blocking UI
+    for (let i = 0; i <= totalFrames; i++) {
+      const t = (i / totalFrames) * dur;
+      draw(t, off);
+      const ctx = off.getContext('2d');
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const palette = quantize(imageData.data, 256);
+      const index   = applyPalette(imageData.data, palette);
+      encoder.writeFrame(index, width, height, { palette, delay });
+      // Yield every 10 frames
+      if (i % 10 === 0) {
+        setExportStatus(`Building GIF… ${Math.round((i/totalFrames)*100)}%`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    encoder.finish();
+    const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'animation.gif'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setExportStatus(null);
+  }, [exportStatus, draw]);
+
   // ── Current state of selected object (for props panel) ────────────────────
   const selectedObj = spec.objects.find(o => o.id === selectedId);
   const selState    = selectedObj ? getStateAt(selectedObj, currentTime) : null;
@@ -696,6 +799,24 @@ export default function TheatreEditor({ fileId }) {
           >
             <Save size={13}/> Save
           </button>
+          <span className="slides-toolbar-sep" />
+          <button
+            className="theatre-insert-btn"
+            onClick={exportWebM}
+            disabled={!!exportStatus}
+            title="Export as WebM video (plays in all browsers + VLC)"
+          >
+            <Download size={13}/> WebM
+          </button>
+          <button
+            className="theatre-insert-btn"
+            onClick={exportGIF}
+            disabled={!!exportStatus}
+            title="Export as animated GIF"
+          >
+            <Download size={13}/> GIF
+          </button>
+          {exportStatus && <span style={{ fontSize: 11, color: 'var(--color-dim)', whiteSpace: 'nowrap' }}>{exportStatus}</span>}
         </div>
       </div>
 
