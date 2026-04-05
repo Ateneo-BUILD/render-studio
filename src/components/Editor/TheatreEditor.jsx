@@ -1,44 +1,16 @@
 /**
  * TheatreEditor — .theatre file editor
  *
- * HTML5 canvas renderer + Theatre.js engine for keyframe animation.
- * The Theatre.js studio overlay is optional (toggle via toolbar button).
+ * Canvas-based animation editor. Objects have keyframes at t=0 and t=duration.
+ * A scrubber interpolates between them. No external animation library needed.
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { getProject, types } from '@theatre/core';
-import studio from '@theatre/studio';
-import { Square, Circle, Type, Trash2, Play, Pause, Sliders } from 'lucide-react';
+import { Square, Circle, Type, Trash2, Play, Pause, SkipBack } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 
-// ── Studio singleton ──────────────────────────────────────────────────────────
-let studioReady = false;
-function initStudio() {
-  if (studioReady) return;
-  studioReady = true;
-  studio.initialize({ usePersistentStorage: false });
-  studio.ui.hide(); // start hidden
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function rgbaToCSS({ r, g, b, a }) {
-  return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
-}
-
-function hexToRgba(hex) {
-  const c = (hex || '#2563eb').replace('#', '');
-  return {
-    r: parseInt(c.slice(0, 2), 16) / 255,
-    g: parseInt(c.slice(2, 4), 16) / 255,
-    b: parseInt(c.slice(4, 6), 16) / 255,
-    a: 1,
-  };
-}
-
-function nanoid() {
-  return Math.random().toString(36).slice(2, 10);
-}
+function nanoid() { return Math.random().toString(36).slice(2, 10); }
 
 function parseDoc(raw) {
   try {
@@ -46,78 +18,99 @@ function parseDoc(raw) {
     if (doc?.version) return doc;
   } catch { /* ignore */ }
   return {
-    version: 1, width: 960, height: 540, duration: 5,
-    backgroundColor: '#0f172a', objects: [], projectState: {},
+    version: 1, width: 960, height: 540, duration: 4,
+    backgroundColor: '#0f172a', objects: [],
   };
 }
 
 function makeDefaults(type, count = 0) {
   const off = count * 30;
-  if (type === 'rect')   return { x: 100 + off, y: 100 + off, width: 220, height: 130, rotation: 0, opacity: 1, fillHex: '#2563eb' };
-  if (type === 'circle') return { x: 200 + off, y: 140 + off, width: 160, height: 160, rotation: 0, opacity: 1, fillHex: '#06b6d4' };
-  if (type === 'text')   return { x:  80 + off, y: 200 + off, width: 440, height:  80, rotation: 0, opacity: 1, fillHex: '#e2e8f0', fontSize: 40 };
+  if (type === 'rect')   return { x: 100 + off, y: 100 + off, width: 220, height: 130, rotation: 0, opacity: 1, fill: '#2563eb' };
+  if (type === 'circle') return { x: 200 + off, y: 140 + off, width: 160, height: 160, rotation: 0, opacity: 1, fill: '#06b6d4' };
+  if (type === 'text')   return { x:  80 + off, y: 200 + off, width: 440, height:  80, rotation: 0, opacity: 1, fill: '#e2e8f0', fontSize: 40 };
   return {};
 }
 
-function buildPropSchema(obj) {
-  const d = obj.defaults ?? {};
-  const schema = {
-    x:        types.number(d.x        ?? 100, { range: [-2000, 2000] }),
-    y:        types.number(d.y        ?? 100, { range: [-2000, 2000] }),
-    width:    types.number(d.width    ?? 100, { range: [1, 2000] }),
-    height:   types.number(d.height   ??  60, { range: [1, 2000] }),
-    rotation: types.number(d.rotation ??   0, { range: [-360, 360] }),
-    opacity:  types.number(d.opacity  ??   1, { range: [0, 1] }),
-    fill:     types.rgba(hexToRgba(d.fillHex ?? '#2563eb')),
-  };
-  if (obj.type === 'text') {
-    schema.fontSize = types.number(d.fontSize ?? 40, { range: [8, 200] });
+// Linear interpolation between two keyframe states
+function lerp(a, b, t) {
+  const out = {};
+  for (const k of Object.keys(a)) {
+    const av = a[k], bv = b[k] ?? av;
+    out[k] = typeof av === 'number' ? av + (bv - av) * t : av;
   }
-  return schema;
+  return out;
 }
 
-// Fallback rounded-rect for browsers without ctx.roundRect
+function hexToRgb(hex) {
+  const c = (hex || '#000').replace('#', '');
+  return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)];
+}
+
+function lerpColor(a, b, t) {
+  const ra = hexToRgb(a), rb = hexToRgb(b);
+  const r = Math.round(ra[0] + (rb[0] - ra[0]) * t);
+  const g = Math.round(ra[1] + (rb[1] - ra[1]) * t);
+  const bl = Math.round(ra[2] + (rb[2] - ra[2]) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+
+function getStateAt(obj, t, duration) {
+  const { keyframes = [] } = obj;
+  if (keyframes.length === 0) return obj.defaults ?? {};
+  if (keyframes.length === 1) return keyframes[0].state;
+  // Find surrounding keyframes
+  const sorted = [...keyframes].sort((a, b) => a.t - b.t);
+  if (t <= sorted[0].t) return sorted[0].state;
+  if (t >= sorted[sorted.length - 1].t) return sorted[sorted.length - 1].state;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const kA = sorted[i], kB = sorted[i + 1];
+    if (t >= kA.t && t <= kB.t) {
+      const frac = (t - kA.t) / (kB.t - kA.t);
+      const state = lerp(kA.state, kB.state, frac);
+      state.fill = lerpColor(kA.state.fill, kB.state.fill, frac);
+      return state;
+    }
+  }
+  return sorted[sorted.length - 1].state;
+}
+
 function fillRoundRect(ctx, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-  ctx.fill();
+  ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath(); ctx.fill();
 }
 
-// ── Component ─────────────────────────────────────────────────────────────────
 export default function TheatreEditor({ fileId }) {
   const openFiles         = useStore(s => s.openFiles);
   const updateFileContent = useStore(s => s.updateFileContent);
   const saveFile          = useStore(s => s.saveFile);
   const file = openFiles.find(f => f.id === fileId);
 
-  const [spec, setSpec]           = useState(() => parseDoc(file?.content));
+  const [spec, setSpec]             = useState(() => parseDoc(file?.content));
   const [selectedId, setSelectedId] = useState(null);
+  const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying]   = useState(false);
-  const [studioVisible, setStudioVisible] = useState(false);
   const [isDirty, setIsDirty]       = useState(false);
 
-  const specRef     = useRef(spec);
-  const liveRef     = useRef({});
-  const selectedRef = useRef(selectedId);
-  const sheetRef    = useRef(null);
-  const tObjRef     = useRef({});   // Theatre ISheetObject per object id
-  const canvasRef   = useRef(null);
-  const containerRef = useRef(null);
-  const rafRef      = useRef(null);
-  const scaleRef    = useRef(1);
+  const specRef       = useRef(spec);
+  const selectedRef   = useRef(selectedId);
+  const timeRef       = useRef(0);
+  const playingRef    = useRef(false);
+  const lastTimeRef   = useRef(null);
+  const canvasRef     = useRef(null);
+  const containerRef  = useRef(null);
+  const rafRef        = useRef(null);
+  const scaleRef      = useRef(1);
 
   specRef.current    = spec;
   selectedRef.current = selectedId;
+  timeRef.current    = currentTime;
+  playingRef.current = isPlaying;
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
 
@@ -129,99 +122,104 @@ export default function TheatreEditor({ fileId }) {
     debouncedSave();
   }, [fileId, updateFileContent, debouncedSave]);
 
-  // ── Register one object with Theatre ──────────────────────────────────────
-  const registerTheatreObj = useCallback((obj) => {
-    const sheet = sheetRef.current;
-    if (!sheet || tObjRef.current[obj.id]) return;
-    const to = sheet.object(obj.label || obj.id, buildPropSchema(obj));
-    to.onValuesChange(values => { liveRef.current[obj.id] = values; });
-    tObjRef.current[obj.id] = to;
-  }, []);
-
-  // ── Draw one frame ────────────────────────────────────────────────────────
-  const draw = useCallback(() => {
+  // ── Draw ─────────────────────────────────────────────────────────────────
+  const draw = useCallback((t) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const { width, height, backgroundColor, objects } = specRef.current;
+    const { width, height, backgroundColor, objects, duration } = specRef.current;
 
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = backgroundColor || '#0f172a';
     ctx.fillRect(0, 0, width, height);
 
     for (const obj of objects) {
-      const live = liveRef.current[obj.id] ?? {};
-      const d    = obj.defaults ?? {};
-      const x    = live.x        ?? d.x        ?? 0;
-      const y    = live.y        ?? d.y        ?? 0;
-      const w    = live.width    ?? d.width    ?? 100;
-      const h    = live.height   ?? d.height   ?? 60;
-      const rot  = ((live.rotation ?? d.rotation ?? 0) * Math.PI) / 180;
-      const op   = live.opacity  ?? d.opacity  ?? 1;
-      const fill = live.fill ? rgbaToCSS(live.fill) : (d.fillHex ?? '#2563eb');
+      const s   = getStateAt(obj, t, duration);
+      const x   = s.x   ?? 0;
+      const y   = s.y   ?? 0;
+      const w   = s.width  ?? 100;
+      const h   = s.height ?? 60;
+      const rot = ((s.rotation ?? 0) * Math.PI) / 180;
+      const op  = Math.max(0, Math.min(1, s.opacity ?? 1));
+      const fill = s.fill ?? '#2563eb';
 
       ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, op));
+      ctx.globalAlpha = op;
       ctx.translate(x + w / 2, y + h / 2);
       ctx.rotate(rot);
 
       if (obj.type === 'rect') {
         ctx.fillStyle = fill;
-        fillRoundRect(ctx, -w / 2, -h / 2, w, h, 6);
+        fillRoundRect(ctx, -w/2, -h/2, w, h, 6);
       } else if (obj.type === 'circle') {
         ctx.fillStyle = fill;
         ctx.beginPath();
-        ctx.ellipse(0, 0, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, Math.max(1, w/2), Math.max(1, h/2), 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (obj.type === 'text') {
-        const fontSize = live.fontSize ?? d.fontSize ?? 40;
+        const fs = s.fontSize ?? 40;
         ctx.fillStyle = fill;
-        ctx.font = `600 ${fontSize}px "DM Sans", system-ui, sans-serif`;
+        ctx.font = `600 ${fs}px "DM Sans", system-ui, sans-serif`;
         ctx.textBaseline = 'middle';
-        ctx.fillText(obj.content || obj.label || 'Text', -w / 2, 0);
+        ctx.fillText(obj.content || obj.label || 'Text', -w/2, 0);
       }
 
-      // Selection highlight
       if (selectedRef.current === obj.id) {
         ctx.strokeStyle = 'rgba(6,182,212,0.85)';
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
-        ctx.strokeRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
+        ctx.strokeRect(-w/2 - 2, -h/2 - 2, w + 4, h + 4);
         ctx.setLineDash([]);
-        ctx.fillStyle = '#06b6d4';
-        const hs = 5;
-        [[-w/2-4, -h/2-4], [w/2-1, -h/2-4], [-w/2-4, h/2-1], [w/2-1, h/2-1]].forEach(([cx,cy]) =>
-          ctx.fillRect(cx, cy, hs, hs)
-        );
       }
 
       ctx.restore();
     }
   }, []);
 
-  // ── Scale canvas to container ─────────────────────────────────────────────
+  // ── RAF loop ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const loop = (ts) => {
+      if (playingRef.current) {
+        if (lastTimeRef.current === null) lastTimeRef.current = ts;
+        const delta = (ts - lastTimeRef.current) / 1000;
+        lastTimeRef.current = ts;
+        const dur = specRef.current.duration ?? 4;
+        const next = timeRef.current + delta;
+        if (next >= dur) {
+          timeRef.current = 0;
+          setCurrentTime(0);
+          setIsPlaying(false);
+          playingRef.current = false;
+          lastTimeRef.current = null;
+        } else {
+          timeRef.current = next;
+          setCurrentTime(next);
+        }
+      } else {
+        lastTimeRef.current = null;
+      }
+      draw(timeRef.current);
+      rafRef.current = requestAnimationFrame(loop);
+    };
+    rafRef.current = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [draw]);
+
+  // ── Scale canvas ──────────────────────────────────────────────────────────
   const updateScale = useCallback(() => {
     const canvas = canvasRef.current;
     const cont   = containerRef.current;
     if (!canvas || !cont) return;
     const { width, height } = specRef.current;
-    const padW = cont.clientWidth  - 48;
-    const padH = cont.clientHeight - 48;
-    if (padW <= 0 || padH <= 0) return;
-    const scale = Math.min(padW / width, padH / height, 1);
+    const aw = cont.clientWidth  - 48;
+    const ah = cont.clientHeight - 48;
+    if (aw <= 0 || ah <= 0) return;
+    const scale = Math.min(aw / width, ah / height, 1);
     scaleRef.current = scale;
     canvas.style.width  = `${Math.round(width  * scale)}px`;
     canvas.style.height = `${Math.round(height * scale)}px`;
   }, []);
 
-  // ── RAF loop ──────────────────────────────────────────────────────────────
-  useEffect(() => {
-    const loop = () => { draw(); rafRef.current = requestAnimationFrame(loop); };
-    rafRef.current = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [draw]);
-
-  // ── ResizeObserver ────────────────────────────────────────────────────────
   useEffect(() => {
     updateScale();
     const ro = new ResizeObserver(updateScale);
@@ -229,78 +227,34 @@ export default function TheatreEditor({ fileId }) {
     return () => ro.disconnect();
   }, [updateScale]);
 
-  // ── Theatre.js setup ──────────────────────────────────────────────────────
-  useEffect(() => {
-    initStudio();
-    const projectName = `RS::${file.name}`;
-    const project = getProject(projectName, { state: specRef.current.projectState ?? {} });
-    const sheet   = project.sheet('Main');
-    sheetRef.current = sheet;
-
-    const unsubSave = studio.onSave(savedState => {
-      const ps  = savedState[projectName] ?? {};
-      commitDoc({ ...specRef.current, projectState: ps });
-    });
-
-    for (const obj of specRef.current.objects) {
-      registerTheatreObj(obj);
-    }
-
-    return () => {
-      unsubSave();
-      studio.ui.hide();
-      for (const to of Object.values(tObjRef.current)) to.dispose?.();
-      tObjRef.current = {};
-      liveRef.current = {};
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Keyboard save ─────────────────────────────────────────────────────────
+  // ── Save shortcut ─────────────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
-        setIsDirty(false);
+        e.preventDefault(); saveFile(fileId); setIsDirty(false);
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [fileId, saveFile]);
 
-  // ── Studio toggle ─────────────────────────────────────────────────────────
-  const toggleStudio = useCallback(() => {
-    setStudioVisible(v => {
-      if (v) studio.ui.hide(); else studio.ui.show();
-      return !v;
-    });
-  }, []);
-
   // ── Canvas click → select ─────────────────────────────────────────────────
   const handleCanvasClick = useCallback((e) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect  = canvas.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
     const scale = scaleRef.current;
-    const mx = (e.clientX - rect.left)  / scale;
-    const my = (e.clientY - rect.top)   / scale;
-
+    const mx = (e.clientX - rect.left) / scale;
+    const my = (e.clientY - rect.top)  / scale;
     const objects = specRef.current.objects;
     let hit = null;
     for (let i = objects.length - 1; i >= 0; i--) {
-      const obj  = objects[i];
-      const live = liveRef.current[obj.id] ?? {};
-      const d    = obj.defaults ?? {};
-      const x = live.x ?? d.x ?? 0;
-      const y = live.y ?? d.y ?? 0;
-      const w = live.width  ?? d.width  ?? 100;
-      const h = live.height ?? d.height ?? 60;
+      const obj = objects[i];
+      const s   = getStateAt(obj, timeRef.current, specRef.current.duration ?? 4);
+      const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
       if (mx >= x && mx <= x + w && my >= y && my <= y + h) { hit = obj.id; break; }
     }
     setSelectedId(hit);
-    if (hit && tObjRef.current[hit]) studio.setSelection([tObjRef.current[hit]]);
-    else studio.setSelection([]);
   }, []);
 
   // ── Add object ────────────────────────────────────────────────────────────
@@ -309,17 +263,23 @@ export default function TheatreEditor({ fileId }) {
     const count    = specRef.current.objects.length;
     const defaults = makeDefaults(type, count);
     const label    = `${type.charAt(0).toUpperCase() + type.slice(1)} ${count + 1}`;
-    const newObj   = { id, type, label, content: type === 'text' ? 'Edit me' : '', defaults };
+    // Two keyframes: t=0 and t=duration (same state — user drags the scrubber and tweaks)
+    const dur = specRef.current.duration ?? 4;
+    const newObj = {
+      id, type, label,
+      content: type === 'text' ? 'Edit me' : '',
+      defaults,
+      keyframes: [
+        { t: 0,   state: { ...defaults } },
+        { t: dur, state: { ...defaults } },
+      ],
+    };
     commitDoc({ ...specRef.current, objects: [...specRef.current.objects, newObj] });
-    setTimeout(() => registerTheatreObj(newObj), 0);
     setSelectedId(id);
-  }, [commitDoc, registerTheatreObj]);
+  }, [commitDoc]);
 
   // ── Delete object ─────────────────────────────────────────────────────────
   const deleteObject = useCallback((id) => {
-    tObjRef.current[id]?.dispose?.();
-    delete tObjRef.current[id];
-    delete liveRef.current[id];
     commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) });
     if (selectedRef.current === id) setSelectedId(null);
   }, [commitDoc]);
@@ -332,13 +292,28 @@ export default function TheatreEditor({ fileId }) {
     });
   }, [commitDoc]);
 
-  // ── Play / Pause ──────────────────────────────────────────────────────────
-  const togglePlay = useCallback(() => {
-    const seq = sheetRef.current?.sequence;
-    if (!seq) return;
-    if (isPlaying) { seq.pause(); setIsPlaying(false); }
-    else { seq.play({ range: [0, specRef.current.duration ?? 5] }); setIsPlaying(true); }
-  }, [isPlaying]);
+  // ── Set keyframe at current time for selected object ──────────────────────
+  const setKeyframe = useCallback(() => {
+    const id = selectedRef.current;
+    if (!id) return;
+    const t   = timeRef.current;
+    const obj = specRef.current.objects.find(o => o.id === id);
+    if (!obj) return;
+    // Current rendered state becomes the keyframe
+    const state = getStateAt(obj, t, specRef.current.duration ?? 4);
+    const keyframes = [...(obj.keyframes ?? [])];
+    const existing = keyframes.findIndex(k => Math.abs(k.t - t) < 0.05);
+    if (existing >= 0) keyframes[existing] = { t, state };
+    else keyframes.push({ t, state });
+    keyframes.sort((a, b) => a.t - b.t);
+    commitDoc({
+      ...specRef.current,
+      objects: specRef.current.objects.map(o => o.id === id ? { ...o, keyframes } : o),
+    });
+  }, [commitDoc]);
+
+  const duration = spec.duration ?? 4;
+  const scrubPct = (currentTime / duration) * 100;
 
   return (
     <div className="theatre-editor-wrap">
@@ -352,29 +327,26 @@ export default function TheatreEditor({ fileId }) {
         </div>
 
         <div className="theatre-insert-group">
-          <button className="theatre-insert-btn" onClick={() => addObject('rect')}>
-            <Square size={13} /> Rect
-          </button>
-          <button className="theatre-insert-btn" onClick={() => addObject('circle')}>
-            <Circle size={13} /> Circle
-          </button>
-          <button className="theatre-insert-btn" onClick={() => addObject('text')}>
-            <Type size={13} /> Text
-          </button>
+          <button className="theatre-insert-btn" onClick={() => addObject('rect')}><Square size={13} /> Rect</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('circle')}><Circle size={13} /> Circle</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('text')}><Type size={13} /> Text</button>
         </div>
 
         <div className="theatre-toolbar-right">
-          <button className="theatre-insert-btn" onClick={togglePlay}>
+          <button className="theatre-insert-btn" onClick={() => { setCurrentTime(0); timeRef.current = 0; }}>
+            <SkipBack size={13} />
+          </button>
+          <button className="theatre-insert-btn" onClick={() => {
+            setIsPlaying(v => !v);
+          }}>
             {isPlaying ? <Pause size={13} /> : <Play size={13} />}
             {isPlaying ? 'Pause' : 'Play'}
           </button>
-          <button
-            className={`theatre-insert-btn${studioVisible ? ' active' : ''}`}
-            onClick={toggleStudio}
-            title="Toggle Theatre.js studio panel"
-          >
-            <Sliders size={13} /> Studio
-          </button>
+          {selectedId && (
+            <button className="theatre-insert-btn" onClick={setKeyframe} title="Set keyframe at current time">
+              ◆ Keyframe
+            </button>
+          )}
         </div>
       </div>
 
@@ -384,16 +356,13 @@ export default function TheatreEditor({ fileId }) {
         <div className="theatre-object-panel">
           <div className="theatre-panel-header">Objects</div>
           {spec.objects.length === 0 && (
-            <div className="theatre-panel-empty">Add a shape above to get started</div>
+            <div className="theatre-panel-empty">Add a shape above</div>
           )}
           {spec.objects.map(obj => (
             <div
               key={obj.id}
               className={`theatre-object-row${selectedId === obj.id ? ' selected' : ''}`}
-              onClick={() => {
-                setSelectedId(obj.id);
-                if (tObjRef.current[obj.id]) studio.setSelection([tObjRef.current[obj.id]]);
-              }}
+              onClick={() => setSelectedId(obj.id)}
             >
               <span className="theatre-obj-icon">
                 {obj.type === 'rect'   && <Square  size={11} />}
@@ -410,25 +379,56 @@ export default function TheatreEditor({ fileId }) {
                   placeholder="text…"
                 />
               )}
-              <button
-                className="theatre-delete-btn"
-                onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}
-              >
+              <span className="theatre-kf-count">
+                {(obj.keyframes?.length ?? 0)} kf
+              </span>
+              <button className="theatre-delete-btn" onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}>
                 <Trash2 size={11} />
               </button>
             </div>
           ))}
         </div>
 
-        {/* Canvas */}
-        <div ref={containerRef} className="theatre-canvas-area">
-          <canvas
-            ref={canvasRef}
-            width={spec.width}
-            height={spec.height}
-            className="theatre-canvas"
-            onClick={handleCanvasClick}
-          />
+        {/* Canvas + scrubber */}
+        <div className="theatre-canvas-col">
+          <div ref={containerRef} className="theatre-canvas-area">
+            <canvas
+              ref={canvasRef}
+              width={spec.width}
+              height={spec.height}
+              className="theatre-canvas"
+              onClick={handleCanvasClick}
+            />
+          </div>
+
+          {/* Timeline scrubber */}
+          <div className="theatre-timeline">
+            <span className="theatre-time-label">{currentTime.toFixed(2)}s</span>
+            <input
+              type="range"
+              className="theatre-scrubber"
+              min={0}
+              max={duration}
+              step={0.01}
+              value={currentTime}
+              onChange={e => {
+                const t = Number(e.target.value);
+                setCurrentTime(t);
+                timeRef.current = t;
+                setIsPlaying(false);
+              }}
+            />
+            <span className="theatre-time-label">{duration}s</span>
+            {/* Keyframe markers */}
+            {selectedId && spec.objects.find(o => o.id === selectedId)?.keyframes?.map((kf, i) => (
+              <div
+                key={i}
+                className="theatre-kf-marker"
+                style={{ left: `calc(40px + ${(kf.t / duration) * (100 - 0)}% - 4px)` }}
+                title={`Keyframe at ${kf.t.toFixed(2)}s`}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>
