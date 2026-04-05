@@ -675,66 +675,88 @@ export default function TheatreEditor({ fileId }) {
   // ── Export ────────────────────────────────────────────────────────────────
   const [exportStatus, setExportStatus] = useState(null); // null | string
 
-  const exportWebM = useCallback(() => {
+  const exportWebM = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas || exportStatus) return;
-    // Stop playback and reset
     setIsPlaying(false); playingRef.current = false;
-    timeRef.current = 0; setCurrentTime(0);
+
+    const fps = 30;
+    const dur = specRef.current.duration ?? 4;
+    const totalFrames = Math.ceil(dur * fps);
+    const frameMs = 1000 / fps;
     const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
       ? 'video/webm;codecs=vp9' : 'video/webm';
-    const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType });
+
+    // captureStream(0) = manual mode; we call requestFrame() per frame
+    const stream = canvas.captureStream(0);
+    const track  = stream.getVideoTracks()[0];
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: 'video/webm' });
-      const url = URL.createObjectURL(blob);
+      const url  = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = 'animation.webm'; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setExportStatus(null);
+      setExportStatus(null); setCurrentTime(0); timeRef.current = 0;
     };
-    setExportStatus('Recording…');
-    recorder.start(100);
-    playingRef.current = true; setIsPlaying(true);
-    const dur = specRef.current.duration ?? 4;
-    setTimeout(() => {
-      playingRef.current = false; setIsPlaying(false);
-      recorder.stop();
-    }, (dur + 0.4) * 1000);
-  }, [exportStatus]);
+
+    setExportStatus('Rendering 0%');
+    recorder.start();
+
+    for (let i = 0; i <= totalFrames; i++) {
+      const t = Math.min((i / totalFrames) * dur, dur);
+      draw(t); // draws to main canvas
+      track.requestFrame(); // push exactly this frame into the stream
+      if (i % 5 === 0) setExportStatus(`Rendering ${Math.round((i / totalFrames) * 100)}%`);
+      await new Promise(r => setTimeout(r, frameMs));
+    }
+
+    recorder.stop();
+  }, [exportStatus, draw]);
 
   const exportGIF = useCallback(async () => {
     if (exportStatus) return;
     const { width, height, duration: dur = 4 } = specRef.current;
-    const fps = 15;
+    const fps = 20;
     const totalFrames = Math.ceil(dur * fps);
+    const delayMs = Math.round(1000 / fps);
     const off = document.createElement('canvas');
     off.width = width; off.height = height;
+    const ctx = off.getContext('2d');
+
+    // Build a global palette from evenly sampled frames to avoid per-frame flicker
+    setExportStatus('Sampling palette…');
+    const sampleCount = Math.min(8, totalFrames + 1);
+    const allPixels = [];
+    for (let s = 0; s < sampleCount; s++) {
+      const t = (s / (sampleCount - 1)) * dur;
+      draw(t, off);
+      allPixels.push(new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer));
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const combined = new Uint8Array(allPixels.reduce((n, a) => n + a.length, 0));
+    let off2 = 0;
+    for (const a of allPixels) { combined.set(a, off2); off2 += a.length; }
+    const palette = quantize(combined, 256);
 
     setExportStatus('Building GIF…');
     const encoder = GIFEncoder();
-    const delay = Math.round(1000 / fps);
 
-    // Yield to browser between batches to avoid blocking UI
     for (let i = 0; i <= totalFrames; i++) {
-      const t = (i / totalFrames) * dur;
+      const t = Math.min((i / totalFrames) * dur, dur);
       draw(t, off);
-      const ctx = off.getContext('2d');
-      const imageData = ctx.getImageData(0, 0, width, height);
-      const palette = quantize(imageData.data, 256);
-      const index   = applyPalette(imageData.data, palette);
-      encoder.writeFrame(index, width, height, { palette, delay });
-      // Yield every 10 frames
-      if (i % 10 === 0) {
-        setExportStatus(`Building GIF… ${Math.round((i/totalFrames)*100)}%`);
+      const index = applyPalette(ctx.getImageData(0, 0, width, height).data, palette);
+      encoder.writeFrame(index, width, height, { palette, delay: delayMs });
+      if (i % 5 === 0) {
+        setExportStatus(`Building GIF… ${Math.round((i / totalFrames) * 100)}%`);
         await new Promise(r => setTimeout(r, 0));
       }
     }
     encoder.finish();
     const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
-    const url = URL.createObjectURL(blob);
+    const url  = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'animation.gif'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
