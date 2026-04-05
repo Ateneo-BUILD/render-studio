@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond } from 'lucide-react';
+import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 
@@ -217,12 +217,15 @@ export default function TheatreEditor({ fileId }) {
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(-w/2-2, -h/2-2, w+4, h+4);
         ctx.setLineDash([]);
-        // drag handle hint
-        ctx.fillStyle = '#06b6d4';
-        ctx.fillRect(-w/2-4, -h/2-4, 8, 8);
-        ctx.fillRect( w/2-4, -h/2-4, 8, 8);
-        ctx.fillRect(-w/2-4,  h/2-4, 8, 8);
-        ctx.fillRect( w/2-4,  h/2-4, 8, 8);
+        // Corner resize handles
+        const HS = 8;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 1.5;
+        [[-w/2, -h/2], [w/2, -h/2], [-w/2, h/2], [w/2, h/2]].forEach(([cx, cy]) => {
+          ctx.fillRect(cx - HS/2, cy - HS/2, HS, HS);
+          ctx.strokeRect(cx - HS/2, cy - HS/2, HS, HS);
+        });
       }
 
       ctx.restore();
@@ -280,14 +283,25 @@ export default function TheatreEditor({ fileId }) {
     return () => ro.disconnect();
   }, [updateScale]);
 
-  // ── Save shortcut ─────────────────────────────────────────────────────────
+  // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
     const h = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); saveFile(fileId); setIsDirty(false); }
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault(); saveFile(fileId); setIsDirty(false);
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current) {
+        e.preventDefault();
+        const id = selectedRef.current;
+        commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) });
+        setSelectedId(null);
+      }
+      if (e.key === 'Escape') setSelectedId(null);
     };
     document.addEventListener('keydown', h);
     return () => document.removeEventListener('keydown', h);
-  }, [fileId, saveFile]);
+  }, [fileId, saveFile, commitDoc]);
 
   // ── Canvas mouse events (drag to move) ───────────────────────────────────
   const getCanvasMouse = useCallback((e) => {
@@ -310,34 +324,71 @@ export default function TheatreEditor({ fileId }) {
     return null;
   }, []);
 
+  // Returns which resize corner the mouse is near (for selected obj), or null
+  const hitCorner = useCallback((mx, my) => {
+    const selId = selectedRef.current;
+    if (!selId) return null;
+    const obj = specRef.current.objects.find(o => o.id === selId);
+    if (!obj) return null;
+    const s = getStateAt(obj, timeRef.current);
+    const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
+    const HIT = 12;
+    const corners = { tl: [x, y], tr: [x+w, y], bl: [x, y+h], br: [x+w, y+h] };
+    for (const [name, [cx, cy]] of Object.entries(corners)) {
+      if (Math.abs(mx - cx) < HIT && Math.abs(my - cy) < HIT) return name;
+    }
+    return null;
+  }, []);
+
   const handleMouseDown = useCallback((e) => {
     const { mx, my } = getCanvasMouse(e);
+    // Check corners of selected object first
+    const corner = hitCorner(mx, my);
+    if (corner) {
+      const obj = specRef.current.objects.find(o => o.id === selectedRef.current);
+      const s = getStateAt(obj, timeRef.current);
+      dragRef.current = {
+        mode: 'resize', corner,
+        objId: obj.id,
+        origX: s.x ?? 0, origY: s.y ?? 0,
+        origW: s.width ?? 100, origH: s.height ?? 60,
+      };
+      e.preventDefault();
+      return;
+    }
     const hit = findHit(mx, my);
     if (hit) {
       const s = getStateAt(hit, timeRef.current);
-      dragRef.current = { objId: hit.id, offX: mx - (s.x ?? 0), offY: my - (s.y ?? 0) };
+      dragRef.current = { mode: 'move', objId: hit.id, offX: mx - (s.x ?? 0), offY: my - (s.y ?? 0) };
       setSelectedId(hit.id);
       e.preventDefault();
     } else {
       setSelectedId(null);
     }
-  }, [getCanvasMouse, findHit]);
+  }, [getCanvasMouse, findHit, hitCorner]);
 
   useEffect(() => {
     const onMove = (e) => {
       if (!dragRef.current) return;
       const { mx, my } = getCanvasMouse(e);
-      const { objId, offX, offY } = dragRef.current;
-      overrideRef.current[objId] = { x: mx - offX, y: my - offY };
+      const d = dragRef.current;
+      if (d.mode === 'move') {
+        overrideRef.current[d.objId] = { x: mx - d.offX, y: my - d.offY };
+      } else if (d.mode === 'resize') {
+        const MIN = 20;
+        let nx = d.origX, ny = d.origY, nw = d.origW, nh = d.origH;
+        if (d.corner === 'br') { nw = Math.max(MIN, mx - d.origX); nh = Math.max(MIN, my - d.origY); }
+        if (d.corner === 'bl') { nx = Math.min(mx, d.origX + d.origW - MIN); nw = (d.origX + d.origW) - nx; nh = Math.max(MIN, my - d.origY); }
+        if (d.corner === 'tr') { nw = Math.max(MIN, mx - d.origX); ny = Math.min(my, d.origY + d.origH - MIN); nh = (d.origY + d.origH) - ny; }
+        if (d.corner === 'tl') { nx = Math.min(mx, d.origX + d.origW - MIN); nw = (d.origX + d.origW) - nx; ny = Math.min(my, d.origY + d.origH - MIN); nh = (d.origY + d.origH) - ny; }
+        overrideRef.current[d.objId] = { x: nx, y: ny, width: nw, height: nh };
+      }
     };
-    const onUp = (e) => {
+    const onUp = () => {
       if (!dragRef.current) return;
       const { objId } = dragRef.current;
       const ov = overrideRef.current[objId];
-      if (ov) {
-        writeKeyframe(objId, ov);
-        delete overrideRef.current[objId];
-      }
+      if (ov) { writeKeyframe(objId, ov); delete overrideRef.current[objId]; }
       dragRef.current = null;
     };
     window.addEventListener('mousemove', onMove);
@@ -405,6 +456,16 @@ export default function TheatreEditor({ fileId }) {
           <button className="theatre-insert-btn" onClick={() => addObject('text')}><Type size={13}/> Text</button>
         </div>
         <div className="theatre-toolbar-right">
+          <label className="theatre-insert-btn" title="Background color" style={{ gap: 6, cursor: 'pointer' }}>
+            BG
+            <input
+              type="color"
+              style={{ width: 20, height: 20, border: 'none', padding: 0, cursor: 'pointer', background: 'none' }}
+              value={spec.backgroundColor || '#0f172a'}
+              onChange={e => commitDoc({ ...specRef.current, backgroundColor: e.target.value })}
+            />
+          </label>
+          <span className="slides-toolbar-sep" />
           <button className="theatre-insert-btn" onClick={() => { setCurrentTime(0); timeRef.current = 0; setIsPlaying(false); }}>
             <SkipBack size={13}/>
           </button>
@@ -417,6 +478,14 @@ export default function TheatreEditor({ fileId }) {
               <Diamond size={13}/> Keyframe
             </button>
           )}
+          <span className="slides-toolbar-sep" />
+          <button
+            className="theatre-insert-btn"
+            onClick={() => { saveFile(fileId); setIsDirty(false); }}
+            title="Save (⌘S)"
+          >
+            <Save size={13}/> Save
+          </button>
         </div>
       </div>
 
@@ -519,11 +588,48 @@ export default function TheatreEditor({ fileId }) {
               </label>
             </div>
           )}
+          {selState && selectedObj && (
+            <>
+              <div className="theatre-panel-header" style={{ marginTop: 8 }}>Label</div>
+              <div style={{ padding: '4px 8px' }}>
+                <input
+                  className="theatre-prop-input"
+                  style={{ width: '100%' }}
+                  value={selectedObj.label}
+                  onChange={e => commitDoc({
+                    ...specRef.current,
+                    objects: specRef.current.objects.map(o => o.id === selectedId ? { ...o, label: e.target.value } : o),
+                  })}
+                />
+              </div>
+            </>
+          )}
+          <div className="theatre-panel-header" style={{ marginTop: 8 }}>Canvas</div>
+          <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <label className="theatre-prop-row">
+              <span className="theatre-prop-label">dur</span>
+              <input
+                className="theatre-prop-input"
+                type="number" min={0.5} max={60} step={0.5}
+                value={spec.duration ?? 4}
+                onChange={e => commitDoc({ ...specRef.current, duration: Math.max(0.5, Number(e.target.value)) })}
+              />
+            </label>
+            <label className="theatre-prop-row">
+              <span className="theatre-prop-label">W</span>
+              <input className="theatre-prop-input" type="number" value={spec.width ?? 960}
+                onChange={e => commitDoc({ ...specRef.current, width: Math.max(1, Number(e.target.value)) })} />
+            </label>
+            <label className="theatre-prop-row">
+              <span className="theatre-prop-label">H</span>
+              <input className="theatre-prop-input" type="number" value={spec.height ?? 540}
+                onChange={e => commitDoc({ ...specRef.current, height: Math.max(1, Number(e.target.value)) })} />
+            </label>
+          </div>
           {selState && (
             <div className="theatre-props-hint">
-              Drag on canvas to move.<br/>
-              Edit values above — each change sets a keyframe at the current time.<br/>
-              Scrub, reposition, repeat to animate.
+              Drag to move · drag corners to resize.<br/>
+              Each change auto-records a keyframe at the current time.
             </div>
           )}
         </div>
