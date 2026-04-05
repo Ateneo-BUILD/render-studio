@@ -5880,6 +5880,7 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 .theatre-editor-body {
   display: flex;
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -5966,6 +5967,8 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 /* Canvas area */
 .theatre-canvas-area {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;

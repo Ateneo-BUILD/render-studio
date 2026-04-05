@@ -1,23 +1,24 @@
 /**
  * TheatreEditor — .theatre file editor
  *
- * HTML5 canvas renderer + Theatre.js studio overlay for keyframe animation.
- * Objects: rect, circle, text — all properties animatable via Theatre.js timeline.
+ * HTML5 canvas renderer + Theatre.js engine for keyframe animation.
+ * The Theatre.js studio overlay is optional (toggle via toolbar button).
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getProject, types } from '@theatre/core';
 import studio from '@theatre/studio';
-import { Square, Circle, Type, Trash2, Play, Pause } from 'lucide-react';
+import { Square, Circle, Type, Trash2, Play, Pause, Sliders } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 
-// ── Studio singleton guard ────────────────────────────────────────────────────
+// ── Studio singleton ──────────────────────────────────────────────────────────
 let studioReady = false;
 function initStudio() {
   if (studioReady) return;
   studioReady = true;
   studio.initialize({ usePersistentStorage: false });
+  studio.ui.hide(); // start hidden
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -58,7 +59,6 @@ function makeDefaults(type, count = 0) {
   return {};
 }
 
-// ── Prop schema builder ───────────────────────────────────────────────────────
 function buildPropSchema(obj) {
   const d = obj.defaults ?? {};
   const schema = {
@@ -76,28 +76,45 @@ function buildPropSchema(obj) {
   return schema;
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
+// Fallback rounded-rect for browsers without ctx.roundRect
+function fillRoundRect(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
 export default function TheatreEditor({ fileId }) {
-  const openFiles      = useStore(s => s.openFiles);
+  const openFiles         = useStore(s => s.openFiles);
   const updateFileContent = useStore(s => s.updateFileContent);
-  const saveFile       = useStore(s => s.saveFile);
+  const saveFile          = useStore(s => s.saveFile);
   const file = openFiles.find(f => f.id === fileId);
 
-  const [spec, setSpec] = useState(() => parseDoc(file?.content));
+  const [spec, setSpec]           = useState(() => parseDoc(file?.content));
   const [selectedId, setSelectedId] = useState(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
+  const [isPlaying, setIsPlaying]   = useState(false);
+  const [studioVisible, setStudioVisible] = useState(false);
+  const [isDirty, setIsDirty]       = useState(false);
 
-  // Hot refs — updated synchronously without re-renders
-  const specRef       = useRef(spec);
-  const liveRef       = useRef({});               // { [objId]: Theatre live values }
-  const selectedRef   = useRef(selectedId);
-  const theatreObjRef = useRef({});               // { [objId]: Theatre ISheetObject }
-  const sheetRef      = useRef(null);
-  const canvasRef     = useRef(null);
-  const containerRef  = useRef(null);
-  const rafRef        = useRef(null);
-  const scaleRef      = useRef(1);
+  const specRef     = useRef(spec);
+  const liveRef     = useRef({});
+  const selectedRef = useRef(selectedId);
+  const sheetRef    = useRef(null);
+  const tObjRef     = useRef({});   // Theatre ISheetObject per object id
+  const canvasRef   = useRef(null);
+  const containerRef = useRef(null);
+  const rafRef      = useRef(null);
+  const scaleRef    = useRef(1);
 
   specRef.current    = spec;
   selectedRef.current = selectedId;
@@ -112,19 +129,16 @@ export default function TheatreEditor({ fileId }) {
     debouncedSave();
   }, [fileId, updateFileContent, debouncedSave]);
 
-  // ── Register one object with Theatre.js ────────────────────────────────────
-  const registerObject = useCallback((obj) => {
+  // ── Register one object with Theatre ──────────────────────────────────────
+  const registerTheatreObj = useCallback((obj) => {
     const sheet = sheetRef.current;
-    if (!sheet) return;
-    if (theatreObjRef.current[obj.id]) return; // already registered
+    if (!sheet || tObjRef.current[obj.id]) return;
     const to = sheet.object(obj.label || obj.id, buildPropSchema(obj));
-    to.onValuesChange(values => {
-      liveRef.current[obj.id] = values;
-    });
-    theatreObjRef.current[obj.id] = to;
+    to.onValuesChange(values => { liveRef.current[obj.id] = values; });
+    tObjRef.current[obj.id] = to;
   }, []);
 
-  // ── Draw loop ──────────────────────────────────────────────────────────────
+  // ── Draw one frame ────────────────────────────────────────────────────────
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -147,19 +161,17 @@ export default function TheatreEditor({ fileId }) {
       const fill = live.fill ? rgbaToCSS(live.fill) : (d.fillHex ?? '#2563eb');
 
       ctx.save();
-      ctx.globalAlpha = op;
+      ctx.globalAlpha = Math.max(0, Math.min(1, op));
       ctx.translate(x + w / 2, y + h / 2);
       ctx.rotate(rot);
 
       if (obj.type === 'rect') {
         ctx.fillStyle = fill;
-        ctx.beginPath();
-        ctx.roundRect(-w / 2, -h / 2, w, h, 6);
-        ctx.fill();
+        fillRoundRect(ctx, -w / 2, -h / 2, w, h, 6);
       } else if (obj.type === 'circle') {
         ctx.fillStyle = fill;
         ctx.beginPath();
-        ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (obj.type === 'text') {
         const fontSize = live.fontSize ?? d.fontSize ?? 40;
@@ -169,85 +181,47 @@ export default function TheatreEditor({ fileId }) {
         ctx.fillText(obj.content || obj.label || 'Text', -w / 2, 0);
       }
 
-      // Selection indicator
+      // Selection highlight
       if (selectedRef.current === obj.id) {
-        ctx.strokeStyle = 'rgba(6,182,212,0.9)';
-        ctx.lineWidth   = 2 / (scaleRef.current || 1);  // canvas coords
+        ctx.strokeStyle = 'rgba(6,182,212,0.85)';
+        ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
         ctx.setLineDash([]);
-        // Corner handles
         ctx.fillStyle = '#06b6d4';
         const hs = 5;
-        [[-w / 2 - 2, -h / 2 - 2], [w / 2 - hs + 2, -h / 2 - 2],
-         [-w / 2 - 2,  h / 2 - hs + 2], [w / 2 - hs + 2, h / 2 - hs + 2],
-        ].forEach(([cx, cy]) => ctx.fillRect(cx, cy, hs, hs));
+        [[-w/2-4, -h/2-4], [w/2-1, -h/2-4], [-w/2-4, h/2-1], [w/2-1, h/2-1]].forEach(([cx,cy]) =>
+          ctx.fillRect(cx, cy, hs, hs)
+        );
       }
 
       ctx.restore();
     }
   }, []);
 
-  // ── Scale canvas to container ──────────────────────────────────────────────
+  // ── Scale canvas to container ─────────────────────────────────────────────
   const updateScale = useCallback(() => {
     const canvas = canvasRef.current;
     const cont   = containerRef.current;
     if (!canvas || !cont) return;
     const { width, height } = specRef.current;
-    const scale = Math.min(cont.clientWidth / width, cont.clientHeight / height);
+    const padW = cont.clientWidth  - 48;
+    const padH = cont.clientHeight - 48;
+    if (padW <= 0 || padH <= 0) return;
+    const scale = Math.min(padW / width, padH / height, 1);
     scaleRef.current = scale;
-    canvas.style.width  = `${width  * scale}px`;
-    canvas.style.height = `${height * scale}px`;
-    canvas.style.maxWidth  = '100%';
-    canvas.style.maxHeight = '100%';
+    canvas.style.width  = `${Math.round(width  * scale)}px`;
+    canvas.style.height = `${Math.round(height * scale)}px`;
   }, []);
 
-  // ── RAF loop ───────────────────────────────────────────────────────────────
+  // ── RAF loop ──────────────────────────────────────────────────────────────
   useEffect(() => {
-    const loop = () => {
-      draw();
-      rafRef.current = requestAnimationFrame(loop);
-    };
+    const loop = () => { draw(); rafRef.current = requestAnimationFrame(loop); };
     rafRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafRef.current);
   }, [draw]);
 
-  // ── Theatre.js setup (once on mount) ──────────────────────────────────────
-  useEffect(() => {
-    initStudio();
-    studio.ui.show();
-
-    const projectName = `RS::${file.name}`;
-    const project = getProject(projectName, { state: specRef.current.projectState ?? {} });
-    const sheet   = project.sheet('Main');
-    sheetRef.current = sheet;
-
-    // Subscribe save
-    const unsubSave = studio.onSave(savedState => {
-      const ps = savedState[projectName] ?? {};
-      const newDoc = { ...specRef.current, projectState: ps };
-      commitDoc(newDoc);
-    });
-
-    // Register existing objects
-    for (const obj of specRef.current.objects) {
-      registerObject(obj);
-    }
-
-    return () => {
-      unsubSave();
-      studio.ui.hide();
-      // Dispose Theatre objects
-      for (const to of Object.values(theatreObjRef.current)) {
-        to.dispose?.();
-      }
-      theatreObjRef.current = {};
-      liveRef.current = {};
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Resize observer ────────────────────────────────────────────────────────
+  // ── ResizeObserver ────────────────────────────────────────────────────────
   useEffect(() => {
     updateScale();
     const ro = new ResizeObserver(updateScale);
@@ -255,7 +229,34 @@ export default function TheatreEditor({ fileId }) {
     return () => ro.disconnect();
   }, [updateScale]);
 
-  // ── Keyboard save ──────────────────────────────────────────────────────────
+  // ── Theatre.js setup ──────────────────────────────────────────────────────
+  useEffect(() => {
+    initStudio();
+    const projectName = `RS::${file.name}`;
+    const project = getProject(projectName, { state: specRef.current.projectState ?? {} });
+    const sheet   = project.sheet('Main');
+    sheetRef.current = sheet;
+
+    const unsubSave = studio.onSave(savedState => {
+      const ps  = savedState[projectName] ?? {};
+      commitDoc({ ...specRef.current, projectState: ps });
+    });
+
+    for (const obj of specRef.current.objects) {
+      registerTheatreObj(obj);
+    }
+
+    return () => {
+      unsubSave();
+      studio.ui.hide();
+      for (const to of Object.values(tObjRef.current)) to.dispose?.();
+      tObjRef.current = {};
+      liveRef.current = {};
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Keyboard save ─────────────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
@@ -268,6 +269,14 @@ export default function TheatreEditor({ fileId }) {
     return () => document.removeEventListener('keydown', handler);
   }, [fileId, saveFile]);
 
+  // ── Studio toggle ─────────────────────────────────────────────────────────
+  const toggleStudio = useCallback(() => {
+    setStudioVisible(v => {
+      if (v) studio.ui.hide(); else studio.ui.show();
+      return !v;
+    });
+  }, []);
+
   // ── Canvas click → select ─────────────────────────────────────────────────
   const handleCanvasClick = useCallback((e) => {
     const canvas = canvasRef.current;
@@ -277,7 +286,6 @@ export default function TheatreEditor({ fileId }) {
     const mx = (e.clientX - rect.left)  / scale;
     const my = (e.clientY - rect.top)   / scale;
 
-    // Hit-test in reverse z-order
     const objects = specRef.current.objects;
     let hit = null;
     for (let i = objects.length - 1; i >= 0; i--) {
@@ -288,19 +296,11 @@ export default function TheatreEditor({ fileId }) {
       const y = live.y ?? d.y ?? 0;
       const w = live.width  ?? d.width  ?? 100;
       const h = live.height ?? d.height ?? 60;
-      if (mx >= x && mx <= x + w && my >= y && my <= y + h) {
-        hit = obj.id;
-        break;
-      }
+      if (mx >= x && mx <= x + w && my >= y && my <= y + h) { hit = obj.id; break; }
     }
     setSelectedId(hit);
-
-    // Tell Theatre.js to select that object in the studio
-    if (hit && theatreObjRef.current[hit]) {
-      studio.setSelection([theatreObjRef.current[hit]]);
-    } else {
-      studio.setSelection([]);
-    }
+    if (hit && tObjRef.current[hit]) studio.setSelection([tObjRef.current[hit]]);
+    else studio.setSelection([]);
   }, []);
 
   // ── Add object ────────────────────────────────────────────────────────────
@@ -310,49 +310,34 @@ export default function TheatreEditor({ fileId }) {
     const defaults = makeDefaults(type, count);
     const label    = `${type.charAt(0).toUpperCase() + type.slice(1)} ${count + 1}`;
     const newObj   = { id, type, label, content: type === 'text' ? 'Edit me' : '', defaults };
-
-    const newDoc = { ...specRef.current, objects: [...specRef.current.objects, newObj] };
-    commitDoc(newDoc);
-
-    // Register with Theatre.js immediately
-    setTimeout(() => registerObject(newObj), 0);
+    commitDoc({ ...specRef.current, objects: [...specRef.current.objects, newObj] });
+    setTimeout(() => registerTheatreObj(newObj), 0);
     setSelectedId(id);
-  }, [commitDoc, registerObject]);
+  }, [commitDoc, registerTheatreObj]);
 
   // ── Delete object ─────────────────────────────────────────────────────────
   const deleteObject = useCallback((id) => {
-    // Dispose Theatre object
-    const to = theatreObjRef.current[id];
-    to?.dispose?.();
-    delete theatreObjRef.current[id];
+    tObjRef.current[id]?.dispose?.();
+    delete tObjRef.current[id];
     delete liveRef.current[id];
-
-    const newDoc = { ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) };
-    commitDoc(newDoc);
+    commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => o.id !== id) });
     if (selectedRef.current === id) setSelectedId(null);
   }, [commitDoc]);
 
   // ── Update text content ───────────────────────────────────────────────────
-  const updateContent = useCallback((id, content) => {
-    const newDoc = {
+  const updateTextContent = useCallback((id, content) => {
+    commitDoc({
       ...specRef.current,
       objects: specRef.current.objects.map(o => o.id === id ? { ...o, content } : o),
-    };
-    commitDoc(newDoc);
+    });
   }, [commitDoc]);
 
   // ── Play / Pause ──────────────────────────────────────────────────────────
   const togglePlay = useCallback(() => {
-    const sheet = sheetRef.current;
-    if (!sheet) return;
-    const seq = sheet.sequence;
-    if (isPlaying) {
-      seq.pause();
-      setIsPlaying(false);
-    } else {
-      seq.play({ range: [0, specRef.current.duration ?? 5] });
-      setIsPlaying(true);
-    }
+    const seq = sheetRef.current?.sequence;
+    if (!seq) return;
+    if (isPlaying) { seq.pause(); setIsPlaying(false); }
+    else { seq.play({ range: [0, specRef.current.duration ?? 5] }); setIsPlaying(true); }
   }, [isPlaying]);
 
   return (
@@ -367,35 +352,39 @@ export default function TheatreEditor({ fileId }) {
         </div>
 
         <div className="theatre-insert-group">
-          <button className="theatre-insert-btn" onClick={() => addObject('rect')} title="Add rectangle">
+          <button className="theatre-insert-btn" onClick={() => addObject('rect')}>
             <Square size={13} /> Rect
           </button>
-          <button className="theatre-insert-btn" onClick={() => addObject('circle')} title="Add circle">
+          <button className="theatre-insert-btn" onClick={() => addObject('circle')}>
             <Circle size={13} /> Circle
           </button>
-          <button className="theatre-insert-btn" onClick={() => addObject('text')} title="Add text">
+          <button className="theatre-insert-btn" onClick={() => addObject('text')}>
             <Type size={13} /> Text
           </button>
         </div>
 
         <div className="theatre-toolbar-right">
-          <button className="theatre-insert-btn" onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'}>
+          <button className="theatre-insert-btn" onClick={togglePlay}>
             {isPlaying ? <Pause size={13} /> : <Play size={13} />}
             {isPlaying ? 'Pause' : 'Play'}
           </button>
-          <span style={{ fontSize: 11, color: 'var(--color-dim)', marginLeft: 8 }}>
-            Theatre.js studio below ↓
-          </span>
+          <button
+            className={`theatre-insert-btn${studioVisible ? ' active' : ''}`}
+            onClick={toggleStudio}
+            title="Toggle Theatre.js studio panel"
+          >
+            <Sliders size={13} /> Studio
+          </button>
         </div>
       </div>
 
       {/* Body */}
       <div className="theatre-editor-body">
-        {/* Object list panel */}
+        {/* Object list */}
         <div className="theatre-object-panel">
           <div className="theatre-panel-header">Objects</div>
           {spec.objects.length === 0 && (
-            <div className="theatre-panel-empty">No objects — add one above</div>
+            <div className="theatre-panel-empty">Add a shape above to get started</div>
           )}
           {spec.objects.map(obj => (
             <div
@@ -403,9 +392,7 @@ export default function TheatreEditor({ fileId }) {
               className={`theatre-object-row${selectedId === obj.id ? ' selected' : ''}`}
               onClick={() => {
                 setSelectedId(obj.id);
-                if (theatreObjRef.current[obj.id]) {
-                  studio.setSelection([theatreObjRef.current[obj.id]]);
-                }
+                if (tObjRef.current[obj.id]) studio.setSelection([tObjRef.current[obj.id]]);
               }}
             >
               <span className="theatre-obj-icon">
@@ -418,7 +405,7 @@ export default function TheatreEditor({ fileId }) {
                 <input
                   className="theatre-text-input"
                   value={obj.content || ''}
-                  onChange={e => updateContent(obj.id, e.target.value)}
+                  onChange={e => updateTextContent(obj.id, e.target.value)}
                   onClick={e => e.stopPropagation()}
                   placeholder="text…"
                 />
@@ -426,7 +413,6 @@ export default function TheatreEditor({ fileId }) {
               <button
                 className="theatre-delete-btn"
                 onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}
-                title="Delete"
               >
                 <Trash2 size={11} />
               </button>
@@ -434,7 +420,7 @@ export default function TheatreEditor({ fileId }) {
           ))}
         </div>
 
-        {/* Canvas area */}
+        {/* Canvas */}
         <div ref={containerRef} className="theatre-canvas-area">
           <canvas
             ref={canvasRef}
