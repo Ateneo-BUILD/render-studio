@@ -1,8 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Topbar from './Topbar.jsx';
 import Sidebar from '../Sidebar/Sidebar.jsx';
 import EditorArea from '../Editor/EditorArea.jsx';
 import PreviewPanel from '../Preview/PreviewPanel.jsx';
+import useStore from '../../store/index.js';
 
 const SIDEBAR_MIN = 160;
 const SIDEBAR_MAX = 500;
@@ -19,6 +20,24 @@ function loadPref(key, def) {
 export default function ThreePanelLayout() {
   const [sidebarW, setSidebarW] = useState(() => loadPref('rs-sidebar-w-v2', 200));
   const [previewW, setPreviewW] = useState(() => loadPref('rs-preview-w-v2', 480));
+
+  // ── Global Cmd/Ctrl+S handler ───────────────────────────────────────────────
+  // Single source of truth. Reads activeFileId from the store at fire time
+  // (NOT from a closure) so it always saves the file the user is looking at,
+  // even after switching tabs. Editors should NOT register their own ⌘S
+  // listeners — they would stack and the closure-captured fileId would point
+  // at the first-mounted file, not the active one.
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault();
+        const { activeFileId, saveFile } = useStore.getState();
+        if (activeFileId) saveFile(activeFileId);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   const startDrag = useCallback((e, which) => {
     e.preventDefault();

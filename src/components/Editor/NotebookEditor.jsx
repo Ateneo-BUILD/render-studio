@@ -625,17 +625,7 @@ export default function NotebookEditor({ fileId }) {
     debouncedSave(fileId);
   }, [fileId, updateFile, debouncedSave]);
 
-  // ⌘S / Ctrl+S → immediate save
-  useEffect(() => {
-    const h = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
-      }
-    };
-    document.addEventListener('keydown', h);
-    return () => document.removeEventListener('keydown', h);
-  }, [fileId, saveFile]);
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
 
   // ── Cell mutations ─────────────────────────────────────────────────────────
 

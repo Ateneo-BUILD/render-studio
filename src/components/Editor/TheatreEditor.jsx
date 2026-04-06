@@ -635,8 +635,11 @@ export default function TheatreEditor({ fileId }) {
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const mod = e.metaKey || e.ctrlKey;
+      // ⌘S handled globally in ThreePanelLayout — kept here only to clear
+      // the dirty flag locally after the global handler fires.
       if (mod && e.key === 's') {
-        e.preventDefault(); saveFile(fileId); setIsDirty(false);
+        // Don't preventDefault — let the global handler save. Just clear local dirty state.
+        setIsDirty(false);
         return;
       }
       // Undo / Redo

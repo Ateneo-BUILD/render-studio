@@ -177,7 +177,8 @@ export default function SlideEditor({ fileId }) {
     if (activeIdx >= next.slides.length) setActiveIdx(next.slides.length - 1);
   }, [doc, fileId, updateContent, debouncedSave, activeIdx]);
 
-  // ── Keyboard shortcuts (Cmd+Z, Cmd+Shift+Z, Cmd+S) ───────────────────────
+  // ── Keyboard shortcuts (Cmd+Z, Cmd+Shift+Z) ──────────────────────────────
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
   useEffect(() => {
     const handler = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) {
@@ -186,14 +187,11 @@ export default function SlideEditor({ fileId }) {
       } else if ((e.metaKey || e.ctrlKey) && e.key === 'z' && e.shiftKey) {
         e.preventDefault();
         redo();
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [undo, redo, fileId, saveFile]);
+  }, [undo, redo]);
 
   // ── Selection handlers ────────────────────────────────────────────────────
   const handleSelect = useCallback((obj) => setSelectedObj(obj), []);

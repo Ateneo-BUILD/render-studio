@@ -304,12 +304,7 @@ export default function InfographicEditor({ fileId }) {
     });
   }, [rawContent]);
 
-  // ⌘S
-  useEffect(() => {
-    const h = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); saveFile(fileId); } };
-    document.addEventListener('keydown', h);
-    return () => document.removeEventListener('keydown', h);
-  }, [fileId, saveFile]);
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
 
   const handleUndo = () => {
     const prev = undoStack.current.pop();

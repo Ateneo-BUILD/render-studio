@@ -126,17 +126,7 @@ export default function TimelineEditor({ fileId }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // ⌘S / Ctrl+S → immediate save
-  useEffect(() => {
-    const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [fileId, saveFile]);
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
 
   // Append a blank event to the JSON array
   const handleAddEvent = useCallback(() => {
@@ -188,10 +178,11 @@ export default function TimelineEditor({ fileId }) {
 
         <span className="md-toolbar-sep" />
 
-        {/* Templates dropdown */}
+        {/* Templates dropdown — auto-opens on empty file */}
         <TemplateDropdown
           templates={TIMELINE_TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
+          defaultOpen={!content?.trim() || content?.trim() === '[]'}
         />
 
         <span className="md-toolbar-sep" />

@@ -58,17 +58,7 @@ export default function DrawioEditor({ fileId }) {
     }
   }, [theme, sendToFrame]);
 
-  // ⌘S / Ctrl+S → immediate save
-  useEffect(() => {
-    const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
-      }
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [fileId, saveFile]);
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
 
   const embedSrc = theme === 'light'
     ? EMBED_URL

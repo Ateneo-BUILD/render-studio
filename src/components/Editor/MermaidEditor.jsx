@@ -201,17 +201,7 @@ export default function MermaidEditor({ fileId }) {
     debouncedSave();
   }, [fileId, updateContent, debouncedSave]);
 
-  // ⌘S / Ctrl+S → immediate save
-  useEffect(() => {
-    const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
-      }
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [fileId, saveFile]);
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
 
   const projectBrand = projects.find(p => p.id === activeProjectId)?.brand ?? null;
 
@@ -240,10 +230,11 @@ export default function MermaidEditor({ fileId }) {
         </span>
         <span className="md-toolbar-sep" />
 
-        {/* Template picker */}
+        {/* Template picker — auto-opens on empty file */}
         <TemplateDropdown
           templates={TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
+          defaultOpen={!content?.trim()}
         />
 
         <span className="md-toolbar-sep" />

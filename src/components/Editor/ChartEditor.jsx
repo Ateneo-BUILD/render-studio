@@ -640,17 +640,7 @@ export default function ChartEditor({ fileId }) {
     debouncedSave();
   }, [fileId, updateContent, debouncedSave]);
 
-  // ⌘S / Ctrl+S → immediate save
-  useEffect(() => {
-    const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-        e.preventDefault();
-        saveFile(fileId);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [fileId, saveFile]);
+  // ⌘S handled globally in ThreePanelLayout — do not re-register here.
 
   const handleAiApply = (generated) => {
     updateContent(fileId, generated);
@@ -683,10 +673,11 @@ export default function ChartEditor({ fileId }) {
 
         <span className="md-toolbar-sep" />
 
-        {/* Templates dropdown */}
+        {/* Templates dropdown — auto-opens on empty file */}
         <TemplateDropdown
           templates={CHART_TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
+          defaultOpen={!content?.trim() || content?.trim() === '{}'}
         />
 
         <span className="md-toolbar-sep" />
