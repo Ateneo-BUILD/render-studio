@@ -10,12 +10,32 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon, X, Download } from 'lucide-react';
+import {
+  Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon, X, Download,
+  Triangle as TriangleIcon, Minus, Bold, Italic, AlignLeft, AlignCenter, AlignRight,
+  Copy, ChevronUp, ChevronDown, Lock, Unlock, Eye, EyeOff, Undo2, Redo2, HelpCircle
+} from 'lucide-react';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'image']);
+const MAX_CANVAS = 4096;
+
+// Fonts already loaded globally via variables.css Bunny import
+const FONTS = [
+  'DM Sans', 'Inter', 'Montserrat', 'Outfit', 'Space Grotesk', 'Poppins',
+  'Nunito', 'Raleway', 'Oswald', 'Playfair Display', 'Lora', 'Merriweather',
+  'JetBrains Mono',
+];
+const WEIGHTS = [400, 500, 600, 700];
+
+const EASINGS = {
+  linear:      t => t,
+  easeIn:      t => t * t,
+  easeOut:     t => 1 - (1 - t) * (1 - t),
+  easeInOut:   t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2,
+};
 
 function nanoid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -29,10 +49,14 @@ function parseDoc(raw) {
 
 function makeDefaults(type, count = 0, extra = {}) {
   const off = count * 30;
-  if (type === 'rect')   return { x: 100+off, y: 100+off, width: 220, height: 130, rotation: 0, opacity: 1, fill: '#2563eb' };
-  if (type === 'circle') return { x: 200+off, y: 140+off, width: 160, height: 160, rotation: 0, opacity: 1, fill: '#06b6d4' };
-  if (type === 'text')   return { x:  80+off, y: 200+off, width: 440, height:  80, rotation: 0, opacity: 1, fill: '#0f172a', fontSize: 40 };
-  if (type === 'image')  return { x: 100+off, y: 100+off, width: 320, height: 240, rotation: 0, opacity: 1, ...extra };
+  const base = { rotation: 0, opacity: 1, strokeColor: '#0f172a', strokeWidth: 0 };
+  if (type === 'rect')     return { ...base, x: 100+off, y: 100+off, width: 220, height: 130, fill: '#2563eb', cornerRadius: 6 };
+  if (type === 'circle')   return { ...base, x: 200+off, y: 140+off, width: 160, height: 160, fill: '#06b6d4' };
+  if (type === 'triangle') return { ...base, x: 120+off, y: 120+off, width: 200, height: 180, fill: '#f59e0b' };
+  if (type === 'line')     return { ...base, x: 120+off, y: 200+off, width: 280, height:   0, fill: '#0f172a', strokeWidth: 4, strokeColor: '#0f172a' };
+  if (type === 'text')     return { ...base, x:  80+off, y: 200+off, width: 440, height:  80, fill: '#0f172a',
+                                    fontSize: 40, fontFamily: 'DM Sans', fontWeight: 600, fontStyle: 'normal', textAlign: 'left' };
+  if (type === 'image')    return { ...base, x: 100+off, y: 100+off, width: 320, height: 240, ...extra };
   return {};
 }
 
@@ -60,13 +84,15 @@ function getStateAt(obj, t) {
   const sorted = [...kfs].sort((a, b) => a.t - b.t);
   if (t <= sorted[0].t) return { ...sorted[0].state };
   if (t >= sorted[sorted.length-1].t) return { ...sorted[sorted.length-1].state };
+  const ease = EASINGS[obj.easing] ?? EASINGS.linear;
   for (let i = 0; i < sorted.length-1; i++) {
     const kA = sorted[i], kB = sorted[i+1];
     if (t >= kA.t && t <= kB.t) {
-      const frac = (t - kA.t) / (kB.t - kA.t);
+      const frac = ease((t - kA.t) / (kB.t - kA.t));
       const out = {};
       for (const k of new Set([...Object.keys(kA.state), ...Object.keys(kB.state)])) {
-        if (k === 'fill') out[k] = lerpColor(kA.state[k]??'#000', kB.state[k]??'#000', frac);
+        if (k === 'fill' || k === 'strokeColor') out[k] = lerpColor(kA.state[k]??'#000', kB.state[k]??'#000', frac);
+        else if (typeof kA.state[k] === 'string' || typeof kB.state[k] === 'string') out[k] = kB.state[k] ?? kA.state[k];
         else out[k] = lerp(kA.state[k]??0, kB.state[k]??0, frac);
       }
       return out;
@@ -86,15 +112,107 @@ function upsertKeyframe(obj, t, propsOverride) {
   return kfs;
 }
 
-function fillRoundRect(ctx, x, y, w, h, r) {
-  r = Math.min(r, Math.abs(w)/2, Math.abs(h)/2);
+function roundRectPath(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, Math.abs(w)/2, Math.abs(h)/2));
   ctx.beginPath();
   ctx.moveTo(x+r, y);
   ctx.lineTo(x+w-r, y); ctx.quadraticCurveTo(x+w, y, x+w, y+r);
   ctx.lineTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
   ctx.lineTo(x+r, y+h); ctx.quadraticCurveTo(x, y+h, x, y+h-r);
   ctx.lineTo(x, y+r); ctx.quadraticCurveTo(x, y, x+r, y);
-  ctx.closePath(); ctx.fill();
+  ctx.closePath();
+}
+
+// Centralized shape rendering — shared between top-level and group children.
+// Renders at origin (0,0); caller is responsible for translate/rotate.
+function drawShape(ctx, obj, s, w, h, imgCache) {
+  const fill = s.fill ?? '#2563eb';
+  const strokeW = s.strokeWidth ?? 0;
+  const strokeC = s.strokeColor ?? '#0f172a';
+  if (obj.type === 'rect') {
+    const r = Math.max(0, s.cornerRadius ?? 6);
+    roundRectPath(ctx, -w/2, -h/2, w, h, r);
+    ctx.fillStyle = fill; ctx.fill();
+    if (strokeW > 0) { ctx.lineWidth = strokeW; ctx.strokeStyle = strokeC; ctx.stroke(); }
+  } else if (obj.type === 'circle') {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(1, w/2), Math.max(1, h/2), 0, 0, Math.PI*2);
+    ctx.fillStyle = fill; ctx.fill();
+    if (strokeW > 0) { ctx.lineWidth = strokeW; ctx.strokeStyle = strokeC; ctx.stroke(); }
+  } else if (obj.type === 'triangle') {
+    ctx.beginPath();
+    ctx.moveTo(0, -h/2);
+    ctx.lineTo(w/2, h/2);
+    ctx.lineTo(-w/2, h/2);
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    if (strokeW > 0) { ctx.lineWidth = strokeW; ctx.strokeStyle = strokeC; ctx.stroke(); }
+  } else if (obj.type === 'line') {
+    ctx.beginPath();
+    ctx.moveTo(-w/2, 0);
+    ctx.lineTo(w/2, 0);
+    ctx.lineWidth = Math.max(1, strokeW);
+    ctx.strokeStyle = strokeC;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  } else if (obj.type === 'text') {
+    const fs       = s.fontSize ?? 40;
+    const family   = s.fontFamily ?? 'DM Sans';
+    const weight   = s.fontWeight ?? 600;
+    const style    = s.fontStyle ?? 'normal';
+    const align    = s.textAlign ?? 'left';
+    ctx.fillStyle = fill;
+    ctx.font = `${style} ${weight} ${fs}px "${family}", system-ui, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = align;
+    const tx = align === 'center' ? 0 : align === 'right' ? w/2 : -w/2;
+    ctx.fillText(obj.content || obj.label || 'Text', tx, 0);
+    if (strokeW > 0) {
+      ctx.lineWidth = strokeW;
+      ctx.strokeStyle = strokeC;
+      ctx.strokeText(obj.content || obj.label || 'Text', tx, 0);
+    }
+    ctx.textAlign = 'left';
+  } else if (obj.type === 'image') {
+    const url = obj.src;
+    if (url) {
+      const cache = imgCache;
+      if (cache[url]?.complete && cache[url].naturalWidth > 0) {
+        ctx.drawImage(cache[url], -w/2, -h/2, w, h);
+      } else if (cache[url]?.failed) {
+        // Broken image placeholder
+        ctx.fillStyle = 'rgba(248,113,113,0.10)';
+        ctx.fillRect(-w/2, -h/2, w, h);
+        ctx.strokeStyle = 'rgba(248,113,113,0.6)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(-w/2, -h/2, w, h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#f87171';
+        ctx.font = '12px system-ui';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚠ broken image', 0, 0);
+        ctx.textAlign = 'left';
+      } else if (!cache[url]) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onerror = () => { img.failed = true; };
+        img.src = url;
+        cache[url] = img;
+      }
+    } else {
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(-w/2, -h/2, w, h);
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '14px system-ui';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText('No image', 0, 0);
+      ctx.textAlign = 'left';
+    }
+  }
 }
 
 // ── Group helpers ─────────────────────────────────────────────────────────────
@@ -112,7 +230,8 @@ function getGroupBounds(group, objects, t) {
 }
 
 // ── PropInput ─────────────────────────────────────────────────────────────────
-function PropInput({ label, value, onChange, type = 'number', min, max, step = 1 }) {
+// kfState: null | 'now' | 'elsewhere' — controls the keyframe dot indicator
+function PropInput({ label, value, onChange, type = 'number', min, max, step = 1, kfState = null }) {
   const [local, setLocal] = useState(String(Math.round(value * 100) / 100));
   useEffect(() => { setLocal(String(Math.round(value * 100) / 100)); }, [value]);
   return (
@@ -127,7 +246,27 @@ function PropInput({ label, value, onChange, type = 'number', min, max, step = 1
         onBlur={() => { const n = parseFloat(local); if (!isNaN(n)) onChange(n); }}
         onKeyDown={e => { if (e.key === 'Enter') { const n = parseFloat(local); if (!isNaN(n)) onChange(n); } }}
       />
+      <span className={`theatre-kf-dot ${kfState ?? ''}`} aria-hidden />
     </label>
+  );
+}
+
+// Check whether a given prop has a keyframe at (near) current time, or anywhere.
+function propKfState(obj, propKey, t) {
+  const kfs = obj?.keyframes ?? [];
+  if (!kfs.length) return null;
+  const hasElsewhere = kfs.some(k => propKey in (k.state ?? {}));
+  if (!hasElsewhere) return null;
+  const hasNow = kfs.some(k => Math.abs(k.t - t) < 0.03 && propKey in (k.state ?? {}));
+  return hasNow ? 'now' : 'elsewhere';
+}
+
+// Segmented toggle button group (for bold/italic/align)
+function SegBtn({ active, onClick, title, children }) {
+  return (
+    <button type="button" className={`theatre-seg-btn${active ? ' active' : ''}`} onClick={onClick} title={title}>
+      {children}
+    </button>
   );
 }
 
@@ -150,6 +289,9 @@ export default function TheatreEditor({ fileId }) {
   const [isDirty, setIsDirty]         = useState(false);
   const [propsKey, setPropsKey]       = useState(0);
   const [showImagePicker, setShowImagePicker] = useState(false);
+  const [playHint, setPlayHint]       = useState(null);    // transient toast
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [groupScope, setGroupScope]   = useState(null);    // id of group user has entered (double-click)
 
   // Derived: the single "active" selection (last selected, or null)
   const selectedId = selectedIds[selectedIds.length - 1] ?? null;
@@ -168,6 +310,11 @@ export default function TheatreEditor({ fileId }) {
   const overrideRef  = useRef({});    // live drag overrides for rendering
   // Image cache: url → HTMLImageElement
   const imgCacheRef  = useRef({});
+  // Undo/redo history (ring)
+  const historyRef   = useRef({ past: [], future: [] });
+  const HIST_MAX     = 60;
+  // Clipboard for copy/paste
+  const clipboardRef = useRef(null);
 
   specRef.current    = spec;
   selectedRef.current = selectedIds;
@@ -176,13 +323,51 @@ export default function TheatreEditor({ fileId }) {
 
   const debouncedSave = useDebounce(() => saveFile(fileId), 1500);
 
-  const commitDoc = useCallback((newDoc) => {
+  const commitDoc = useCallback((newDoc, { skipHistory = false } = {}) => {
+    if (!skipHistory) {
+      historyRef.current.past.push(JSON.stringify(specRef.current));
+      if (historyRef.current.past.length > HIST_MAX) historyRef.current.past.shift();
+      historyRef.current.future = [];
+    }
     specRef.current = newDoc;
     setSpec(newDoc);
     setIsDirty(true);
     updateFileContent(fileId, JSON.stringify(newDoc, null, 2) + '\n');
     debouncedSave();
   }, [fileId, updateFileContent, debouncedSave]);
+
+  const undo = useCallback(() => {
+    const prev = historyRef.current.past.pop();
+    if (!prev) return;
+    historyRef.current.future.push(JSON.stringify(specRef.current));
+    const parsed = JSON.parse(prev);
+    specRef.current = parsed;
+    setSpec(parsed);
+    setIsDirty(true);
+    updateFileContent(fileId, JSON.stringify(parsed, null, 2) + '\n');
+    debouncedSave();
+    setPropsKey(k => k + 1);
+  }, [fileId, updateFileContent, debouncedSave]);
+
+  const redo = useCallback(() => {
+    const next = historyRef.current.future.pop();
+    if (!next) return;
+    historyRef.current.past.push(JSON.stringify(specRef.current));
+    const parsed = JSON.parse(next);
+    specRef.current = parsed;
+    setSpec(parsed);
+    setIsDirty(true);
+    updateFileContent(fileId, JSON.stringify(parsed, null, 2) + '\n');
+    debouncedSave();
+    setPropsKey(k => k + 1);
+  }, [fileId, updateFileContent, debouncedSave]);
+
+  // Transient hint/toast — auto-dismisses
+  useEffect(() => {
+    if (!playHint) return;
+    const id = setTimeout(() => setPlayHint(null), 3200);
+    return () => clearTimeout(id);
+  }, [playHint]);
 
   // Write a keyframe for one object at current time
   const writeKeyframe = useCallback((objId, propsOverride) => {
@@ -218,6 +403,7 @@ export default function TheatreEditor({ fileId }) {
     for (const obj of objects) {
       // Skip children — they're rendered inside their group block
       if (groupedIds.has(obj.id)) continue;
+      if (obj.hidden) continue;
       const s    = getStateAt(obj, t);
       const ov   = overrideRef.current[obj.id] ?? {};
       const x    = (ov.x    ?? s.x    ?? 0);
@@ -226,52 +412,13 @@ export default function TheatreEditor({ fileId }) {
       const h    = (ov.height ?? s.height ?? 60);
       const rot  = (((ov.rotation ?? s.rotation) ?? 0) * Math.PI) / 180;
       const op   = Math.max(0, Math.min(1, s.opacity ?? 1));
-      const fill = s.fill ?? '#2563eb';
 
       ctx.save();
       ctx.globalAlpha = op;
       ctx.translate(x + w/2, y + h/2);
       ctx.rotate(rot);
 
-      if (obj.type === 'rect') {
-        ctx.fillStyle = fill;
-        fillRoundRect(ctx, -w/2, -h/2, w, h, 6);
-      } else if (obj.type === 'circle') {
-        ctx.fillStyle = fill;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, Math.max(1, w/2), Math.max(1, h/2), 0, 0, Math.PI*2);
-        ctx.fill();
-      } else if (obj.type === 'text') {
-        const fs = s.fontSize ?? 40;
-        ctx.fillStyle = fill;
-        ctx.font = `600 ${fs}px "DM Sans", system-ui, sans-serif`;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(obj.content || obj.label || 'Text', -w/2, 0);
-      } else if (obj.type === 'image') {
-        const url = obj.src;
-        if (url) {
-          const cache = imgCacheRef.current;
-          if (cache[url]?.complete) {
-            ctx.drawImage(cache[url], -w/2, -h/2, w, h);
-          } else if (!cache[url]) {
-            // Start loading; next frame will draw it
-            const img = new Image();
-            img.crossOrigin = 'anonymous';
-            img.src = url;
-            cache[url] = img;
-          }
-        } else {
-          // Placeholder
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(-w/2, -h/2, w, h);
-          ctx.fillStyle = '#475569';
-          ctx.font = '14px system-ui';
-          ctx.textBaseline = 'middle';
-          ctx.textAlign = 'center';
-          ctx.fillText('No image', 0, 0);
-          ctx.textAlign = 'left';
-        }
-      }
+      drawShape(ctx, obj, s, w, h, imgCacheRef.current);
 
       const isSelected = !isExportFrame && selIds.includes(obj.id);
       if (isSelected) {
@@ -307,26 +454,20 @@ export default function TheatreEditor({ fileId }) {
         // Draw children
         for (const childId of (obj.childIds ?? [])) {
           const child = objects.find(o => o.id === childId);
-          if (!child) continue;
+          if (!child || child.hidden) continue;
           const cs   = getStateAt(child, t);
           const ov   = overrideRef.current[childId] ?? {};
           const cx   = ov.x ?? cs.x ?? 0;
           const cy2  = ov.y ?? cs.y ?? 0;
           const cw   = ov.width  ?? cs.width  ?? 100;
           const ch   = ov.height ?? cs.height ?? 60;
-          const crot = ((cs.rotation ?? 0) * Math.PI) / 180;
+          const crot = (((ov.rotation ?? cs.rotation) ?? 0) * Math.PI) / 180;
           const cop  = Math.max(0, Math.min(1, cs.opacity ?? 1));
-          const cfill = cs.fill ?? '#2563eb';
           ctx.save();
           ctx.globalAlpha = cop;
           ctx.translate(cx + cw/2, cy2 + ch/2);
           ctx.rotate(crot);
-          if (child.type === 'rect') { ctx.fillStyle = cfill; fillRoundRect(ctx, -cw/2, -ch/2, cw, ch, 6); }
-          else if (child.type === 'circle') { ctx.fillStyle = cfill; ctx.beginPath(); ctx.ellipse(0,0,Math.max(1,cw/2),Math.max(1,ch/2),0,0,Math.PI*2); ctx.fill(); }
-          else if (child.type === 'text') { const fs = cs.fontSize??40; ctx.fillStyle=cfill; ctx.font=`600 ${fs}px "DM Sans",system-ui,sans-serif`; ctx.textBaseline='middle'; ctx.fillText(child.content||child.label||'Text',-cw/2,0); }
-          else if (child.type === 'image' && child.src) {
-            const ic = imgCacheRef.current; if (ic[child.src]?.complete) ctx.drawImage(ic[child.src],-cw/2,-ch/2,cw,ch); else if (!ic[child.src]) { const i=new Image(); i.crossOrigin='anonymous'; i.src=child.src; ic[child.src]=i; }
-          }
+          drawShape(ctx, child, cs, cw, ch, imgCacheRef.current);
           ctx.restore();
         }
         // Group selection box — solid stroke (differentiates from dashed single-select)
@@ -387,15 +528,18 @@ export default function TheatreEditor({ fileId }) {
   }, [draw]);
 
   // ── Scale canvas ──────────────────────────────────────────────────────────
+  // Fills the available area; scales UP as well as down so the viewport
+  // doesn't sit in a sea of black on large monitors.
   const updateScale = useCallback(() => {
     const canvas = canvasRef.current;
     const cont   = containerRef.current;
     if (!canvas || !cont) return;
     const { width, height } = specRef.current;
-    const aw = cont.clientWidth  - 48;
-    const ah = cont.clientHeight - 48;
+    const PAD = 24; // total inset (12px per side)
+    const aw = cont.clientWidth  - PAD;
+    const ah = cont.clientHeight - PAD;
     if (aw <= 0 || ah <= 0) return;
-    const scale = Math.min(aw / width, ah / height, 1);
+    const scale = Math.min(aw / width, ah / height);
     scaleRef.current = scale;
     canvas.style.width  = `${Math.round(width  * scale)}px`;
     canvas.style.height = `${Math.round(height * scale)}px`;
@@ -408,29 +552,186 @@ export default function TheatreEditor({ fileId }) {
     return () => ro.disconnect();
   }, [updateScale]);
 
+  // ── Duplicate / copy / paste / z-order ────────────────────────────────────
+  const duplicateIds = useCallback((ids) => {
+    if (!ids.length) return;
+    const objs = specRef.current.objects;
+    const idMap = {};
+    const dupes = [];
+    for (const id of ids) {
+      const o = objs.find(x => x.id === id);
+      if (!o) continue;
+      const newId = nanoid();
+      idMap[id] = newId;
+      // Shift copies by 20,20 so they're visible
+      const shiftKfs = (kfs) => (kfs ?? []).map(k => ({
+        t: k.t,
+        state: { ...k.state, x: (k.state.x ?? 0) + 20, y: (k.state.y ?? 0) + 20 },
+      }));
+      dupes.push({
+        ...o,
+        id: newId,
+        label: `${o.label} copy`,
+        defaults: { ...(o.defaults ?? {}), x: (o.defaults?.x ?? 0) + 20, y: (o.defaults?.y ?? 0) + 20 },
+        keyframes: shiftKfs(o.keyframes),
+      });
+    }
+    // Remap group childIds that point at duplicated siblings
+    for (const d of dupes) {
+      if (d.type === 'group' && d.childIds) {
+        d.childIds = d.childIds.map(cid => idMap[cid] ?? cid);
+      }
+    }
+    commitDoc({ ...specRef.current, objects: [...objs, ...dupes] });
+    setSelectedIds(dupes.map(d => d.id));
+  }, [commitDoc]);
+
+  const moveZ = useCallback((ids, direction) => {
+    // direction: 'forward' | 'backward' | 'front' | 'back'
+    const objs = [...specRef.current.objects];
+    const idSet = new Set(ids);
+    if (direction === 'front') {
+      const picked = objs.filter(o => idSet.has(o.id));
+      const rest   = objs.filter(o => !idSet.has(o.id));
+      commitDoc({ ...specRef.current, objects: [...rest, ...picked] });
+    } else if (direction === 'back') {
+      const picked = objs.filter(o => idSet.has(o.id));
+      const rest   = objs.filter(o => !idSet.has(o.id));
+      commitDoc({ ...specRef.current, objects: [...picked, ...rest] });
+    } else if (direction === 'forward') {
+      for (let i = objs.length - 2; i >= 0; i--) {
+        if (idSet.has(objs[i].id) && !idSet.has(objs[i+1].id)) {
+          [objs[i], objs[i+1]] = [objs[i+1], objs[i]];
+        }
+      }
+      commitDoc({ ...specRef.current, objects: objs });
+    } else if (direction === 'backward') {
+      for (let i = 1; i < objs.length; i++) {
+        if (idSet.has(objs[i].id) && !idSet.has(objs[i-1].id)) {
+          [objs[i], objs[i-1]] = [objs[i-1], objs[i]];
+        }
+      }
+      commitDoc({ ...specRef.current, objects: objs });
+    }
+  }, [commitDoc]);
+
+  const toggleLocked = useCallback((id) => {
+    commitDoc({
+      ...specRef.current,
+      objects: specRef.current.objects.map(o => o.id === id ? { ...o, locked: !o.locked } : o),
+    });
+  }, [commitDoc]);
+
+  const toggleHidden = useCallback((id) => {
+    commitDoc({
+      ...specRef.current,
+      objects: specRef.current.objects.map(o => o.id === id ? { ...o, hidden: !o.hidden } : o),
+    });
+  }, [commitDoc]);
+
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
     const h = (e) => {
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key === 's') {
         e.preventDefault(); saveFile(fileId); setIsDirty(false);
+        return;
+      }
+      // Undo / Redo
+      if (mod && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+        e.preventDefault(); undo(); return;
+      }
+      if (mod && ((e.shiftKey && (e.key === 'z' || e.key === 'Z')) || e.key === 'y')) {
+        e.preventDefault(); redo(); return;
+      }
+      // Duplicate
+      if (mod && (e.key === 'd' || e.key === 'D')) {
+        e.preventDefault();
+        if (selectedRef.current.length) duplicateIds(selectedRef.current);
+        return;
+      }
+      // Copy / Cut / Paste
+      if (mod && (e.key === 'c' || e.key === 'C')) {
+        e.preventDefault();
+        const ids = selectedRef.current;
+        if (ids.length) {
+          clipboardRef.current = JSON.stringify(
+            specRef.current.objects.filter(o => ids.includes(o.id))
+          );
+        }
+        return;
+      }
+      if (mod && (e.key === 'v' || e.key === 'V')) {
+        e.preventDefault();
+        if (!clipboardRef.current) return;
+        try {
+          const items = JSON.parse(clipboardRef.current);
+          const idMap = {};
+          const pasted = items.map(o => {
+            const newId = nanoid();
+            idMap[o.id] = newId;
+            const shiftKfs = (kfs) => (kfs ?? []).map(k => ({
+              t: k.t,
+              state: { ...k.state, x: (k.state.x ?? 0) + 24, y: (k.state.y ?? 0) + 24 },
+            }));
+            return {
+              ...o, id: newId, label: `${o.label} copy`,
+              defaults: { ...(o.defaults ?? {}), x: (o.defaults?.x ?? 0) + 24, y: (o.defaults?.y ?? 0) + 24 },
+              keyframes: shiftKfs(o.keyframes),
+            };
+          });
+          for (const p of pasted) if (p.type === 'group' && p.childIds) p.childIds = p.childIds.map(c => idMap[c] ?? c);
+          commitDoc({ ...specRef.current, objects: [...specRef.current.objects, ...pasted] });
+          setSelectedIds(pasted.map(p => p.id));
+        } catch { /* ignore */ }
+        return;
+      }
+      // Z-order: Cmd+] forward, Cmd+[ backward, Cmd+Shift+] front, Cmd+Shift+[ back
+      if (mod && e.key === ']') {
+        e.preventDefault();
+        if (selectedRef.current.length) moveZ(selectedRef.current, e.shiftKey ? 'front' : 'forward');
+        return;
+      }
+      if (mod && e.key === '[') {
+        e.preventDefault();
+        if (selectedRef.current.length) moveZ(selectedRef.current, e.shiftKey ? 'back' : 'backward');
+        return;
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.length > 0) {
         e.preventDefault();
         const ids = selectedRef.current;
         commitDoc({ ...specRef.current, objects: specRef.current.objects.filter(o => !ids.includes(o.id)) });
         setSelectedIds([]);
+        return;
       }
-      if (e.key === 'Escape') { setSelectedIds([]); return; }
+      if (e.key === 'Escape') {
+        if (groupScope) setGroupScope(null);
+        setSelectedIds([]);
+        return;
+      }
+      // Arrow nudge (1px, +shift 10px)
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key) && selectedRef.current.length) {
+        e.preventDefault();
+        const d = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
+        const dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
+        for (const id of selectedRef.current) {
+          const obj = specRef.current.objects.find(o => o.id === id);
+          if (!obj || obj.locked) continue;
+          const s = getStateAt(obj, timeRef.current);
+          writeKeyframe(id, { x: (s.x ?? 0) + dx, y: (s.y ?? 0) + dy });
+        }
+        return;
+      }
       // Cmd+G — group selected
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'g') {
+      if (mod && !e.shiftKey && e.key === 'g') {
         e.preventDefault();
         const ids = selectedRef.current;
         if (ids.length < 2) return;
         const groupId = nanoid();
         const objs = specRef.current.objects;
-        // Preserve z-order: non-selected objects first, then selected (inside group), then group on top
         const nonSelected = objs.filter(o => !ids.includes(o.id));
         const selected    = objs.filter(o =>  ids.includes(o.id));
         const groupCount  = objs.filter(o => o.type === 'group').length;
@@ -439,8 +740,7 @@ export default function TheatreEditor({ fileId }) {
         setSelectedIds([groupId]);
         return;
       }
-      // Cmd+Shift+G — ungroup
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'g') {
+      if (mod && e.shiftKey && e.key === 'g') {
         e.preventDefault();
         const ids = selectedRef.current;
         const objs = specRef.current.objects;
@@ -459,7 +759,7 @@ export default function TheatreEditor({ fileId }) {
     };
     document.addEventListener('keydown', h);
     return () => document.removeEventListener('keydown', h);
-  }, [fileId, saveFile, commitDoc]);
+  }, [fileId, saveFile, commitDoc, undo, redo, duplicateIds, moveZ, groupScope, writeKeyframe]);
 
   // ── Canvas mouse events (drag to move) ───────────────────────────────────
   const getCanvasMouse = useCallback((e) => {
@@ -473,8 +773,21 @@ export default function TheatreEditor({ fileId }) {
   const findHit = useCallback((mx, my) => {
     const objects = specRef.current.objects;
     const t = timeRef.current;
+    const groupedIds = new Set(objects.filter(o => o.type === 'group').flatMap(g => g.childIds ?? []));
     for (let i = objects.length-1; i >= 0; i--) {
       const obj = objects[i];
+      if (obj.type === 'group') continue; // groups are hit via children
+      if (obj.hidden) continue;
+      if (groupedIds.has(obj.id)) continue; // children hit-test, map to group later
+      const s   = getStateAt(obj, t);
+      const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
+      if (mx >= x && mx <= x+w && my >= y && my <= y+h) return obj;
+    }
+    // Second pass: children (for use when group-scoped)
+    for (let i = objects.length-1; i >= 0; i--) {
+      const obj = objects[i];
+      if (!groupedIds.has(obj.id)) continue;
+      if (obj.hidden) continue;
       const s   = getStateAt(obj, t);
       const x = s.x ?? 0, y = s.y ?? 0, w = s.width ?? 100, h = s.height ?? 60;
       if (mx >= x && mx <= x+w && my >= y && my <= y+h) return obj;
@@ -517,6 +830,7 @@ export default function TheatreEditor({ fileId }) {
     const corner = hitCorner(mx, my);
     if (corner) {
       const obj = objects.find(o => o.id === selectedRef.current[0]);
+      if (obj?.locked) return;
       const s = getStateAt(obj, t);
       if (corner === 'rotate') {
         const cx0 = (s.x??0) + (s.width??100)/2;
@@ -532,23 +846,29 @@ export default function TheatreEditor({ fileId }) {
       return;
     }
 
-    // Check groups first (click on child → select group)
+    // Group-scope-aware: if user has entered a group (double-clicked),
+    // click selects the child directly; otherwise clicking a child selects its group.
     const groupedMap = {};
     for (const o of objects) if (o.type === 'group') for (const cid of (o.childIds??[])) groupedMap[cid] = o.id;
 
     const hit = findHit(mx, my);
     if (hit) {
-      const effectiveId = groupedMap[hit.id] ?? hit.id;
+      let effectiveId = hit.id;
+      if (groupedMap[hit.id]) {
+        if (groupScope && groupedMap[hit.id] === groupScope) {
+          effectiveId = hit.id; // inside the scoped group — select the child
+        } else {
+          effectiveId = groupedMap[hit.id];
+        }
+      }
       const effectiveObj = objects.find(o => o.id === effectiveId);
+      if (effectiveObj?.locked) return;
 
       if (shift) {
-        // Toggle selection
         setSelectedIds(prev => prev.includes(effectiveId) ? prev.filter(id => id !== effectiveId) : [...prev, effectiveId]);
       } else {
         setSelectedIds([effectiveId]);
-        // Start move drag
         if (effectiveObj?.type === 'group') {
-          // Capture original positions of all children
           const childStates = {};
           for (const cid of (effectiveObj.childIds ?? [])) {
             const child = objects.find(o => o.id === cid);
@@ -562,13 +882,41 @@ export default function TheatreEditor({ fileId }) {
       }
       e.preventDefault();
     } else {
-      if (!shift) setSelectedIds([]);
+      if (!shift) { setSelectedIds([]); if (groupScope) setGroupScope(null); }
     }
-  }, [getCanvasMouse, findHit, hitCorner]);
+  }, [getCanvasMouse, findHit, hitCorner, groupScope]);
+
+  const handleDoubleClick = useCallback((e) => {
+    const { mx, my } = getCanvasMouse(e);
+    const objects = specRef.current.objects;
+    const groupedMap = {};
+    for (const o of objects) if (o.type === 'group') for (const cid of (o.childIds??[])) groupedMap[cid] = o.id;
+    const hit = findHit(mx, my);
+    if (!hit) return;
+    if (groupedMap[hit.id]) {
+      setGroupScope(groupedMap[hit.id]);
+      setSelectedIds([hit.id]);
+    }
+  }, [getCanvasMouse, findHit]);
+
+  // Hover cursor feedback — read handle/hit state and drive data-cursor attribute
+  const handleHover = useCallback((e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (dragRef.current) return; // live drag sets cursor via grabbing state
+    const { mx, my } = getCanvasMouse(e);
+    const corner = hitCorner(mx, my);
+    if (corner === 'rotate') { canvas.dataset.cursor = 'grab'; return; }
+    if (corner === 'tl' || corner === 'br') { canvas.dataset.cursor = 'nwse'; return; }
+    if (corner === 'tr' || corner === 'bl') { canvas.dataset.cursor = 'nesw'; return; }
+    const hit = findHit(mx, my);
+    canvas.dataset.cursor = hit ? 'move' : '';
+  }, [getCanvasMouse, hitCorner, findHit]);
 
   useEffect(() => {
     const onMove = (e) => {
       if (!dragRef.current) return;
+      if (canvasRef.current) canvasRef.current.dataset.cursor = 'grabbing';
       const { mx, my } = getCanvasMouse(e);
       const d = dragRef.current;
       if (d.mode === 'move') {
@@ -605,6 +953,7 @@ export default function TheatreEditor({ fileId }) {
         if (ov) { writeKeyframe(d.objId, ov); delete overrideRef.current[d.objId]; }
       }
       dragRef.current = null;
+      if (canvasRef.current) canvasRef.current.dataset.cursor = '';
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
@@ -670,6 +1019,14 @@ export default function TheatreEditor({ fileId }) {
   }, [commitDoc]);
 
   const togglePlay = useCallback(() => {
+    // If nothing is animated (every object has ≤1 keyframe), show a hint instead of silent-playing
+    if (!playingRef.current) {
+      const hasAnyMotion = specRef.current.objects.some(o => (o.keyframes?.length ?? 0) >= 2);
+      if (!hasAnyMotion) {
+        setPlayHint('No keyframes yet. Move the scrubber, then drag a shape to create your first keyframe.');
+        return;
+      }
+    }
     setIsPlaying(v => !v);
   }, []);
 
@@ -680,88 +1037,90 @@ export default function TheatreEditor({ fileId }) {
     const canvas = canvasRef.current;
     if (!canvas || exportStatus) return;
     setIsPlaying(false); playingRef.current = false;
-
-    const fps = 30;
-    const dur = specRef.current.duration ?? 4;
-    const totalFrames = Math.ceil(dur * fps);
-    const frameMs = 1000 / fps;
-    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9' : 'video/webm';
-
-    // captureStream(0) = manual mode; we call requestFrame() per frame
-    const stream = canvas.captureStream(0);
-    const track  = stream.getVideoTracks()[0];
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
-    const chunks = [];
-    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: 'video/webm' });
-      const url  = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'animation.webm'; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setExportStatus(null); setCurrentTime(0); timeRef.current = 0;
-    };
-
-    setExportStatus('Rendering 0%');
-    recorder.start();
-
-    for (let i = 0; i <= totalFrames; i++) {
-      const t = Math.min((i / totalFrames) * dur, dur);
-      draw(t); // draws to main canvas
-      track.requestFrame(); // push exactly this frame into the stream
-      if (i % 5 === 0) setExportStatus(`Rendering ${Math.round((i / totalFrames) * 100)}%`);
-      await new Promise(r => setTimeout(r, frameMs));
+    try {
+      const fps = 30;
+      const dur = specRef.current.duration ?? 4;
+      const totalFrames = Math.ceil(dur * fps);
+      const frameMs = 1000 / fps;
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9' : 'video/webm';
+      const stream = canvas.captureStream(0);
+      const track  = stream.getVideoTracks()[0];
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url  = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'animation.webm'; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setExportStatus(null); setCurrentTime(0); timeRef.current = 0;
+      };
+      setExportStatus('Rendering 0%');
+      recorder.start();
+      for (let i = 0; i <= totalFrames; i++) {
+        const t = Math.min((i / totalFrames) * dur, dur);
+        draw(t);
+        track.requestFrame();
+        if (i % 5 === 0) setExportStatus(`Rendering ${Math.round((i / totalFrames) * 100)}%`);
+        await new Promise(r => setTimeout(r, frameMs));
+      }
+      recorder.stop();
+    } catch (err) {
+      console.error('[theatre] WebM export failed', err);
+      setExportStatus(null);
+      setPlayHint('WebM export failed: ' + (err?.message ?? 'unknown error'));
     }
-
-    recorder.stop();
   }, [exportStatus, draw]);
 
   const exportGIF = useCallback(async () => {
     if (exportStatus) return;
-    const { width, height, duration: dur = 4 } = specRef.current;
-    const fps = 20;
-    const totalFrames = Math.ceil(dur * fps);
-    const delayMs = Math.round(1000 / fps);
-    const off = document.createElement('canvas');
-    off.width = width; off.height = height;
-    const ctx = off.getContext('2d');
-
-    // Build a global palette from evenly sampled frames to avoid per-frame flicker
-    setExportStatus('Sampling palette…');
-    const sampleCount = Math.min(8, totalFrames + 1);
-    const allPixels = [];
-    for (let s = 0; s < sampleCount; s++) {
-      const t = (s / (sampleCount - 1)) * dur;
-      draw(t, off);
-      allPixels.push(new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer));
-      await new Promise(r => setTimeout(r, 0));
-    }
-    const combined = new Uint8Array(allPixels.reduce((n, a) => n + a.length, 0));
-    let off2 = 0;
-    for (const a of allPixels) { combined.set(a, off2); off2 += a.length; }
-    const palette = quantize(combined, 256);
-
-    setExportStatus('Building GIF…');
-    const encoder = GIFEncoder();
-
-    for (let i = 0; i <= totalFrames; i++) {
-      const t = Math.min((i / totalFrames) * dur, dur);
-      draw(t, off);
-      const index = applyPalette(ctx.getImageData(0, 0, width, height).data, palette);
-      encoder.writeFrame(index, width, height, { palette, delay: delayMs });
-      if (i % 5 === 0) {
-        setExportStatus(`Building GIF… ${Math.round((i / totalFrames) * 100)}%`);
+    try {
+      const { width, height, duration: dur = 4 } = specRef.current;
+      const fps = 20;
+      const totalFrames = Math.ceil(dur * fps);
+      const delayMs = Math.round(1000 / fps);
+      const off = document.createElement('canvas');
+      off.width = width; off.height = height;
+      const ctx = off.getContext('2d');
+      setExportStatus('Sampling palette…');
+      const sampleCount = Math.min(8, totalFrames + 1);
+      const allPixels = [];
+      for (let s = 0; s < sampleCount; s++) {
+        const t = (s / (sampleCount - 1)) * dur;
+        draw(t, off);
+        allPixels.push(new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer));
         await new Promise(r => setTimeout(r, 0));
       }
+      const combined = new Uint8Array(allPixels.reduce((n, a) => n + a.length, 0));
+      let off2 = 0;
+      for (const a of allPixels) { combined.set(a, off2); off2 += a.length; }
+      const palette = quantize(combined, 256);
+      setExportStatus('Building GIF…');
+      const encoder = GIFEncoder();
+      for (let i = 0; i <= totalFrames; i++) {
+        const t = Math.min((i / totalFrames) * dur, dur);
+        draw(t, off);
+        const index = applyPalette(ctx.getImageData(0, 0, width, height).data, palette);
+        encoder.writeFrame(index, width, height, { palette, delay: delayMs });
+        if (i % 5 === 0) {
+          setExportStatus(`Building GIF… ${Math.round((i / totalFrames) * 100)}%`);
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+      encoder.finish();
+      const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
+      const url  = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'animation.gif'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportStatus(null);
+    } catch (err) {
+      console.error('[theatre] GIF export failed', err);
+      setExportStatus(null);
+      setPlayHint('GIF export failed: ' + (err?.message ?? 'unknown error'));
     }
-    encoder.finish();
-    const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
-    const url  = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'animation.gif'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setExportStatus(null);
   }, [exportStatus, draw]);
 
   // ── Current state of selected object (for props panel) ────────────────────
@@ -775,6 +1134,11 @@ export default function TheatreEditor({ fileId }) {
 
   const duration = spec.duration ?? 4;
 
+  const selectedObjIsText  = selectedObj?.type === 'text';
+  const selectedObjIsImage = selectedObj?.type === 'image';
+  const selectedObjIsShape = selectedObj && !['image','group'].includes(selectedObj.type);
+  const scopeGroup = groupScope ? spec.objects.find(o => o.id === groupScope) : null;
+
   return (
     <div className="theatre-editor-wrap">
       {/* Toolbar */}
@@ -784,62 +1148,66 @@ export default function TheatreEditor({ fileId }) {
           <span className={`editor-save-indicator ${isDirty ? 'dirty' : 'clean'}`}>
             {isDirty ? '● unsaved' : '✓ saved'}
           </span>
+          <span className="slides-toolbar-sep" />
+          <button className="theatre-insert-btn" onClick={undo} disabled={!historyRef.current.past.length} title="Undo (⌘Z)">
+            <Undo2 size={13}/>
+          </button>
+          <button className="theatre-insert-btn" onClick={redo} disabled={!historyRef.current.future.length} title="Redo (⌘⇧Z)">
+            <Redo2 size={13}/>
+          </button>
         </div>
         <div className="theatre-insert-group">
-          <button className="theatre-insert-btn" onClick={() => addObject('rect')}><Square size={13}/> Rect</button>
-          <button className="theatre-insert-btn" onClick={() => addObject('circle')}><Circle size={13}/> Circle</button>
-          <button className="theatre-insert-btn" onClick={() => addObject('text')}><Type size={13}/> Text</button>
-          <button className="theatre-insert-btn" onClick={promptImage}><ImageIcon size={13}/> Image</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('rect')}     title="Rectangle"><Square       size={13}/> Rect</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('circle')}   title="Circle / ellipse"><Circle       size={13}/> Circle</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('triangle')} title="Triangle"><TriangleIcon size={13}/> Tri</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('line')}     title="Line"><Minus        size={13}/> Line</button>
+          <button className="theatre-insert-btn" onClick={() => addObject('text')}     title="Text"><Type         size={13}/> Text</button>
+          <button className="theatre-insert-btn" onClick={promptImage}                  title="Image from project"><ImageIcon size={13}/> Image</button>
         </div>
         <div className="theatre-toolbar-right">
-          <label className="theatre-insert-btn" title="Background color" style={{ gap: 6, cursor: 'pointer' }}>
-            BG
+          <label className="theatre-swatch-wrap" title="Canvas background">
+            <span className="theatre-swatch-label">BG</span>
+            <span className="theatre-swatch" style={{ background: spec.backgroundColor || '#ffffff' }} />
             <input
               type="color"
-              style={{ width: 20, height: 20, border: 'none', padding: 0, cursor: 'pointer', background: 'none' }}
+              className="theatre-swatch-input"
               value={spec.backgroundColor || '#ffffff'}
               onChange={e => commitDoc({ ...specRef.current, backgroundColor: e.target.value })}
             />
           </label>
           <span className="slides-toolbar-sep" />
-          <button className="theatre-insert-btn" onClick={() => { setCurrentTime(0); timeRef.current = 0; setIsPlaying(false); }}>
+          <button className="theatre-insert-btn" onClick={() => { setCurrentTime(0); timeRef.current = 0; setIsPlaying(false); }} title="Rewind to start">
             <SkipBack size={13}/>
           </button>
-          <button className="theatre-insert-btn" onClick={togglePlay}>
+          <button className="theatre-insert-btn" onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'}>
             {isPlaying ? <Pause size={13}/> : <Play size={13}/>}
             {isPlaying ? 'Pause' : 'Play'}
           </button>
           {selectedId && (
             <button className="theatre-insert-btn" onClick={() => writeKeyframe(selectedId, {})} title="Record keyframe at current time">
-              <Diamond size={13}/> Keyframe
+              <Diamond size={13}/> Key
             </button>
           )}
           <span className="slides-toolbar-sep" />
-          <button
-            className="theatre-insert-btn"
-            onClick={() => { saveFile(fileId); setIsDirty(false); }}
-            title="Save (⌘S)"
-          >
+          <button className="theatre-insert-btn" onClick={() => { saveFile(fileId); setIsDirty(false); }} title="Save (⌘S)">
             <Save size={13}/> Save
           </button>
           <span className="slides-toolbar-sep" />
-          <button
-            className="theatre-insert-btn"
-            onClick={exportWebM}
-            disabled={!!exportStatus}
-            title="Export as WebM video (plays in all browsers + VLC)"
-          >
+          <button className="theatre-insert-btn" onClick={exportWebM} disabled={!!exportStatus} title="Export as WebM (plays in all browsers + VLC)">
             <Download size={13}/> WebM
           </button>
-          <button
-            className="theatre-insert-btn"
-            onClick={exportGIF}
-            disabled={!!exportStatus}
-            title="Export as animated GIF"
-          >
+          <button className="theatre-insert-btn" onClick={exportGIF}  disabled={!!exportStatus} title="Export as animated GIF">
             <Download size={13}/> GIF
           </button>
-          {exportStatus && <span style={{ fontSize: 11, color: 'var(--color-dim)', whiteSpace: 'nowrap' }}>{exportStatus}</span>}
+          {exportStatus && <span className="theatre-export-status">{exportStatus}</span>}
+          <span className="slides-toolbar-sep" />
+          <button
+            className="theatre-insert-btn"
+            onClick={() => setShowShortcuts(v => !v)}
+            title="Keyboard shortcuts"
+          >
+            <HelpCircle size={13}/>
+          </button>
         </div>
       </div>
 
@@ -848,7 +1216,7 @@ export default function TheatreEditor({ fileId }) {
         {/* Object list */}
         <div className="theatre-object-panel">
           <div className="theatre-panel-header">Objects</div>
-          {spec.objects.length === 0 && <div className="theatre-panel-empty">Add a shape above</div>}
+          {spec.objects.length === 0 && <div className="theatre-panel-empty">Nothing yet.<br/>Add a shape above.</div>}
           {(() => {
             const groupedIds = new Set(spec.objects.filter(o => o.type === 'group').flatMap(g => g.childIds ?? []));
             return spec.objects.map(obj => {
@@ -857,19 +1225,21 @@ export default function TheatreEditor({ fileId }) {
               return (
                 <div key={obj.id}>
                   <div
-                    className={`theatre-object-row${selectedIds.includes(obj.id) ? ' selected' : ''}${isGrouped ? ' grouped-child' : ''}`}
-                    style={isGrouped ? { paddingLeft: 24 } : undefined}
+                    className={`theatre-object-row${selectedIds.includes(obj.id) ? ' selected' : ''}${isGrouped ? ' grouped-child' : ''}${obj.hidden ? ' hidden' : ''}`}
+                    style={isGrouped ? { paddingLeft: 20 } : undefined}
                     onClick={e => {
                       if (e.shiftKey) setSelectedIds(prev => prev.includes(obj.id) ? prev.filter(i => i !== obj.id) : [...prev, obj.id]);
                       else setSelectedIds([obj.id]);
                     }}
                   >
                     <span className="theatre-obj-icon">
-                      {isGroup                && <span style={{ fontSize: 9 }}>▶</span>}
-                      {obj.type === 'rect'   && <Square    size={11}/>}
-                      {obj.type === 'circle' && <Circle    size={11}/>}
-                      {obj.type === 'text'   && <Type      size={11}/>}
-                      {obj.type === 'image'  && <ImageIcon size={11}/>}
+                      {isGroup                  && <span style={{ fontSize: 9 }}>▶</span>}
+                      {obj.type === 'rect'     && <Square       size={12}/>}
+                      {obj.type === 'circle'   && <Circle       size={12}/>}
+                      {obj.type === 'triangle' && <TriangleIcon size={12}/>}
+                      {obj.type === 'line'     && <Minus        size={12}/>}
+                      {obj.type === 'text'     && <Type         size={12}/>}
+                      {obj.type === 'image'    && <ImageIcon    size={12}/>}
                     </span>
                     <span className="theatre-obj-label">{obj.label}</span>
                     {obj.type === 'text' && (
@@ -881,13 +1251,26 @@ export default function TheatreEditor({ fileId }) {
                         placeholder="text…"
                       />
                     )}
-                    {obj.type === 'image' && (
-                      <span className="theatre-obj-label" style={{ fontSize: 9, opacity: 0.5 }} title={obj.src}>
-                        {obj.src ? obj.src.split('/').pop().slice(0, 16) : 'no src'}
-                      </span>
-                    )}
                     {!isGroup && <span className="theatre-kf-count">{obj.keyframes?.length ?? 0}kf</span>}
-                    <button className="theatre-delete-btn" onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}>
+                    <button
+                      className="theatre-row-btn"
+                      title={obj.hidden ? 'Show' : 'Hide'}
+                      onClick={e => { e.stopPropagation(); toggleHidden(obj.id); }}
+                    >
+                      {obj.hidden ? <EyeOff size={11}/> : <Eye size={11}/>}
+                    </button>
+                    <button
+                      className="theatre-row-btn"
+                      title={obj.locked ? 'Unlock' : 'Lock'}
+                      onClick={e => { e.stopPropagation(); toggleLocked(obj.id); }}
+                    >
+                      {obj.locked ? <Lock size={11}/> : <Unlock size={11}/>}
+                    </button>
+                    <button
+                      className="theatre-delete-btn"
+                      title="Delete"
+                      onClick={e => { e.stopPropagation(); deleteObject(obj.id); }}
+                    >
                       <Trash2 size={11}/>
                     </button>
                   </div>
@@ -906,8 +1289,50 @@ export default function TheatreEditor({ fileId }) {
               height={spec.height}
               className="theatre-canvas"
               onMouseDown={handleMouseDown}
+              onMouseMove={handleHover}
+              onDoubleClick={handleDoubleClick}
+              onMouseLeave={() => { if (canvasRef.current) canvasRef.current.dataset.cursor = ''; }}
             />
+
+            {/* Scope breadcrumb */}
+            {scopeGroup && (
+              <div className="theatre-scope-bar">
+                Editing inside <strong>{scopeGroup.label}</strong> · <span onClick={() => setGroupScope(null)}>exit (Esc)</span>
+              </div>
+            )}
+
+            {/* Empty-state hero */}
+            {spec.objects.length === 0 && (
+              <div className="theatre-empty-hero">
+                <svg viewBox="0 0 280 120" width="220" height="96" aria-hidden>
+                  <line x1="20" y1="80" x2="260" y2="80" stroke="currentColor" strokeWidth="1.5" opacity="0.4"/>
+                  <circle cx="70" cy="80" r="4" fill="currentColor" opacity="0.6"/>
+                  <circle cx="210" cy="80" r="4" fill="currentColor" opacity="0.6"/>
+                  <path d="M 70 55 Q 140 10, 210 55" stroke="currentColor" strokeWidth="1.5" fill="none" opacity="0.7" strokeDasharray="3 4"/>
+                  <rect x="56" y="41" width="28" height="28" fill="var(--cyan)" opacity="0.85"/>
+                  <rect x="196" y="41" width="28" height="28" fill="var(--color-warn)" opacity="0.85" transform="rotate(25 210 55)"/>
+                  <g transform="translate(70 80)" fill="var(--color-warn)">
+                    <rect x="-4" y="-4" width="8" height="8" transform="rotate(45)"/>
+                  </g>
+                  <g transform="translate(210 80)" fill="var(--color-warn)">
+                    <rect x="-4" y="-4" width="8" height="8" transform="rotate(45)"/>
+                  </g>
+                </svg>
+                <div className="theatre-empty-title">A stage for things that move.</div>
+                <div className="theatre-empty-sub">Drop a shape, text, or image — then scrub the timeline and drag to keyframe.</div>
+                <div className="theatre-empty-steps">
+                  <span>1. Add a shape</span>
+                  <span>2. Move the scrubber →</span>
+                  <span>3. Drag the shape</span>
+                </div>
+              </div>
+            )}
+
+            {/* Play hint toast */}
+            {playHint && <div className="theatre-toast">{playHint}</div>}
           </div>
+
+          {/* Timeline */}
           <div className="theatre-timeline">
             <span className="theatre-time-label">{currentTime.toFixed(2)}s</span>
             <div className="theatre-scrubber-wrap">
@@ -937,57 +1362,162 @@ export default function TheatreEditor({ fileId }) {
 
         {/* Properties panel */}
         <div className="theatre-props-panel">
-          <div className="theatre-panel-header">Properties {selState ? `@ ${currentTime.toFixed(2)}s` : ''}</div>
-          {!selState && <div className="theatre-panel-empty">Select an object</div>}
-          {selState && (
-            <div key={`${selectedId}-${propsKey}`} className="theatre-props-body">
-              <PropInput label="X"  value={selState.x ?? 0}   onChange={v => setProp('x', v)} />
-              <PropInput label="Y"  value={selState.y ?? 0}   onChange={v => setProp('y', v)} />
-              <PropInput label="W"  value={selState.width ?? 100}  onChange={v => setProp('width', v)}  min={1} />
-              <PropInput label="H"  value={selState.height ?? 60}  onChange={v => setProp('height', v)} min={1} />
-              <PropInput label="°"  value={selState.rotation ?? 0} onChange={v => setProp('rotation', v)} min={-360} max={360} />
-              <PropInput label="α"  value={selState.opacity ?? 1}  onChange={v => setProp('opacity', v)} min={0} max={1} step={0.01} />
-              {selectedObj?.type === 'text' && (
-                <PropInput label="px" value={selState.fontSize ?? 40} onChange={v => setProp('fontSize', v)} min={8} max={400} />
-              )}
-              {selectedObj?.type !== 'image' && (
-                <label className="theatre-prop-row">
-                  <span className="theatre-prop-label">Fill</span>
-                  <input
-                    type="color"
-                    className="theatre-color-input"
-                    value={selState.fill?.startsWith('#') ? selState.fill : '#2563eb'}
-                    onChange={e => setProp('fill', e.target.value)}
-                  />
-                </label>
-              )}
-              {selectedObj?.type === 'image' && (
-                <label className="theatre-prop-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 3 }}>
-                  <span className="theatre-prop-label" style={{ width: 'auto' }}>URL</span>
-                  <input
-                    className="theatre-prop-input"
-                    style={{ width: '100%' }}
-                    defaultValue={selectedObj.src || ''}
-                    placeholder="https://…"
-                    onBlur={e => {
-                      const url = e.target.value.trim();
-                      if (url && url !== selectedObj.src) {
-                        delete imgCacheRef.current[selectedObj.src];
-                        commitDoc({
-                          ...specRef.current,
-                          objects: specRef.current.objects.map(o => o.id === selectedId ? { ...o, src: url } : o),
-                        });
-                      }
-                    }}
-                    onKeyDown={e => e.key === 'Enter' && e.target.blur()}
-                  />
-                </label>
-              )}
+          <div className="theatre-panel-header">
+            Properties {selState ? `@ ${currentTime.toFixed(2)}s` : ''}
+          </div>
+          {!selState && (
+            <div className="theatre-panel-empty">
+              Select an object on the canvas or in the list.
             </div>
           )}
+          {selState && (
+            <>
+              <div className="theatre-selected-name" title={selectedObj.label}>{selectedObj.label}</div>
+              <div key={`${selectedId}-${propsKey}`} className="theatre-props-body">
+                <PropInput label="X"  value={selState.x ?? 0}   onChange={v => setProp('x', v)}   kfState={propKfState(selectedObj, 'x', currentTime)} />
+                <PropInput label="Y"  value={selState.y ?? 0}   onChange={v => setProp('y', v)}   kfState={propKfState(selectedObj, 'y', currentTime)} />
+                <PropInput label="W"  value={selState.width ?? 100}  onChange={v => setProp('width', v)}  min={1} kfState={propKfState(selectedObj, 'width', currentTime)} />
+                <PropInput label="H"  value={selState.height ?? 60}  onChange={v => setProp('height', v)} min={1} kfState={propKfState(selectedObj, 'height', currentTime)} />
+                <PropInput label="°"  value={selState.rotation ?? 0} onChange={v => setProp('rotation', v)} min={-360} max={360} kfState={propKfState(selectedObj, 'rotation', currentTime)} />
+                <PropInput label="α"  value={selState.opacity ?? 1}  onChange={v => setProp('opacity', v)} min={0} max={1} step={0.01} kfState={propKfState(selectedObj, 'opacity', currentTime)} />
+
+                {selectedObj?.type === 'rect' && (
+                  <PropInput label="r" value={selState.cornerRadius ?? 6} onChange={v => setProp('cornerRadius', v)} min={0} max={500} kfState={propKfState(selectedObj, 'cornerRadius', currentTime)} />
+                )}
+
+                {selectedObjIsShape && (
+                  <label className="theatre-prop-row">
+                    <span className="theatre-prop-label">Fill</span>
+                    <div className="theatre-color-wrap">
+                      <span className="theatre-swatch-small" style={{ background: selState.fill || '#2563eb' }} />
+                      <input
+                        type="color"
+                        className="theatre-color-hidden"
+                        value={selState.fill?.startsWith('#') ? selState.fill : '#2563eb'}
+                        onChange={e => setProp('fill', e.target.value)}
+                      />
+                    </div>
+                  </label>
+                )}
+
+                {selectedObjIsShape && (
+                  <>
+                    <label className="theatre-prop-row">
+                      <span className="theatre-prop-label">Line</span>
+                      <div className="theatre-color-wrap">
+                        <span className="theatre-swatch-small" style={{ background: selState.strokeColor || '#0f172a' }} />
+                        <input
+                          type="color"
+                          className="theatre-color-hidden"
+                          value={selState.strokeColor?.startsWith('#') ? selState.strokeColor : '#0f172a'}
+                          onChange={e => setProp('strokeColor', e.target.value)}
+                        />
+                      </div>
+                    </label>
+                    <PropInput label="lw" value={selState.strokeWidth ?? 0} onChange={v => setProp('strokeWidth', v)} min={0} max={80} kfState={propKfState(selectedObj, 'strokeWidth', currentTime)} />
+                  </>
+                )}
+
+                {selectedObjIsText && (
+                  <>
+                    <PropInput label="px" value={selState.fontSize ?? 40} onChange={v => setProp('fontSize', v)} min={8} max={400} kfState={propKfState(selectedObj, 'fontSize', currentTime)} />
+                    <label className="theatre-prop-row">
+                      <span className="theatre-prop-label">Aa</span>
+                      <select
+                        className="theatre-prop-select"
+                        value={selState.fontFamily ?? 'DM Sans'}
+                        onChange={e => setProp('fontFamily', e.target.value)}
+                        style={{ fontFamily: `"${selState.fontFamily ?? 'DM Sans'}", system-ui` }}
+                      >
+                        {FONTS.map(f => <option key={f} value={f} style={{ fontFamily: `"${f}", system-ui` }}>{f}</option>)}
+                      </select>
+                    </label>
+                    <label className="theatre-prop-row">
+                      <span className="theatre-prop-label">Wt</span>
+                      <select
+                        className="theatre-prop-select"
+                        value={selState.fontWeight ?? 600}
+                        onChange={e => setProp('fontWeight', Number(e.target.value))}
+                      >
+                        {WEIGHTS.map(w => <option key={w} value={w}>{w}</option>)}
+                      </select>
+                    </label>
+                    <div className="theatre-prop-row theatre-seg-group">
+                      <span className="theatre-prop-label">&nbsp;</span>
+                      <SegBtn active={(selState.fontWeight ?? 600) >= 700}
+                              onClick={() => setProp('fontWeight', (selState.fontWeight ?? 600) >= 700 ? 600 : 700)}
+                              title="Bold"><Bold size={12}/></SegBtn>
+                      <SegBtn active={selState.fontStyle === 'italic'}
+                              onClick={() => setProp('fontStyle', selState.fontStyle === 'italic' ? 'normal' : 'italic')}
+                              title="Italic"><Italic size={12}/></SegBtn>
+                    </div>
+                    <div className="theatre-prop-row theatre-seg-group">
+                      <span className="theatre-prop-label">&nbsp;</span>
+                      <SegBtn active={(selState.textAlign ?? 'left') === 'left'}   onClick={() => setProp('textAlign', 'left')}   title="Align left"><AlignLeft   size={12}/></SegBtn>
+                      <SegBtn active={(selState.textAlign ?? 'left') === 'center'} onClick={() => setProp('textAlign', 'center')} title="Align center"><AlignCenter size={12}/></SegBtn>
+                      <SegBtn active={(selState.textAlign ?? 'left') === 'right'}  onClick={() => setProp('textAlign', 'right')}  title="Align right"><AlignRight  size={12}/></SegBtn>
+                    </div>
+                  </>
+                )}
+
+                {selectedObjIsImage && (
+                  <label className="theatre-prop-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 3 }}>
+                    <span className="theatre-prop-label" style={{ width: 'auto' }}>URL</span>
+                    <input
+                      className="theatre-prop-input"
+                      style={{ width: '100%' }}
+                      defaultValue={selectedObj.src || ''}
+                      placeholder="https://…"
+                      onBlur={e => {
+                        const url = e.target.value.trim();
+                        if (url && url !== selectedObj.src) {
+                          delete imgCacheRef.current[selectedObj.src];
+                          commitDoc({
+                            ...specRef.current,
+                            objects: specRef.current.objects.map(o => o.id === selectedId ? { ...o, src: url } : o),
+                          });
+                        }
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && e.target.blur()}
+                    />
+                  </label>
+                )}
+              </div>
+            </>
+          )}
+
+          {selState && selectedObj && selectedObj.type !== 'group' && (
+            <>
+              <div className="theatre-panel-header">Easing</div>
+              <div className="theatre-prop-row" style={{ padding: '4px 8px' }}>
+                <select
+                  className="theatre-prop-select"
+                  value={selectedObj.easing ?? 'linear'}
+                  onChange={e => commitDoc({
+                    ...specRef.current,
+                    objects: specRef.current.objects.map(o => o.id === selectedId ? { ...o, easing: e.target.value } : o),
+                  })}
+                >
+                  <option value="linear">Linear</option>
+                  <option value="easeIn">Ease In</option>
+                  <option value="easeOut">Ease Out</option>
+                  <option value="easeInOut">Ease In-Out</option>
+                </select>
+              </div>
+              <div className="theatre-panel-header">Arrange</div>
+              <div className="theatre-arrange-row">
+                <button className="theatre-arrange-btn" title="Bring forward (⌘])" onClick={() => moveZ(selectedIds, 'forward')}><ChevronUp size={12}/></button>
+                <button className="theatre-arrange-btn" title="Send backward (⌘[)" onClick={() => moveZ(selectedIds, 'backward')}><ChevronDown size={12}/></button>
+                <button className="theatre-arrange-btn" title="Bring to front (⌘⇧])" onClick={() => moveZ(selectedIds, 'front')}>Front</button>
+                <button className="theatre-arrange-btn" title="Send to back (⌘⇧[)" onClick={() => moveZ(selectedIds, 'back')}>Back</button>
+                <button className="theatre-arrange-btn" title="Duplicate (⌘D)" onClick={() => duplicateIds(selectedIds)}><Copy size={12}/></button>
+              </div>
+            </>
+          )}
+
           {selState && selectedObj && (
             <>
-              <div className="theatre-panel-header" style={{ marginTop: 8 }}>Label</div>
+              <div className="theatre-panel-header">Label</div>
               <div style={{ padding: '4px 8px' }}>
                 <input
                   className="theatre-prop-input"
@@ -1001,7 +1531,7 @@ export default function TheatreEditor({ fileId }) {
               </div>
             </>
           )}
-          <div className="theatre-panel-header" style={{ marginTop: 8 }}>Canvas</div>
+          <div className="theatre-panel-header">Canvas</div>
           <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
             <label className="theatre-prop-row">
               <span className="theatre-prop-label">dur</span>
@@ -1014,24 +1544,55 @@ export default function TheatreEditor({ fileId }) {
             </label>
             <label className="theatre-prop-row">
               <span className="theatre-prop-label">W</span>
-              <input className="theatre-prop-input" type="number" value={spec.width ?? 960}
-                onChange={e => commitDoc({ ...specRef.current, width: Math.max(1, Number(e.target.value)) })} />
+              <input className="theatre-prop-input" type="number" min={1} max={MAX_CANVAS} value={spec.width ?? 960}
+                onChange={e => commitDoc({ ...specRef.current, width:  Math.max(1, Math.min(MAX_CANVAS, Number(e.target.value))) })} />
             </label>
             <label className="theatre-prop-row">
               <span className="theatre-prop-label">H</span>
-              <input className="theatre-prop-input" type="number" value={spec.height ?? 540}
-                onChange={e => commitDoc({ ...specRef.current, height: Math.max(1, Number(e.target.value)) })} />
+              <input className="theatre-prop-input" type="number" min={1} max={MAX_CANVAS} value={spec.height ?? 540}
+                onChange={e => commitDoc({ ...specRef.current, height: Math.max(1, Math.min(MAX_CANVAS, Number(e.target.value))) })} />
             </label>
           </div>
-          {selState && (
-            <div className="theatre-props-hint">
-              Drag to move · drag corners to resize.<br/>
-              Each change auto-records a keyframe.<br/>
-              ⌘G group · ⌘⇧G ungroup · ⇧click multi-select.
-            </div>
-          )}
+          <div className="theatre-props-hint">
+            Drag to move · drag corners to resize.<br/>
+            Double-click a group to edit children.<br/>
+            Arrow keys nudge · ⌘Z undo · ? for more
+          </div>
         </div>
       </div>
+
+      {/* ── Shortcuts popover ─────────────────────────────────────────── */}
+      {showShortcuts && (
+        <div className="theatre-modal-overlay" onClick={() => setShowShortcuts(false)}>
+          <div className="theatre-modal-card" style={{ width: 380 }} onClick={e => e.stopPropagation()}>
+            <div className="theatre-modal-head">
+              <span>Keyboard shortcuts</span>
+              <button className="sidebar-icon-btn" onClick={() => setShowShortcuts(false)}><X size={14}/></button>
+            </div>
+            <div className="theatre-shortcut-list">
+              {[
+                ['⌘Z / ⌘⇧Z', 'Undo / Redo'],
+                ['⌘S',        'Save'],
+                ['⌘D',        'Duplicate selection'],
+                ['⌘C / ⌘V',   'Copy / Paste'],
+                ['⌘G / ⌘⇧G',  'Group / Ungroup'],
+                ['⌘] / ⌘[',   'Bring forward / Send backward'],
+                ['⌘⇧] / ⌘⇧[', 'Bring to front / Send to back'],
+                ['Arrows',    'Nudge 1px (⇧ = 10px)'],
+                ['Double-click', 'Enter group'],
+                ['Esc',       'Deselect / exit group'],
+                ['⇧-click',   'Multi-select'],
+                ['⌫',         'Delete selection'],
+              ].map(([k, d]) => (
+                <div key={k} className="theatre-shortcut-row">
+                  <kbd>{k}</kbd>
+                  <span>{d}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Image Picker Modal ──────────────────────────────────────────── */}
       {showImagePicker && (() => {
@@ -1039,21 +1600,15 @@ export default function TheatreEditor({ fileId }) {
         const assetItems = projectAssets ?? [];
         const hasAny = imageFiles.length > 0 || assetItems.length > 0;
         return (
-          <div
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            onClick={() => setShowImagePicker(false)}
-          >
-            <div
-              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, width: 480, maxHeight: '70vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-              onClick={e => e.stopPropagation()}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--color-border)' }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>Pick an image</span>
+          <div className="theatre-modal-overlay" onClick={() => setShowImagePicker(false)}>
+            <div className="theatre-modal-card" style={{ width: 520, maxHeight: 'min(70vh, 640px)' }} onClick={e => e.stopPropagation()}>
+              <div className="theatre-modal-head">
+                <span>Pick an image</span>
                 <button className="sidebar-icon-btn" onClick={() => setShowImagePicker(false)}><X size={14}/></button>
               </div>
-              <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <div className="theatre-modal-body theatre-image-grid">
                 {!hasAny && (
-                  <p style={{ color: 'var(--color-dim)', fontSize: 12, padding: '8px 4px' }}>
+                  <p className="theatre-modal-empty">
                     No image files in this project yet.<br/>
                     Upload images via the file tree (+ → Image Asset) or add <code>.png/.jpg</code> files.
                   </p>
@@ -1061,40 +1616,16 @@ export default function TheatreEditor({ fileId }) {
                 {imageFiles.map(f => {
                   const url = `/api/projects/${projectId}/files/${encodeURIComponent(f.name)}/raw`;
                   return (
-                    <button
-                      key={f.name}
-                      onClick={() => pickImage(url)}
-                      style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 6, padding: 6, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 100 }}
-                      title={f.name}
-                    >
-                      <img
-                        src={url}
-                        alt={f.name}
-                        style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 4, background: '#1e293b' }}
-                        loading="lazy"
-                      />
-                      <span style={{ fontSize: 10, color: 'var(--color-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 88 }}>
-                        {f.name}
-                      </span>
+                    <button key={f.name} className="theatre-image-tile" onClick={() => pickImage(url)} title={f.name}>
+                      <img src={url} alt={f.name} loading="lazy" />
+                      <span>{f.name}</span>
                     </button>
                   );
                 })}
                 {assetItems.map(asset => (
-                  <button
-                    key={asset.name}
-                    onClick={() => pickImage(asset.url)}
-                    style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 6, padding: 6, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 100 }}
-                    title={asset.displayName || asset.name}
-                  >
-                    <img
-                      src={asset.url}
-                      alt={asset.displayName || asset.name}
-                      style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 4, background: '#1e293b' }}
-                      loading="lazy"
-                    />
-                    <span style={{ fontSize: 10, color: 'var(--color-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 88 }}>
-                      {asset.displayName || asset.name}
-                    </span>
+                  <button key={asset.name} className="theatre-image-tile" onClick={() => pickImage(asset.url)} title={asset.displayName || asset.name}>
+                    <img src={asset.url} alt={asset.displayName || asset.name} loading="lazy" />
+                    <span>{asset.displayName || asset.name}</span>
                   </button>
                 ))}
               </div>
