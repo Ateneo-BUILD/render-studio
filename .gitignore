@@ -27,3 +27,4 @@ media/
 # Misc
 .vscode/
 .idea/
+__pycache__/
