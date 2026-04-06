@@ -5850,9 +5850,9 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 .theatre-toolbar-right { display: flex; align-items: center; gap: 6px; }
 
 .editor-type-badge.theatre {
-  background: rgba(168, 85, 247, 0.15);
-  color: #a855f7;
-  border-color: rgba(168, 85, 247, 0.3);
+  background: rgba(6, 182, 212, 0.15);
+  color: var(--cyan);
+  border-color: rgba(6, 182, 212, 0.3);
 }
 
 .theatre-insert-group {
@@ -5917,14 +5917,18 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 6px 8px 6px 6px;
   cursor: pointer;
   border-bottom: 1px solid rgba(255,255,255,0.03);
-  transition: background 0.12s;
+  border-left: 2px solid transparent;
+  transition: background 0.12s, border-color 0.12s;
   min-height: 32px;
 }
 .theatre-object-row:hover   { background: var(--color-hover); }
-.theatre-object-row.selected { background: rgba(168, 85, 247, 0.12); }
+.theatre-object-row.selected {
+  background: rgba(6, 182, 212, 0.12);
+  border-left-color: var(--cyan);
+}
 
 .theatre-obj-icon { color: var(--color-dim); flex-shrink: 0; }
 .theatre-obj-label {
@@ -5962,7 +5966,7 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   opacity: 0.5;
   transition: opacity 0.15s, color 0.15s;
 }
-.theatre-delete-btn:hover { opacity: 1; color: #ef4444; }
+.theatre-delete-btn:hover { opacity: 1; color: var(--color-danger); }
 
 /* Canvas column (canvas + scrubber) */
 .theatre-canvas-col {
@@ -5981,17 +5985,23 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #080e17;
+  background: var(--color-editor);
   overflow: hidden;
   padding: 24px;
+  position: relative;
 }
 
 .theatre-canvas {
   display: block;
-  cursor: crosshair;
+  cursor: default;
   border-radius: 4px;
-  box-shadow: 0 4px 32px rgba(0,0,0,0.6);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
 }
+.theatre-canvas[data-cursor="move"]   { cursor: move; }
+.theatre-canvas[data-cursor="nwse"]   { cursor: nwse-resize; }
+.theatre-canvas[data-cursor="nesw"]   { cursor: nesw-resize; }
+.theatre-canvas[data-cursor="grab"]   { cursor: grab; }
+.theatre-canvas[data-cursor="grabbing"] { cursor: grabbing; }
 
 /* Timeline scrubber */
 .theatre-timeline {
@@ -6021,10 +6031,43 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 }
 
 .theatre-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: #a855f7;
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
   cursor: pointer;
+  outline: none;
 }
+.theatre-scrubber::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
+}
+.theatre-scrubber::-moz-range-track {
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
+}
+.theatre-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--cyan);
+  border: 2px solid var(--color-bg);
+  box-shadow: 0 0 0 1px var(--cyan);
+  cursor: grab;
+  margin-top: -5px;
+}
+.theatre-scrubber::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--cyan);
+  border: 2px solid var(--color-bg);
+  box-shadow: 0 0 0 1px var(--cyan);
+  cursor: grab;
+}
+.theatre-scrubber:active::-webkit-slider-thumb { cursor: grabbing; }
+.theatre-scrubber:active::-moz-range-thumb { cursor: grabbing; }
 
 .theatre-kf-marker {
   position: absolute;
@@ -6032,7 +6075,7 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   transform: translateX(-50%) translateY(-50%) rotate(45deg);
   width: 8px;
   height: 8px;
-  background: #f59e0b;
+  background: var(--color-warn);
   pointer-events: none;
 }
 
@@ -6087,7 +6130,10 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
   outline: none;
   min-width: 0;
 }
-.theatre-prop-input:focus { border-color: #a855f7; }
+.theatre-prop-input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2);
+}
 
 .theatre-color-input {
   width: 36px;

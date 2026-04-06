@@ -24,14 +24,14 @@ function parseDoc(raw) {
     const doc = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (doc?.version) return doc;
   } catch { /* ignore */ }
-  return { version: 1, width: 960, height: 540, duration: 4, backgroundColor: '#0f172a', objects: [] };
+  return { version: 1, width: 960, height: 540, duration: 4, backgroundColor: '#ffffff', objects: [] };
 }
 
 function makeDefaults(type, count = 0, extra = {}) {
   const off = count * 30;
   if (type === 'rect')   return { x: 100+off, y: 100+off, width: 220, height: 130, rotation: 0, opacity: 1, fill: '#2563eb' };
   if (type === 'circle') return { x: 200+off, y: 140+off, width: 160, height: 160, rotation: 0, opacity: 1, fill: '#06b6d4' };
-  if (type === 'text')   return { x:  80+off, y: 200+off, width: 440, height:  80, rotation: 0, opacity: 1, fill: '#e2e8f0', fontSize: 40 };
+  if (type === 'text')   return { x:  80+off, y: 200+off, width: 440, height:  80, rotation: 0, opacity: 1, fill: '#0f172a', fontSize: 40 };
   if (type === 'image')  return { x: 100+off, y: 100+off, width: 320, height: 240, rotation: 0, opacity: 1, ...extra };
   return {};
 }
@@ -206,7 +206,7 @@ export default function TheatreEditor({ fileId }) {
     const { width, height, backgroundColor, objects } = specRef.current;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = backgroundColor || '#0f172a';
+    ctx.fillStyle = backgroundColor || '#ffffff';
     ctx.fillRect(0, 0, width, height);
 
     // IDs of objects that belong to a group (don't render independently)
@@ -329,16 +329,15 @@ export default function TheatreEditor({ fileId }) {
           }
           ctx.restore();
         }
-        // Group selection box
+        // Group selection box — solid stroke (differentiates from dashed single-select)
         if (!isExportFrame && selIds.includes(obj.id)) {
           const gb = getGroupBounds(obj, objects, t);
-          ctx.strokeStyle = 'rgba(168,85,247,0.9)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]);
-          ctx.strokeRect(gb.x - 4, gb.y - 4, gb.width + 8, gb.height + 8);
-          ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(168,85,247,0.08)';
+          ctx.fillStyle = 'rgba(6,182,212,0.08)';
           ctx.fillRect(gb.x - 4, gb.y - 4, gb.width + 8, gb.height + 8);
+          ctx.strokeStyle = 'rgba(6,182,212,0.9)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([]);
+          ctx.strokeRect(gb.x - 4, gb.y - 4, gb.width + 8, gb.height + 8);
         }
       }
     }
@@ -351,7 +350,9 @@ export default function TheatreEditor({ fileId }) {
         const s = getStateAt(o,t); const x=s.x??0,y=s.y??0,w=s.width??100,h=s.height??60;
         minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x+w);maxY=Math.max(maxY,y+h);
       }
-      ctx.strokeStyle='rgba(168,85,247,0.5)'; ctx.lineWidth=1; ctx.setLineDash([4,3]);
+      ctx.fillStyle='rgba(6,182,212,0.04)';
+      ctx.fillRect(minX-6,minY-6,maxX-minX+12,maxY-minY+12);
+      ctx.strokeStyle='rgba(6,182,212,0.5)'; ctx.lineWidth=1; ctx.setLineDash([4,3]);
       ctx.strokeRect(minX-6,minY-6,maxX-minX+12,maxY-minY+12); ctx.setLineDash([]);
     }
   }, []);
@@ -796,7 +797,7 @@ export default function TheatreEditor({ fileId }) {
             <input
               type="color"
               style={{ width: 20, height: 20, border: 'none', padding: 0, cursor: 'pointer', background: 'none' }}
-              value={spec.backgroundColor || '#0f172a'}
+              value={spec.backgroundColor || '#ffffff'}
               onChange={e => commitDoc({ ...specRef.current, backgroundColor: e.target.value })}
             />
           </label>
