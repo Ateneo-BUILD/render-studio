@@ -128,7 +128,7 @@ export default function GalleryHome() {
       {/* Charts, Diagrams, Notebooks section */}
       <div className="gallery-section">
         <div className="gallery-section-header">
-          <span className="gallery-section-label" style={{ color: '#94a3b8' }}>Charts, Diagrams & Notebooks</span>
+          <span className="gallery-section-label" style={{ color: 'var(--color-muted)' }}>Charts, Diagrams & Notebooks</span>
         </div>
         <div className="gallery-grid">
           {otherItems.map(item => (

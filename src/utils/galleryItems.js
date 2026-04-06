@@ -442,7 +442,7 @@ export const GALLERY_ITEMS = [
         { id: 'e5', type: 'legend', x: 40, y: 588, w: 280, h: 28,
           data: { style: 'gradient', title: 'GDP', colorRange: ['#bbf7d0', '#14532d'], minLabel: 'Lower', maxLabel: 'Higher', labelColor: '#374151' } },
         { id: 'e6', type: 'text', x: 640, y: 546, w: 520, h: 20,
-          data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400', color: '#94a3b8', align: 'left', fontFamily: 'DM Sans' } },
+          data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400', color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
       ],
     }, null, 2),
   },
@@ -797,7 +797,7 @@ export const GALLERY_ITEMS = [
             { type: 'Textbox', left: 360, top: 642, width: 380, text: '① Connect', fontSize: 22, fontWeight: '700', fontFamily: 'DM Sans, system-ui, sans-serif', fill: '#38bdf8', textAlign: 'center', enterAnimation: { type: 'slideUp', delay: 1.05, duration: 0.5 } },
             { type: 'Textbox', left: 360, top: 678, width: 380, text: 'Link Salesforce, HubSpot,\nor any CSV source', fontSize: 15, fontWeight: '400', fontFamily: 'DM Sans, system-ui, sans-serif', fill: '#94a3b8', textAlign: 'center', lineHeight: 1.4, enterAnimation: { type: 'slideUp', delay: 1.05, duration: 0.5 } },
             { type: 'Rect', left: 770, top: 620, width: 380, height: 120, fill: 'rgba(255,255,255,0.06)', rx: 12, ry: 12, enterAnimation: { type: 'slideUp', delay: 1.2, duration: 0.5 } },
-            { type: 'Textbox', left: 770, top: 642, width: 380, text: '② Configure', fontSize: 22, fontWeight: '700', fontFamily: 'DM Sans, system-ui, sans-serif', fill: '#a78bfa', textAlign: 'center', enterAnimation: { type: 'slideUp', delay: 1.2, duration: 0.5 } },
+            { type: 'Textbox', left: 770, top: 642, width: 380, text: '② Configure', fontSize: 22, fontWeight: '700', fontFamily: 'DM Sans, system-ui, sans-serif', fill: '#06b6d4', textAlign: 'center', enterAnimation: { type: 'slideUp', delay: 1.2, duration: 0.5 } },
             { type: 'Textbox', left: 770, top: 678, width: 380, text: 'Pick your KPIs and\nset alert thresholds', fontSize: 15, fontWeight: '400', fontFamily: 'DM Sans, system-ui, sans-serif', fill: '#94a3b8', textAlign: 'center', lineHeight: 1.4, enterAnimation: { type: 'slideUp', delay: 1.2, duration: 0.5 } },
             { type: 'Rect', left: 1180, top: 620, width: 380, height: 120, fill: 'rgba(255,255,255,0.06)', rx: 12, ry: 12, enterAnimation: { type: 'slideUp', delay: 1.35, duration: 0.5 } },
             { type: 'Textbox', left: 1180, top: 642, width: 380, text: '③ Go live', fontSize: 22, fontWeight: '700', fontFamily: 'DM Sans, system-ui, sans-serif', fill: '#4ade80', textAlign: 'center', enterAnimation: { type: 'slideUp', delay: 1.35, duration: 0.5 } },
@@ -887,7 +887,7 @@ export const GALLERY_ITEMS = [
     filename: 'bounce.theatre',
     content: JSON.stringify({
       version: 1, width: 960, height: 540, duration: 3,
-      backgroundColor: '#0f172a', projectState: {},
+      backgroundColor: '#ffffff', projectState: {},
       objects: [
         {
           id: 'ball1',
@@ -909,7 +909,7 @@ export const GALLERY_ITEMS = [
     filename: 'title-card.theatre',
     content: JSON.stringify({
       version: 1, width: 960, height: 540, duration: 4,
-      backgroundColor: '#0f172a', projectState: {},
+      backgroundColor: '#ffffff', projectState: {},
       objects: [
         {
           id: 'bg1',

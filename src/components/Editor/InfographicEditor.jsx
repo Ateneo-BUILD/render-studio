@@ -79,10 +79,10 @@ const INFOGRAPHIC_TEMPLATES = {
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 20, w: 1120, h: 52,
         data: { content: 'ASEAN Economies by GDP', fontSize: 38, fontWeight: '700',
-                color: '#0f172a', align: 'left', fontFamily: 'system-ui' } },
+                color: '#0f172a', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e2', type: 'text', x: 40, y: 74, w: 700, h: 28,
         data: { content: 'Gross Domestic Product (USD billions), 2022', fontSize: 13, fontWeight: '400',
-                color: '#64748b', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e3', type: 'map', x: 40, y: 112, w: 600, h: 460,
         data: { map: 'asean', colorScale: 'greens', nullColor: '#e2e8f0', unit: 'USD bn',
                 values: { ID: 1319, PH: 404, VN: 409, TH: 495, MY: 399, SG: 466, MM: 65, KH: 28, LA: 15, BN: 14 },
@@ -104,7 +104,7 @@ const INFOGRAPHIC_TEMPLATES = {
                 labelColor: '#475569' } },
       { id: 'e6', type: 'text', x: 40, y: 604, w: 800, h: 22,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
-                color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
     ],
   },
 
@@ -114,10 +114,10 @@ const INFOGRAPHIC_TEMPLATES = {
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 20, w: 1120, h: 52,
         data: { content: 'Philippines: Population by Region', fontSize: 36, fontWeight: '700',
-                color: '#1c1917', align: 'left', fontFamily: 'system-ui' } },
+                color: '#1c1917', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e2', type: 'text', x: 40, y: 74, w: 700, h: 28,
         data: { content: 'Philippine Statistics Authority — 2020 Census', fontSize: 13,
-                fontWeight: '400', color: '#78716c', align: 'left', fontFamily: 'system-ui' } },
+                fontWeight: '400', color: '#78716c', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e3', type: 'map', x: 40, y: 112, w: 460, h: 440,
         data: { map: 'philippines', colorScale: 'custom', nullColor: '#e7e5e4', unit: 'people',
                 colorRange: ['#fef3c7', '#92400e'],
@@ -142,7 +142,7 @@ const INFOGRAPHIC_TEMPLATES = {
                 labelColor: '#475569' } },
       { id: 'e6', type: 'text', x: 40, y: 600, w: 800, h: 22,
         data: { content: 'Source: Philippine Statistics Authority, 2020 Census', fontSize: 11,
-                fontWeight: '400', color: '#a8a29e', align: 'left', fontFamily: 'system-ui' } },
+                fontWeight: '400', color: '#78716c', align: 'left', fontFamily: 'DM Sans' } },
     ],
   },
 
@@ -179,7 +179,7 @@ const INFOGRAPHIC_TEMPLATES = {
                 labelColor: '#475569' } },
       { id: 'e6', type: 'text', x: 40, y: 600, w: 800, h: 22,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
-                color: '#94a3b8', align: 'left', fontFamily: 'DM Sans' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
     ],
   },
 
@@ -189,10 +189,10 @@ const INFOGRAPHIC_TEMPLATES = {
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 20, w: 1120, h: 52,
         data: { content: 'Military Spending (% of GDP)', fontSize: 36, fontWeight: '700',
-                color: '#0f172a', align: 'left', fontFamily: 'system-ui' } },
+                color: '#0f172a', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e2', type: 'text', x: 40, y: 74, w: 700, h: 28,
         data: { content: 'World Bank — 2022 Estimates', fontSize: 13, fontWeight: '400',
-                color: '#64748b', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e3', type: 'map', x: 40, y: 112, w: 740, h: 430,
         data: { map: 'world', colorScale: 'reds', nullColor: '#fecdd3', unit: '% GDP',
                 values: {
@@ -216,7 +216,7 @@ const INFOGRAPHIC_TEMPLATES = {
                 labelColor: '#475569' } },
       { id: 'e6', type: 'text', x: 40, y: 596, w: 800, h: 22,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
-                color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
     ],
   },
 
@@ -226,10 +226,10 @@ const INFOGRAPHIC_TEMPLATES = {
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 20, w: 1120, h: 52,
         data: { content: 'European Union: GDP per Capita', fontSize: 36, fontWeight: '700',
-                color: '#0f172a', align: 'left', fontFamily: 'system-ui' } },
+                color: '#0f172a', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e2', type: 'text', x: 40, y: 74, w: 700, h: 28,
         data: { content: 'GDP per capita, USD — World Bank 2022', fontSize: 13, fontWeight: '400',
-                color: '#64748b', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e3', type: 'map', x: 40, y: 112, w: 620, h: 460,
         data: { map: 'europe', colorScale: 'blues', nullColor: '#bfdbfe', unit: 'USD',
                 values: {
@@ -255,7 +255,7 @@ const INFOGRAPHIC_TEMPLATES = {
                 labelColor: '#475569' } },
       { id: 'e6', type: 'text', x: 40, y: 606, w: 800, h: 22,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
-                color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
     ],
   },
 };

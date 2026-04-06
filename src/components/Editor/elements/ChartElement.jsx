@@ -38,9 +38,9 @@ export default function ChartElement({ data, w, h }) {
       svg.append('text')
         .attr('x', W / 2).attr('y', 16)
         .attr('text-anchor', 'middle')
-        .attr('fill', data.titleColor || '#f1f5f9')
+        .attr('fill', data.titleColor || '#0f172a')
         .attr('font-size', 12).attr('font-weight', 700)
-        .attr('font-family', 'system-ui')
+        .attr('font-family', '"DM Sans", system-ui, sans-serif')
         .text(data.title);
     }
 
@@ -74,9 +74,9 @@ export default function ChartElement({ data, w, h }) {
       .attr('class', 'val-label')
       .attr('x', d => xScale(d.value) + 4)
       .attr('y', d => yScale(d.label) + yScale.bandwidth() / 2 + 4)
-      .attr('fill', data.labelColor || '#94a3b8')
+      .attr('fill', data.labelColor || '#475569')
       .attr('font-size', 10)
-      .attr('font-family', 'system-ui')
+      .attr('font-family', '"DM Sans", system-ui, sans-serif')
       .text(d => typeof d.value === 'number' ? d.value.toLocaleString() : d.value);
 
     // Row labels (left side)
@@ -87,9 +87,9 @@ export default function ChartElement({ data, w, h }) {
       .attr('x', -4)
       .attr('y', d => yScale(d.label) + yScale.bandwidth() / 2 + 4)
       .attr('text-anchor', 'end')
-      .attr('fill', data.labelColor || '#94a3b8')
+      .attr('fill', data.labelColor || '#475569')
       .attr('font-size', 10)
-      .attr('font-family', 'system-ui')
+      .attr('font-family', '"DM Sans", system-ui, sans-serif')
       .text(d => d.label);
 
     // Shift bars/values to make room for row labels
