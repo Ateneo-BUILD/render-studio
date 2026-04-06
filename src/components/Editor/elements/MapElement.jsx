@@ -105,8 +105,9 @@ export default function MapElement({ data, w, h }) {
   if (error) {
     return (
       <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', color: '#ef4444', fontSize: 12, background: '#1e1e2e',
-                    borderRadius: 4 }}>
+                    justifyContent: 'center', color: '#b91c1c', fontSize: 12,
+                    background: 'rgba(248, 113, 113, 0.08)',
+                    border: '1px dashed rgba(248, 113, 113, 0.4)', borderRadius: 4 }}>
         Map error: {error}
       </div>
     );

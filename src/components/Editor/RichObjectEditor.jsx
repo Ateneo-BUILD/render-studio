@@ -111,7 +111,7 @@ export default function RichObjectEditor({
           // Canvas-based chart (sim types) → html2canvas
           const { default: h2c } = await import('html2canvas');
           const canvas = await h2c(el, {
-            scale: 2, backgroundColor: '#0f172a', logging: false,
+            scale: 2, backgroundColor: '#ffffff', logging: false,
             allowTaint: true, useCORS: true,
           });
           onApply(src, canvas.toDataURL('image/png'));

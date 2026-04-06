@@ -26,7 +26,7 @@ function parseDoc(raw) {
     if (d?.version && Array.isArray(d?.elements)) return d;
   } catch {}
   return { version: 1, title: 'Untitled', width: 1200, height: 630,
-           background: '#0f172a', elements: [] };
+           background: '#ffffff', elements: [] };
 }
 
 // Default data for new elements
@@ -47,8 +47,8 @@ const DEFAULTS = {
       chartType: 'bar', title: 'Chart Title', barColor: '#2563eb', labelColor: '#374151',
       data: [
         { label: 'A', value: 100, color: '#2563eb' },
-        { label: 'B', value: 80,  color: '#7c3aed' },
-        { label: 'C', value: 60,  color: '#16a34a' },
+        { label: 'B', value: 80,  color: '#06b6d4' },
+        { label: 'C', value: 60,  color: '#0ea5e9' },
       ],
     },
   }),
@@ -57,7 +57,7 @@ const DEFAULTS = {
     x, y, w: 600, h: 56,
     data: {
       content: 'Title', fontSize: 36, fontWeight: '700',
-      color: '#0f172a', align: 'left', fontFamily: 'system-ui',
+      color: '#0f172a', align: 'left', fontFamily: 'DM Sans',
     },
   }),
   legend: (x, y) => ({
@@ -152,12 +152,12 @@ const INFOGRAPHIC_TEMPLATES = {
     elements: [
       { id: 'e1', type: 'text', x: 40, y: 20, w: 1120, h: 52,
         data: { content: 'Asia: Population Density (per km²)', fontSize: 36, fontWeight: '700',
-                color: '#0f172a', align: 'left', fontFamily: 'system-ui' } },
+                color: '#0f172a', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e2', type: 'text', x: 40, y: 74, w: 700, h: 28,
         data: { content: 'World Bank — 2022 Estimates', fontSize: 13, fontWeight: '400',
-                color: '#64748b', align: 'left', fontFamily: 'system-ui' } },
+                color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
       { id: 'e3', type: 'map', x: 40, y: 112, w: 740, h: 440,
-        data: { map: 'asia', colorScale: 'purples', nullColor: '#e2e8f0', unit: '/km²',
+        data: { map: 'asia', colorScale: 'blues', nullColor: '#e2e8f0', unit: '/km²',
                 values: {
                   BD: 1265, SG: 7953, LK: 341, PH: 363, VN: 308, IN: 464,
                   JP: 347, KR: 527, PK: 287, ID: 148, TH: 136, CN: 148, MY: 99,
@@ -165,21 +165,21 @@ const INFOGRAPHIC_TEMPLATES = {
                 dataSource: { type: 'worldbank', indicator: 'EN.POP.DNST', year: 2022 } } },
       { id: 'e4', type: 'chart', x: 800, y: 112, w: 360, h: 380,
         data: { chartType: 'bar', title: 'Most Dense (per km²)',
-                barColor: '#7c3aed', labelColor: '#374151',
+                barColor: '#2563eb', labelColor: '#374151',
                 data: [
-                  { label: 'Singapore',   value: 7953, color: '#7c3aed' },
-                  { label: 'Bangladesh',  value: 1265, color: '#6d28d9' },
-                  { label: 'South Korea', value: 527,  color: '#5b21b6' },
-                  { label: 'India',       value: 464,  color: '#4c1d95' },
-                  { label: 'Philippines', value: 363,  color: '#a78bfa' },
+                  { label: 'Singapore',   value: 7953, color: '#2563eb' },
+                  { label: 'Bangladesh',  value: 1265, color: '#0ea5e9' },
+                  { label: 'South Korea', value: 527,  color: '#06b6d4' },
+                  { label: 'India',       value: 464,  color: '#0891b2' },
+                  { label: 'Philippines', value: 363,  color: '#22d3ee' },
                 ] } },
       { id: 'e5', type: 'legend', x: 40, y: 558, w: 360, h: 36,
         data: { style: 'gradient', title: 'Population Density (per km²)',
-                colorRange: ['#ede9fe', '#4c1d95'], minLabel: 'Sparse', maxLabel: 'Dense',
+                colorRange: ['#dbeafe', '#1e3a8a'], minLabel: 'Sparse', maxLabel: 'Dense',
                 labelColor: '#475569' } },
       { id: 'e6', type: 'text', x: 40, y: 600, w: 800, h: 22,
         data: { content: 'Source: World Bank, 2022', fontSize: 11, fontWeight: '400',
-                color: '#94a3b8', align: 'left', fontFamily: 'system-ui' } },
+                color: '#94a3b8', align: 'left', fontFamily: 'DM Sans' } },
     ],
   },
 
@@ -373,9 +373,12 @@ export default function InfographicEditor({ fileId }) {
     if (!el) return null;
     prepareCanvasForExport(el);
     const h2c = (await import('html2canvas')).default;
+    // Respect the doc's actual background color — never bake a constant.
+    // Falling back to white is the right failure mode (previous behavior was
+    // to preserve a dark default that shipped to LinkedIn as a black block).
     const canvas = await h2c(el, {
       scale: 2,
-      backgroundColor: null,   // preserve element's own dark background
+      backgroundColor: doc?.background || '#ffffff',
       useCORS: true,
       logging: false,
     });

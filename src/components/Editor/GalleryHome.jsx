@@ -110,7 +110,7 @@ export default function GalleryHome() {
       {/* Animated Slides section */}
       <div className="gallery-section">
         <div className="gallery-section-header">
-          <span className="gallery-section-label" style={{ color: '#a78bfa' }}>Animated Slides</span>
+          <span className="gallery-section-label" style={{ color: 'var(--cyan)' }}>Animated Slides</span>
           <span className="gallery-section-hint">Click-to-reveal entrance animations · Present in browser</span>
         </div>
         <div className="gallery-grid">

@@ -432,7 +432,7 @@ export default function RevealEditor({ fileId }) {
       {/* Toolbar */}
       <div className="md-editor-toolbar">
         <span className="editor-badge">
-          <span className="badge-dot" style={{ background: '#a78bfa' }} />
+          <span className="badge-dot" style={{ background: 'var(--cyan)' }} />
           .reveal
         </span>
 

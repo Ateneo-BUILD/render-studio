@@ -2,13 +2,16 @@
  * InfographicToolbar — add element, undo/redo, export, copy.
  */
 
-import { Download, Undo2, Redo2, Trash2, Clipboard, Check, Loader } from 'lucide-react';
+import {
+  Download, Undo2, Redo2, Trash2, Clipboard, Check, Loader,
+  Map as MapIcon, BarChart2, Type as TypeIcon, Tag,
+} from 'lucide-react';
 
 const ADD_TYPES = [
-  { type: 'map',    icon: '🗺️', label: 'Map' },
-  { type: 'chart',  icon: '📊', label: 'Chart' },
-  { type: 'text',   icon: 'T',  label: 'Text' },
-  { type: 'legend', icon: '▇',  label: 'Legend' },
+  { type: 'map',    Icon: MapIcon,  label: 'Map' },
+  { type: 'chart',  Icon: BarChart2, label: 'Chart' },
+  { type: 'text',   Icon: TypeIcon,  label: 'Text' },
+  { type: 'legend', Icon: Tag,       label: 'Legend' },
 ];
 
 export default function InfographicToolbar({
@@ -36,14 +39,15 @@ export default function InfographicToolbar({
       <span className="md-toolbar-sep" />
 
       {/* Add element buttons */}
-      {ADD_TYPES.map(({ type, icon, label }) => (
+      {ADD_TYPES.map(({ type, Icon, label }) => (
         <button
           key={type}
           className="editor-template-btn"
           onClick={() => onAdd(type)}
           title={`Add ${label}`}
+          style={{ gap: 4, display: 'flex', alignItems: 'center' }}
         >
-          <span style={{ fontSize: 12 }}>{icon}</span> {label}
+          <Icon size={12} /> {label}
         </button>
       ))}
 
@@ -63,7 +67,7 @@ export default function InfographicToolbar({
           <span className="md-toolbar-sep" />
           <button className="editor-template-btn" onClick={onDelete}
                   title="Delete selected element"
-                  style={{ color: '#ef4444' }}>
+                  style={{ color: 'var(--color-danger)' }}>
             <Trash2 size={12} />
           </button>
         </>

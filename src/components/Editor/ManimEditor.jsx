@@ -277,7 +277,7 @@ export default function ManimEditor({ fileId }) {
     <div className="md-editor-wrap">
       <div className="md-editor-toolbar">
         <span className="editor-badge">
-          <span className="badge-dot" style={{ background: '#a855f7' }} />
+          <span className="badge-dot" style={{ background: 'var(--cyan)' }} />
           .manim
         </span>
 

@@ -200,10 +200,10 @@ export default function ChartVisualEditor({ spec, onChange }) {
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Field label="Label color">
-          <ColorInput value={spec.style?.labelColor || '#94a3b8'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), labelColor: v } })} />
+          <ColorInput value={spec.style?.labelColor || '#374151'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), labelColor: v } })} />
         </Field>
         <Field label="Value color">
-          <ColorInput value={spec.style?.valueColor || '#e2e8f0'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), valueColor: v } })} />
+          <ColorInput value={spec.style?.valueColor || '#0f172a'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), valueColor: v } })} />
         </Field>
         <Field label="Dim color">
           <ColorInput value={spec.style?.dimColor || '#64748b'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), dimColor: v } })} />
@@ -211,7 +211,7 @@ export default function ChartVisualEditor({ spec, onChange }) {
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Field label="Title color">
-          <ColorInput value={spec.style?.titleColor || '#e2e8f0'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), titleColor: v } })} />
+          <ColorInput value={spec.style?.titleColor || '#0f172a'} onChange={v => onChange({ ...spec, style: { ...(spec.style || {}), titleColor: v } })} />
         </Field>
       </div>
 

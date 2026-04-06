@@ -162,7 +162,7 @@ function DataSourcePanel({ el, onUpdateData }) {
         const rows = await fetchPanahon(ds.metric || 'temp');
         if (!rows.length) throw new Error('No station data returned');
         onUpdateData({ data: rows.map((r, i) => ({
-          ...r, color: ['#38bdf8','#818cf8','#34d399','#fbbf24','#f87171','#c084fc'][i % 6],
+          ...r, color: ['#2563eb','#06b6d4','#0891b2','#0ea5e9','#22c55e','#f59e0b'][i % 6],
         })) });
         setStatus(`✓ Loaded ${rows.length} weather stations (${ds.metric || 'temp'})`);
       } else if (ds.type === 'worldbank') {
