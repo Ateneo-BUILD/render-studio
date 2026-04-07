@@ -7,6 +7,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 
 const AI_SYSTEM_HINT = `You are generating a Manim Python animation script.
 The output must define a single Scene subclass. Output ONLY valid Python code — no explanations, no markdown fences.
@@ -266,24 +267,17 @@ export default function ManimEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      <div className="md-editor-toolbar">
-        <span className="editor-badge">
-          <span className="badge-dot" style={{ background: 'var(--cyan)' }} />
-          .manim
-        </span>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Template picker — auto-opens on empty file */}
+      <EditorToolbar
+        ext="manim"
+        badgeColor="var(--cyan)"
+        filename={file.name}
+        isDirty={isDirty}
+      >
         <TemplateDropdown
           templates={TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
           defaultOpen={!content?.trim()}
         />
-
-        <span className="md-toolbar-sep" />
-
-        {/* AI generate */}
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
@@ -291,14 +285,7 @@ export default function ManimEditor({ fileId }) {
         >
           ✨ AI
         </button>
-
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)' }}>{file.name}</span>
-      </div>
+      </EditorToolbar>
 
       {/* AI panel */}
       {aiOpen && (

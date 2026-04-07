@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
+import EditorToolbar from './EditorToolbar.jsx';
 
 const EMBED_URL = 'https://embed.diagrams.net/?embed=1&spin=1&libraries=1&proto=json&noSaveBtn=0&noExitBtn=1';
 
@@ -64,15 +65,15 @@ export default function DrawioEditor({ fileId }) {
     ? EMBED_URL
     : EMBED_URL + '&dark=1';
 
+  const filename = useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? '';
   return (
     <div className="drawio-editor-wrap">
-      <div className="editor-toolbar">
-        <span className="file-badge" style={{ background: '#22d3ee', color: '#0f172a' }}>.drawio</span>
-        <span className="editor-filename">
-          {useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? ''}
-        </span>
-        <span className="save-indicator">{isDirty ? '● unsaved' : '✓ saved'}</span>
-      </div>
+      <EditorToolbar
+        ext="drawio"
+        badgeColor="#22d3ee"
+        filename={filename}
+        isDirty={isDirty}
+      />
       <div className="drawio-canvas-wrap">
         <iframe
           ref={iframeRef}

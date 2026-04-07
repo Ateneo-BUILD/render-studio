@@ -6,6 +6,7 @@ import { Download, ExternalLink } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import Dialog from '../common/Dialog.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 
 export default function LottieEditor({ fileId }) {
   const openFiles     = useStore(s => s.openFiles);
@@ -60,15 +61,12 @@ export default function LottieEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      {/* Toolbar */}
-      <div className="md-editor-toolbar">
-        <span className="editor-badge">
-          <span className="badge-dot" style={{ background: '#ec4899' }} />
-          .lottie
-        </span>
-
-        <span className="md-toolbar-sep" />
-
+      <EditorToolbar
+        ext="lottie"
+        badgeColor="#ec4899"
+        filename={file.name}
+        isDirty={isDirty}
+      >
         <button
           className="editor-template-btn"
           onClick={() => { setImportUrl(''); setImportErr(null); setShowImport(true); }}
@@ -77,9 +75,6 @@ export default function LottieEditor({ fileId }) {
         >
           <Download size={12} /> From URL
         </button>
-
-        <span className="md-toolbar-sep" />
-
         <a
           className="editor-template-btn"
           href="https://lottiefiles.com/free-animations"
@@ -90,14 +85,7 @@ export default function LottieEditor({ fileId }) {
         >
           LottieFiles <ExternalLink size={11} />
         </a>
-
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>{file.name}</span>
-      </div>
+      </EditorToolbar>
 
       {/* CodeMirror */}
       <div className="md-codemirror">

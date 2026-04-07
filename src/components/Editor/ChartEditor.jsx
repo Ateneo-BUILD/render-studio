@@ -9,6 +9,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 import ReelExport from './ReelExport.jsx';
 import DataBindDialog from './DataBindDialog.jsx';
 import ChartVisualEditor from './ChartVisualEditor.jsx';
@@ -664,25 +665,43 @@ export default function ChartEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      {/* Toolbar */}
-      <div className="md-editor-toolbar">
-        <span className="editor-badge">
-          <span className="badge-dot" style={{ background: '#f59e0b' }} />
-          .chart
-        </span>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Templates dropdown — auto-opens on empty file */}
+      <EditorToolbar
+        ext="chart"
+        badgeColor="#f59e0b"
+        filename={file.name}
+        isDirty={isDirty}
+        right={
+          <>
+            <div className="chart-view-toggle">
+              <button
+                type="button"
+                className={`chart-view-btn${viewMode === 'visual' ? ' active' : ''}`}
+                onMouseDown={(e) => { e.preventDefault(); setViewMode('visual'); }}
+                title="Visual editor"
+              >Visual</button>
+              <button
+                type="button"
+                className={`chart-view-btn${viewMode === 'source' ? ' active' : ''}`}
+                onMouseDown={(e) => { e.preventDefault(); setViewMode('source'); }}
+                title="JSON source"
+              >Source</button>
+            </div>
+            <button
+              className="editor-template-btn"
+              onClick={() => setShareOpen(true)}
+              title="Share this file"
+              style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+            >
+              <Share2 size={11} /> Share
+            </button>
+          </>
+        }
+      >
         <TemplateDropdown
           templates={CHART_TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
           defaultOpen={!content?.trim() || content?.trim() === '{}'}
         />
-
-        <span className="md-toolbar-sep" />
-
-        {/* AI generate button */}
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
@@ -690,35 +709,25 @@ export default function ChartEditor({ fileId }) {
         >
           ✨ AI
         </button>
-
         {isRacingBar && (
-          <>
-            <span className="md-toolbar-sep" />
-            <button
-              className={`editor-template-btn${reelOpen ? ' active' : ''}`}
-              onClick={() => setReelOpen(v => !v)}
-              title="Export as animated reel (FB Reels, Instagram, TikTok)"
-            >
-              🎬 Reel
-            </button>
-          </>
+          <button
+            className={`editor-template-btn${reelOpen ? ' active' : ''}`}
+            onClick={() => setReelOpen(v => !v)}
+            title="Export as animated reel (FB Reels, Instagram, TikTok)"
+          >
+            🎬 Reel
+          </button>
         )}
-
         {projectBrand && (
-          <>
-            <span className="md-toolbar-sep" />
-            <button
-              className="editor-template-btn brand-apply-btn"
-              onClick={handleApplyBrand}
-              title="Apply project brand colors to this chart"
-            >
-              <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
-              Brand
-            </button>
-          </>
+          <button
+            className="editor-template-btn brand-apply-btn"
+            onClick={handleApplyBrand}
+            title="Apply project brand colors to this chart"
+          >
+            <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
+            Brand
+          </button>
         )}
-
-        <span className="md-toolbar-sep" />
         <button
           className="editor-template-btn"
           onClick={() => setBindOpen(true)}
@@ -726,37 +735,7 @@ export default function ChartEditor({ fileId }) {
         >
           ⬆ Data
         </button>
-
-        <span className="md-toolbar-sep" />
-        <div className="chart-view-toggle">
-          <button
-            type="button"
-            className={`chart-view-btn${viewMode === 'visual' ? ' active' : ''}`}
-            onMouseDown={(e) => { e.preventDefault(); setViewMode('visual'); }}
-            title="Visual editor"
-          >Visual</button>
-          <button
-            type="button"
-            className={`chart-view-btn${viewMode === 'source' ? ' active' : ''}`}
-            onMouseDown={(e) => { e.preventDefault(); setViewMode('source'); }}
-            title="JSON source"
-          >Source</button>
-        </div>
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <button
-          className="editor-template-btn"
-          onClick={() => setShareOpen(true)}
-          title="Share this file"
-          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
-        >
-          <Share2 size={11} /> Share
-        </button>
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>{file.name}</span>
-      </div>
+      </EditorToolbar>
 
       {shareOpen && <ShareDialog fileId={fileId} onClose={() => setShareOpen(false)} />}
 

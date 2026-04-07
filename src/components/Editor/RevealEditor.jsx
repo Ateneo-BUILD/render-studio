@@ -18,6 +18,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 
 // ── Slide templates ───────────────────────────────────────────────────────────
 
@@ -419,25 +420,25 @@ export default function RevealEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      {/* Toolbar */}
-      <div className="md-editor-toolbar">
-        <span className="editor-badge">
-          <span className="badge-dot" style={{ background: 'var(--cyan)' }} />
-          .reveal
-        </span>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Templates dropdown — auto-opens on empty file */}
+      <EditorToolbar
+        ext="reveal"
+        badgeColor="var(--cyan)"
+        filename={file.name}
+        isDirty={isDirty}
+        right={
+          slideCount > 0 ? (
+            <span style={{ fontSize: 11, color: 'var(--color-dim)', fontFamily: 'var(--font-mono)' }}>
+              {hCount} slide{hCount !== 1 ? 's' : ''}
+              {slideCount > hCount ? ` · ${slideCount} total` : ''}
+            </span>
+          ) : null
+        }
+      >
         <TemplateDropdown
           templates={REVEAL_TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
           defaultOpen={!content?.trim()}
         />
-
-        <span className="md-toolbar-sep" />
-
-        {/* AI generate */}
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
@@ -445,24 +446,7 @@ export default function RevealEditor({ fileId }) {
         >
           ✨ AI
         </button>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Slide count */}
-        {slideCount > 0 && (
-          <span style={{ fontSize: '11px', color: 'var(--color-dim)', fontFamily: 'var(--font-mono)' }}>
-            {hCount} slide{hCount !== 1 ? 's' : ''}
-            {slideCount > hCount ? ` · ${slideCount} total` : ''}
-          </span>
-        )}
-
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)' }}>{file.name}</span>
-      </div>
+      </EditorToolbar>
 
       {/* AI panel */}
       {aiOpen && (

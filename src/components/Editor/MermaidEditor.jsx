@@ -8,6 +8,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 
 const AI_SYSTEM_HINT = `You are generating a Mermaid diagram.
 Output ONLY valid Mermaid syntax. Do NOT wrap it in markdown code fences. Do NOT add any explanation.
@@ -223,23 +224,27 @@ export default function MermaidEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      {/* Toolbar */}
-      <div className="md-editor-toolbar">
-        <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-dim)', fontFamily: 'var(--font-mono)' }}>
-          .{ext}
-        </span>
-        <span className="md-toolbar-sep" />
-
-        {/* Template picker — auto-opens on empty file */}
+      <EditorToolbar
+        ext={ext}
+        badgeColor="#3b82f6"
+        filename={file?.name}
+        isDirty={isDirty}
+        right={
+          <button
+            className="editor-template-btn"
+            onClick={() => setShareOpen(true)}
+            title="Share this file"
+            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+          >
+            <Share2 size={11} /> Share
+          </button>
+        }
+      >
         <TemplateDropdown
           templates={TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
           defaultOpen={!content?.trim()}
         />
-
-        <span className="md-toolbar-sep" />
-
-        {/* AI generate */}
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
@@ -247,36 +252,17 @@ export default function MermaidEditor({ fileId }) {
         >
           ✨ AI
         </button>
-
         {projectBrand && (
-          <>
-            <span className="md-toolbar-sep" />
-            <button
-              className="editor-template-btn brand-apply-btn"
-              onClick={handleApplyBrand}
-              title="Apply project brand theme to this diagram"
-            >
-              <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
-              Brand
-            </button>
-          </>
+          <button
+            className="editor-template-btn brand-apply-btn"
+            onClick={handleApplyBrand}
+            title="Apply project brand theme to this diagram"
+          >
+            <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
+            Brand
+          </button>
         )}
-
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <button
-          className="editor-template-btn"
-          onClick={() => setShareOpen(true)}
-          title="Share this file"
-          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
-        >
-          <Share2 size={11} /> Share
-        </button>
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>{file?.name}</span>
-      </div>
+      </EditorToolbar>
 
       {shareOpen && <ShareDialog fileId={fileId} onClose={() => setShareOpen(false)} />}
 

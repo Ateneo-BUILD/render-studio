@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback, Suspense, lazy, useState } from 'react'
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 
 const AI_SYSTEM_HINT = `You are generating Mermaid diagram syntax to be converted into an Excalidraw drawing.
 Output ONLY valid Mermaid syntax — no code fences, no markdown, no explanation.
@@ -286,16 +287,40 @@ export default function ExcalidrawEditor({ fileId }) {
     }
   };
 
+  const filename = useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? '';
   return (
     <div className="excalidraw-editor-wrap">
-      {/* Toolbar */}
-      <div className="editor-toolbar">
-        <span className="file-badge" style={{ background: '#fb923c' }}>.excalidraw</span>
-        <span className="editor-filename">
-          {useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? ''}
-        </span>
-
-        {/* AI generate button */}
+      <EditorToolbar
+        ext="excalidraw"
+        badgeColor="#fb923c"
+        filename={filename}
+        isDirty={isDirty}
+        right={
+          <div className="excalidraw-export-group">
+            <span className="excalidraw-export-label">Export:</span>
+            <button className="excalidraw-export-btn"
+                    onClick={() => handleExport('svg')} disabled={!!exporting}
+                    title="Export as static SVG">
+              {exporting === 'svg' ? '…' : 'SVG'}
+            </button>
+            <button className="excalidraw-export-btn"
+                    onClick={() => handleExport('png')} disabled={!!exporting}
+                    title="Export as PNG">
+              {exporting === 'png' ? '…' : 'PNG'}
+            </button>
+            <button className="excalidraw-export-btn excalidraw-export-btn--special"
+                    onClick={() => handleExport('asvg')} disabled={!!exporting}
+                    title="Export as animated SVG (stroke-draw animation)">
+              {exporting === 'asvg' ? '…' : 'Animated SVG'}
+            </button>
+            <button className="excalidraw-export-btn excalidraw-export-btn--special"
+                    onClick={() => handleExport('gif')} disabled={!!exporting}
+                    title="Export as animated GIF (progressive draw)">
+              {exporting === 'gif' ? 'Encoding…' : 'GIF'}
+            </button>
+          </div>
+        }
+      >
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(o => !o)}
@@ -303,46 +328,7 @@ export default function ExcalidrawEditor({ fileId }) {
         >
           ✦ Generate
         </button>
-
-        {/* Export buttons */}
-        <div className="excalidraw-export-group">
-          <span className="excalidraw-export-label">Export:</span>
-          <button
-            className="excalidraw-export-btn"
-            onClick={() => handleExport('svg')}
-            disabled={!!exporting}
-            title="Export as static SVG"
-          >
-            {exporting === 'svg' ? '…' : 'SVG'}
-          </button>
-          <button
-            className="excalidraw-export-btn"
-            onClick={() => handleExport('png')}
-            disabled={!!exporting}
-            title="Export as PNG"
-          >
-            {exporting === 'png' ? '…' : 'PNG'}
-          </button>
-          <button
-            className="excalidraw-export-btn excalidraw-export-btn--special"
-            onClick={() => handleExport('asvg')}
-            disabled={!!exporting}
-            title="Export as animated SVG (stroke-draw animation)"
-          >
-            {exporting === 'asvg' ? '…' : 'Animated SVG'}
-          </button>
-          <button
-            className="excalidraw-export-btn excalidraw-export-btn--special"
-            onClick={() => handleExport('gif')}
-            disabled={!!exporting}
-            title="Export as animated GIF (progressive draw)"
-          >
-            {exporting === 'gif' ? 'Encoding…' : 'GIF'}
-          </button>
-        </div>
-
-        <span className="save-indicator">{isDirty ? '● unsaved' : '✓ saved'}</span>
-      </div>
+      </EditorToolbar>
 
       {/* AI Generate panel — floats over canvas */}
       {aiOpen && (

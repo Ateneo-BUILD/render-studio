@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { EditorView, basicSetup } from 'codemirror';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, useDebounce } from './editorTheme.js';
+import EditorToolbar from './EditorToolbar.jsx';
 
 export default function QrEditor({ fileId }) {
   const content    = useStore(s => s.openFiles.find(f => f.id === fileId)?.content ?? '');
@@ -39,15 +40,15 @@ export default function QrEditor({ fileId }) {
     // nothing — content flows through debounce; external resets handled by key
   }, []);
 
+  const filename = useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? '';
   return (
     <div className="editor-inner">
-      <div className="editor-toolbar">
-        <span className="file-badge" style={{ background: '#0ea5e9' }}>.qr</span>
-        <span className="editor-filename">
-          {useStore.getState().openFiles.find(f => f.id === fileId)?.name ?? ''}
-        </span>
-        <span className="save-indicator">{savedFlag ? '✓ saved' : '● unsaved'}</span>
-      </div>
+      <EditorToolbar
+        ext="qr"
+        badgeColor="#0ea5e9"
+        filename={filename}
+        isDirty={!savedFlag}
+      />
       <div className="cm-host" ref={editorRef} />
     </div>
   );

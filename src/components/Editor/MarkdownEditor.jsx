@@ -9,6 +9,7 @@ import useStore from '../../store/index.js';
 import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import {
   markdownKeymap,
@@ -103,14 +104,22 @@ export default function MarkdownEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      {/* Toolbar */}
-      <div className="md-editor-toolbar">
-        <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-dim)', fontFamily: 'var(--font-mono)' }}>
-          .md
-        </span>
-        <span className="md-toolbar-sep" />
-
-        {/* AI generate */}
+      <EditorToolbar
+        ext="md"
+        badgeColor="#22c55e"
+        filename={name}
+        isDirty={isDirty}
+        right={
+          <button
+            className="editor-template-btn"
+            onClick={() => setShareOpen(true)}
+            title="Share this file"
+            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+          >
+            <Share2 size={11} /> Share
+          </button>
+        }
+      >
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
@@ -118,24 +127,17 @@ export default function MarkdownEditor({ fileId }) {
         >
           ✨ AI
         </button>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Insert Infographic */}
         <button
           className={`editor-template-btn${igPickerOpen ? ' active' : ''}`}
           onClick={() => setIgPickerOpen(v => !v)}
           title="Insert infographic block"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
         >
-          <Layers size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-          Infographic
+          <Layers size={12} /> Infographic
         </button>
-
-        <span className="md-toolbar-sep" />
         <div className="md-toolbar-group" aria-label="Markdown formatting">
           {markdownToolbarActions.map((action) => {
             const shortcut = toolbarShortcuts[action.id];
-
             return (
               <button
                 key={action.id}
@@ -149,24 +151,7 @@ export default function MarkdownEditor({ fileId }) {
             );
           })}
         </div>
-
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <button
-          className="editor-template-btn"
-          onClick={() => setShareOpen(true)}
-          title="Share this file"
-          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
-        >
-          <Share2 size={11} /> Share
-        </button>
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>
-          {name}
-        </span>
-      </div>
+      </EditorToolbar>
 
       {shareOpen && (
         <ShareDialog fileId={fileId} onClose={() => setShareOpen(false)} />

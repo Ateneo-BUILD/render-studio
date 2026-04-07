@@ -9,6 +9,7 @@ import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
 import TemplateDropdown from './TemplateDropdown.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 import DataBindDialog from './DataBindDialog.jsx';
 
 // ── Timeline templates ────────────────────────────────────────────────────────
@@ -156,38 +157,35 @@ export default function TimelineEditor({ fileId }) {
 
   return (
     <div className="md-editor-wrap">
-      {/* Toolbar */}
-      <div className="md-editor-toolbar">
-        <span className="editor-badge">
-          <span className="badge-dot" style={{ background: '#06b6d4' }} />
-          .timeline
-        </span>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Add event button */}
+      <EditorToolbar
+        ext="timeline"
+        badgeColor="#06b6d4"
+        filename={file.name}
+        isDirty={isDirty}
+        right={
+          <button
+            className="editor-template-btn"
+            onClick={() => setShareOpen(true)}
+            title="Share this file"
+            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+          >
+            <Share2 size={11} /> Share
+          </button>
+        }
+      >
         <button
           className="editor-template-btn"
           onClick={handleAddEvent}
           title="Append a new event to the JSON array"
-          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 4 }}
         >
-          <Plus size={11} />
-          Add event
+          <Plus size={11} /> Add event
         </button>
-
-        <span className="md-toolbar-sep" />
-
-        {/* Templates dropdown — auto-opens on empty file */}
         <TemplateDropdown
           templates={TIMELINE_TEMPLATES}
           onApply={(content) => { updateContent(fileId, content); saveFile(fileId); }}
           defaultOpen={!content?.trim() || content?.trim() === '[]'}
         />
-
-        <span className="md-toolbar-sep" />
-
-        {/* AI generate button */}
         <button
           className={`editor-template-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
@@ -195,8 +193,6 @@ export default function TimelineEditor({ fileId }) {
         >
           ✨ AI
         </button>
-
-        <span className="md-toolbar-sep" />
         <button
           className="editor-template-btn"
           onClick={() => setBindOpen(true)}
@@ -204,22 +200,7 @@ export default function TimelineEditor({ fileId }) {
         >
           ⬆ Data
         </button>
-
-        <span className="md-toolbar-sep" />
-        <span className={`md-save-indicator${isDirty ? ' dirty' : ''}`}>
-          {isDirty ? '● unsaved' : '✓ saved'}
-        </span>
-        <span className="md-toolbar-spacer" />
-        <button
-          className="editor-template-btn"
-          onClick={() => setShareOpen(true)}
-          title="Share this file"
-          style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
-        >
-          <Share2 size={11} /> Share
-        </button>
-        <span style={{ fontSize: '11px', color: 'var(--color-dim)', marginLeft: 6 }}>{file.name}</span>
-      </div>
+      </EditorToolbar>
 
       {shareOpen && <ShareDialog fileId={fileId} onClose={() => setShareOpen(false)} />}
 
