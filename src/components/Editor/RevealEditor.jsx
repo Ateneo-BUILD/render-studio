@@ -13,6 +13,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { dracula } from '@uiw/codemirror-theme-dracula';
+import { Sparkles } from 'lucide-react';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
@@ -440,11 +441,11 @@ export default function RevealEditor({ fileId }) {
           defaultOpen={!content?.trim()}
         />
         <button
-          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
           title="Generate presentation with AI (Gemini)"
         >
-          ✨ AI
+          <Sparkles size={14} />
         </button>
       </EditorToolbar>
 

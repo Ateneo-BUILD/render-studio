@@ -1160,12 +1160,12 @@ export default function TheatreEditor({ fileId }) {
           </button>
         </div>
         <div className="theatre-insert-group">
-          <button className="theatre-insert-btn" onClick={() => addObject('rect')}     title="Rectangle"><Square       size={13}/> Rect</button>
-          <button className="theatre-insert-btn" onClick={() => addObject('circle')}   title="Circle / ellipse"><Circle       size={13}/> Circle</button>
-          <button className="theatre-insert-btn" onClick={() => addObject('triangle')} title="Triangle"><TriangleIcon size={13}/> Tri</button>
-          <button className="theatre-insert-btn" onClick={() => addObject('line')}     title="Line"><Minus        size={13}/> Line</button>
-          <button className="theatre-insert-btn" onClick={() => addObject('text')}     title="Text"><Type         size={13}/> Text</button>
-          <button className="theatre-insert-btn" onClick={promptImage}                  title="Image from project"><ImageIcon size={13}/> Image</button>
+          <button className="theatre-insert-btn icon-only" onClick={() => addObject('rect')}     title="Rectangle"><Square       size={14}/></button>
+          <button className="theatre-insert-btn icon-only" onClick={() => addObject('circle')}   title="Circle / ellipse"><Circle       size={14}/></button>
+          <button className="theatre-insert-btn icon-only" onClick={() => addObject('triangle')} title="Triangle"><TriangleIcon size={14}/></button>
+          <button className="theatre-insert-btn icon-only" onClick={() => addObject('line')}     title="Line"><Minus        size={14}/></button>
+          <button className="theatre-insert-btn icon-only" onClick={() => addObject('text')}     title="Text"><Type         size={14}/></button>
+          <button className="theatre-insert-btn icon-only" onClick={promptImage}                  title="Image from project"><ImageIcon size={14}/></button>
         </div>
         <div className="theatre-toolbar-right">
           <label className="theatre-swatch-wrap" title="Canvas background">
@@ -1182,21 +1182,21 @@ export default function TheatreEditor({ fileId }) {
           <button className="theatre-insert-btn" onClick={() => { setCurrentTime(0); timeRef.current = 0; setIsPlaying(false); }} title="Rewind to start">
             <SkipBack size={13}/>
           </button>
-          <button className="theatre-insert-btn" onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'}>
-            {isPlaying ? <Pause size={13}/> : <Play size={13}/>}
-            {isPlaying ? 'Pause' : 'Play'}
+          <button className="theatre-insert-btn icon-only" onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'}>
+            {isPlaying ? <Pause size={14}/> : <Play size={14}/>}
           </button>
           {selectedId && (
-            <button className="theatre-insert-btn" onClick={() => writeKeyframe(selectedId, {})} title="Record keyframe at current time">
-              <Diamond size={13}/> Key
+            <button className="theatre-insert-btn icon-only" onClick={() => writeKeyframe(selectedId, {})} title="Record keyframe at current time">
+              <Diamond size={14}/>
             </button>
           )}
           <span className="slides-toolbar-sep" />
-          <button className="theatre-insert-btn" onClick={() => { saveFile(fileId); setIsDirty(false); }} title="Save (⌘S)">
-            <Save size={13}/> Save
+          <button className="theatre-insert-btn icon-only" onClick={() => { saveFile(fileId); setIsDirty(false); }} title="Save (⌘S)">
+            <Save size={14}/>
           </button>
           <span className="slides-toolbar-sep" />
-          <button className="theatre-insert-btn" onClick={exportWebM} disabled={!!exportStatus} title="Export as WebM (plays in all browsers + VLC)">
+          {/* Export buttons keep labels — distinct formats matter at a glance */}
+          <button className="theatre-insert-btn" onClick={exportWebM} disabled={!!exportStatus} title="Export as WebM video (plays in all browsers + VLC)">
             <Download size={13}/> WebM
           </button>
           <button className="theatre-insert-btn" onClick={exportGIF}  disabled={!!exportStatus} title="Export as animated GIF">
@@ -1205,11 +1205,11 @@ export default function TheatreEditor({ fileId }) {
           {exportStatus && <span className="theatre-export-status">{exportStatus}</span>}
           <span className="slides-toolbar-sep" />
           <button
-            className="theatre-insert-btn"
+            className="theatre-insert-btn icon-only"
             onClick={() => setShowShortcuts(v => !v)}
             title="Keyboard shortcuts"
           >
-            <HelpCircle size={13}/>
+            <HelpCircle size={14}/>
           </button>
         </div>
       </div>

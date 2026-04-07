@@ -21,13 +21,13 @@ export default function InfographicToolbar({
 }) {
   const busy = exporting === 'exporting' || exporting === 'copying';
 
-  const exportLabel = exporting === 'exporting' ? 'Saving…'
-                    : exporting === 'done'       ? '✓ Saved'
-                    : 'PNG';
+  const exportTip = exporting === 'exporting' ? 'Exporting…'
+                  : exporting === 'done'      ? 'Saved!'
+                  : 'Download as PNG';
 
-  const copyLabel   = exporting === 'copying'    ? 'Copying…'
-                    : exporting === 'copied'     ? '✓ Copied!'
-                    : 'Copy';
+  const copyTip   = exporting === 'copying'   ? 'Copying…'
+                  : exporting === 'copied'    ? 'Copied!'
+                  : 'Copy image to clipboard';
 
   return (
     <div className="ig-toolbar">
@@ -42,33 +42,32 @@ export default function InfographicToolbar({
       {ADD_TYPES.map(({ type, Icon, label }) => (
         <button
           key={type}
-          className="editor-template-btn"
+          className="editor-icon-btn"
           onClick={() => onAdd(type)}
           title={`Add ${label}`}
-          style={{ gap: 4, display: 'flex', alignItems: 'center' }}
         >
-          <Icon size={12} /> {label}
+          <Icon size={14} />
         </button>
       ))}
 
       <span className="md-toolbar-sep" />
 
       {/* Undo / Redo */}
-      <button className="editor-template-btn" onClick={onUndo} disabled={!canUndo} title="Undo">
-        <Undo2 size={12} />
+      <button className="editor-icon-btn" onClick={onUndo} disabled={!canUndo} title="Undo (⌘Z)">
+        <Undo2 size={14} />
       </button>
-      <button className="editor-template-btn" onClick={onRedo} disabled={!canRedo} title="Redo">
-        <Redo2 size={12} />
+      <button className="editor-icon-btn" onClick={onRedo} disabled={!canRedo} title="Redo (⌘⇧Z)">
+        <Redo2 size={14} />
       </button>
 
       {/* Delete selected */}
       {selectedId && (
         <>
           <span className="md-toolbar-sep" />
-          <button className="editor-template-btn" onClick={onDelete}
+          <button className="editor-icon-btn" onClick={onDelete}
                   title="Delete selected element"
                   style={{ color: 'var(--color-danger)' }}>
-            <Trash2 size={12} />
+            <Trash2 size={14} />
           </button>
         </>
       )}
@@ -89,34 +88,30 @@ export default function InfographicToolbar({
 
       {/* Copy image to clipboard */}
       <button
-        className={`editor-template-btn${exporting === 'copied' ? ' active' : ''}`}
+        className={`editor-icon-btn${exporting === 'copied' ? ' active' : ''}`}
         onClick={onCopy}
         disabled={busy}
-        title="Copy image to clipboard (paste into LinkedIn / Facebook)"
-        style={{ gap: 4, display: 'flex', alignItems: 'center' }}
+        title={copyTip}
       >
         {exporting === 'copying'
-          ? <Loader size={11} style={{ animation: 'spin 1s linear infinite' }} />
+          ? <Loader size={14} style={{ animation: 'spin 1s linear infinite' }} />
           : exporting === 'copied'
-          ? <Check size={11} />
-          : <Clipboard size={11} />}
-        {copyLabel}
+          ? <Check size={14} />
+          : <Clipboard size={14} />}
       </button>
 
       {/* Export / download PNG */}
       <button
-        className={`editor-template-btn${exporting === 'done' ? ' active' : ''}`}
+        className={`editor-icon-btn${exporting === 'done' ? ' active' : ''}`}
         onClick={onExport}
         disabled={busy}
-        title="Download PNG file"
-        style={{ gap: 4, display: 'flex', alignItems: 'center' }}
+        title={exportTip}
       >
         {exporting === 'exporting'
-          ? <Loader size={11} style={{ animation: 'spin 1s linear infinite' }} />
+          ? <Loader size={14} style={{ animation: 'spin 1s linear infinite' }} />
           : exporting === 'done'
-          ? <Check size={11} />
-          : <Download size={11} />}
-        {exportLabel}
+          ? <Check size={14} />
+          : <Download size={14} />}
       </button>
     </div>
   );

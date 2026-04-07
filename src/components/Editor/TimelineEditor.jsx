@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
 import { dracula } from '@uiw/codemirror-theme-dracula';
-import { Plus, Share2 } from 'lucide-react';
+import { Plus, Share2, Sparkles, Upload } from 'lucide-react';
 import ShareDialog from '../Share/ShareDialog.jsx';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
@@ -164,22 +164,20 @@ export default function TimelineEditor({ fileId }) {
         isDirty={isDirty}
         right={
           <button
-            className="editor-template-btn"
+            className="editor-icon-btn"
             onClick={() => setShareOpen(true)}
             title="Share this file"
-            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
           >
-            <Share2 size={11} /> Share
+            <Share2 size={14} />
           </button>
         }
       >
         <button
-          className="editor-template-btn"
+          className="editor-icon-btn"
           onClick={handleAddEvent}
           title="Append a new event to the JSON array"
-          style={{ display: 'flex', alignItems: 'center', gap: 4 }}
         >
-          <Plus size={11} /> Add event
+          <Plus size={14} />
         </button>
         <TemplateDropdown
           templates={TIMELINE_TEMPLATES}
@@ -187,18 +185,18 @@ export default function TimelineEditor({ fileId }) {
           defaultOpen={!content?.trim() || content?.trim() === '[]'}
         />
         <button
-          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
           title="Generate timeline with AI (Gemini)"
         >
-          ✨ AI
+          <Sparkles size={14} />
         </button>
         <button
-          className="editor-template-btn"
+          className="editor-icon-btn"
           onClick={() => setBindOpen(true)}
           title="Import data from a CSV datasource"
         >
-          ⬆ Data
+          <Upload size={14} />
         </button>
       </EditorToolbar>
 

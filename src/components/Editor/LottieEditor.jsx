@@ -68,22 +68,21 @@ export default function LottieEditor({ fileId }) {
         isDirty={isDirty}
       >
         <button
-          className="editor-template-btn"
+          className="editor-icon-btn"
           onClick={() => { setImportUrl(''); setImportErr(null); setShowImport(true); }}
-          title="Fetch Lottie JSON from a URL"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          title="Import Lottie JSON from URL"
         >
-          <Download size={12} /> From URL
+          <Download size={14} />
         </button>
         <a
-          className="editor-template-btn"
+          className="editor-icon-btn"
           href="https://lottiefiles.com/free-animations"
           target="_blank"
           rel="noreferrer"
-          title="Browse free Lottie animations"
-          style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          title="Browse LottieFiles ↗"
+          style={{ textDecoration: 'none' }}
         >
-          LottieFiles <ExternalLink size={11} />
+          <ExternalLink size={14} />
         </a>
       </EditorToolbar>
 

@@ -1497,6 +1497,42 @@ body {
   flex: 0 1 auto;
   min-width: 0;
 }
+
+/* Icon-only toolbar button — square hit area, centered icon, tooltip
+ * via title attr. Keeps reach inside the 36px toolbar without forcing
+ * each editor to inline-style its own .editor-template-btn variants. */
+.editor-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  flex-shrink: 0;
+}
+.editor-icon-btn:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+.editor-icon-btn.active {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.editor-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.editor-icon-btn:disabled:hover {
+  background: transparent;
+  color: var(--color-muted);
+}
 .file-badge {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -5903,6 +5939,14 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 }
 .theatre-insert-btn:hover { background: var(--color-hover); color: var(--color-text); }
 .theatre-insert-btn.active { border-color: var(--cyan); color: var(--cyan); }
+.theatre-insert-btn.icon-only {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .theatre-editor-body {
   display: flex;

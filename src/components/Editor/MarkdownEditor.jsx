@@ -4,7 +4,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { dracula } from '@uiw/codemirror-theme-dracula';
 import { shallow } from 'zustand/shallow';
-import { Layers, Share2 } from 'lucide-react';
+import { Layers, Share2, Sparkles } from 'lucide-react';
 import useStore from '../../store/index.js';
 import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
@@ -111,29 +111,27 @@ export default function MarkdownEditor({ fileId }) {
         isDirty={isDirty}
         right={
           <button
-            className="editor-template-btn"
+            className="editor-icon-btn"
             onClick={() => setShareOpen(true)}
             title="Share this file"
-            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
           >
-            <Share2 size={11} /> Share
+            <Share2 size={14} />
           </button>
         }
       >
         <button
-          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
           title="Generate Markdown with AI (Gemini)"
         >
-          ✨ AI
+          <Sparkles size={14} />
         </button>
         <button
-          className={`editor-template-btn${igPickerOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${igPickerOpen ? ' active' : ''}`}
           onClick={() => setIgPickerOpen(v => !v)}
           title="Insert infographic block"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
         >
-          <Layers size={12} /> Infographic
+          <Layers size={14} />
         </button>
         <div className="md-toolbar-group" aria-label="Markdown formatting">
           {markdownToolbarActions.map((action) => {

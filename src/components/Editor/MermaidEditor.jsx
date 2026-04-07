@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { dracula } from '@uiw/codemirror-theme-dracula';
-import { Share2 } from 'lucide-react';
+import { Share2, Sparkles, Palette } from 'lucide-react';
 import useStore from '../../store/index.js';
 import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
@@ -231,12 +231,11 @@ export default function MermaidEditor({ fileId }) {
         isDirty={isDirty}
         right={
           <button
-            className="editor-template-btn"
+            className="editor-icon-btn"
             onClick={() => setShareOpen(true)}
             title="Share this file"
-            style={{ display: 'flex', alignItems: 'center', gap: 4 }}
           >
-            <Share2 size={11} /> Share
+            <Share2 size={14} />
           </button>
         }
       >
@@ -246,20 +245,20 @@ export default function MermaidEditor({ fileId }) {
           defaultOpen={!content?.trim()}
         />
         <button
-          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
           title="Generate Mermaid diagram with AI (Gemini)"
         >
-          ✨ AI
+          <Sparkles size={14} />
         </button>
         {projectBrand && (
           <button
-            className="editor-template-btn brand-apply-btn"
+            className="editor-icon-btn"
             onClick={handleApplyBrand}
-            title="Apply project brand theme to this diagram"
+            title={`Apply project brand theme (${projectBrand.primary})`}
+            style={{ color: projectBrand.primary, borderColor: projectBrand.primary }}
           >
-            <span className="brand-apply-dot" style={{ background: projectBrand.primary }} />
-            Brand
+            <Palette size={14} />
           </button>
         )}
       </EditorToolbar>

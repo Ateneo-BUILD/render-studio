@@ -3,6 +3,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { dracula } from '@uiw/codemirror-theme-dracula';
 import useStore from '../../store/index.js';
+import { Sparkles } from 'lucide-react';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import { useProjectAiContext } from './useProjectAiContext.js';
@@ -279,11 +280,11 @@ export default function ManimEditor({ fileId }) {
           defaultOpen={!content?.trim()}
         />
         <button
-          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(v => !v)}
           title="Generate Manim scene with AI (Gemini)"
         >
-          ✨ AI
+          <Sparkles size={14} />
         </button>
       </EditorToolbar>
 

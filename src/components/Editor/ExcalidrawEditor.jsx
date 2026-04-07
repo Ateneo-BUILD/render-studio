@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, Suspense, lazy, useState } from 'react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
+import { Sparkles } from 'lucide-react';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
 
@@ -322,11 +323,11 @@ export default function ExcalidrawEditor({ fileId }) {
         }
       >
         <button
-          className={`editor-template-btn${aiOpen ? ' active' : ''}`}
+          className={`editor-icon-btn${aiOpen ? ' active' : ''}`}
           onClick={() => setAiOpen(o => !o)}
-          title="Generate diagram with AI"
+          title="Generate diagram with AI (Gemini)"
         >
-          ✦ Generate
+          <Sparkles size={14} />
         </button>
       </EditorToolbar>
 
