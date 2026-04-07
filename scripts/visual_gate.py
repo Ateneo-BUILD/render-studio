@@ -315,6 +315,14 @@ def check_file(path: Path) -> list[Finding]:
                 # already catch the bad cases)
                 if any(k in line for k in ("color:", "fill:", "barColor", "labelColor", "stroke")):
                     continue
+                # Skip EditorToolbar badgeColor props — per-editor file-type
+                # accent colors are allowed (same exception as .file-icon.* CSS).
+                if "badgeColor=" in line:
+                    continue
+                # Skip JSON-stringified AI prompt examples (system-hint comments
+                # describing the spec format, not actual defaults).
+                if "//" in line and "default:" in line:
+                    continue
                 findings.append(Finding(
                     "MEDIUM", rel_path, lineno,
                     "raw-hex",
