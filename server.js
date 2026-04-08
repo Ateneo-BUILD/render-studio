@@ -416,6 +416,17 @@ app.get('/auth/me', (req, res) => {
 //     created_at  TIMESTAMPTZ DEFAULT NOW()
 //   );
 //
+//   -- REQUIRED: enable RLS. The server uses the service-role key which
+//   -- bypasses RLS, so all existing endpoints continue to work. Without
+//   -- this line the table is wide open to anyone with the project URL.
+//   -- (Supabase Advisor flagged this as `rls_disabled_in_public` on 2026-04-07.)
+//   ALTER TABLE public.render_studio_shares ENABLE ROW LEVEL SECURITY;
+//
+//   -- No policies are needed: the server accesses the table via the
+//   -- service-role key (sbHeaders below), which bypasses RLS by design.
+//   -- The public /rs/:shareId endpoint goes through that same path, so
+//   -- anonymous viewers reach share rows via the server, not directly.
+//
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 const SB_TABLE = 'render_studio_shares';
