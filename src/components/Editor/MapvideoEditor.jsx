@@ -461,33 +461,34 @@ export default function MapvideoEditor({ fileId }) {
 
         <button
           className="editor-template-btn"
-          title="Render live AQI map as a PNG (OSM tiles + Clarity sensors, ~5 seconds)"
-          onClick={async () => {
+          title="Render 24h animated AQI map (Clarity hourly history → animated GIF, ~20s)"
+          onClick={async (event) => {
             const btn = event.currentTarget;
             btn.disabled = true;
-            btn.textContent = '⏳ Rendering…';
+            btn.textContent = '⏳ Fetching…';
             try {
-              const r = await fetch('/api/aqi/render-png?lat=14.5995&lon=120.9842&nearby=50');
+              const r = await fetch('/api/aqi/render-gif?lat=14.5995&lon=120.9842&nearby=50');
               if (!r.ok) {
                 const err = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
                 throw new Error(err.error || `HTTP ${r.status}`);
               }
+              btn.textContent = '⏳ Rendering…';
               const blob = await r.blob();
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `aqi-metro-manila-${new Date().toISOString().slice(0,16).replace('T','-')}.png`;
+              a.download = `aqi-metro-manila-24h-${new Date().toISOString().slice(0,10)}.gif`;
               a.click();
               URL.revokeObjectURL(url);
             } catch (e) {
-              alert(`AQI PNG render failed: ${e.message}`);
+              alert(`AQI animation failed: ${e.message}`);
             } finally {
               btn.disabled = false;
-              btn.textContent = '📸 AQI PNG';
+              btn.textContent = '🎬 AQI 24h';
             }
           }}
         >
-          📸 AQI PNG
+          🎬 AQI 24h
         </button>
 
         {projectBrand && (

@@ -750,6 +750,209 @@ sys.stdout.buffer.write(buf.getvalue())
   }
 });
 
+// ── AQI animated GIF — PUBLIC, no auth ───────────────────────────────────
+// Fetches 24h hourly history for all nearby Clarity sensors, renders each
+// hour as a CARTO-tile frame, stitches into an animated GIF with PIL.
+app.get('/api/aqi/render-gif', async (req, res) => {
+  const lat     = parseFloat(req.query.lat    ?? '14.5995');
+  const lon     = parseFloat(req.query.lon    ?? '120.9842');
+  const nearby  = parseInt(req.query.nearby   ?? '50', 10);
+  const cityName = req.query.name || 'Metro Manila';
+
+  try {
+    // 1. Fetch current sensors (gives us ds_id + position for each)
+    const bmmRes  = await fetch(`https://bmm-api.jbilagan.workers.dev/aqi/nearest?lat=${lat}&lon=${lon}&nearby=${nearby}`);
+    const bmmData = await bmmRes.json();
+    if (!bmmRes.ok) return res.status(502).json({ error: bmmData?.error || 'BMM API error' });
+
+    const rawSensors = [bmmData.nearest, ...(bmmData.nearby ?? [])].filter(Boolean);
+    if (rawSensors.length === 0) return res.status(404).json({ error: 'No sensors.' });
+
+    // Deduplicate co-located sensors (keep first, ignore duplicates within 100m)
+    const seen = new Set();
+    const sensors = rawSensors.filter(s => {
+      const k = `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`;
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    });
+
+    // 2. Fetch 24h history for every sensor in parallel
+    const histories = await Promise.all(
+      sensors.map(s =>
+        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history?dsId=${s.ds_id}`)
+          .then(r => r.ok ? r.json() : [])
+          .catch(() => [])
+      )
+    );
+
+    // 3. Build timeline: { isoHour → [ {lat, lon, aqi, name} ] }
+    const timeline = new Map();
+    sensors.forEach((s, i) => {
+      const hist = Array.isArray(histories[i]) ? histories[i] : Object.values(histories[i] || {});
+      hist.forEach(entry => {
+        if (!entry?.hour || entry.aqi == null) return;
+        const h = entry.hour;
+        if (!timeline.has(h)) timeline.set(h, []);
+        timeline.get(h).push({ lat: s.lat, lon: s.lon, aqi: entry.aqi, name: s.sensor_name || '' });
+      });
+    });
+
+    if (timeline.size === 0) return res.status(404).json({ error: 'No historical data found.' });
+
+    const frames = Array.from(timeline.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([hour, pts]) => ({ hour, pts }));
+
+    // 4. Run Python GIF renderer
+    const pythonScript = `
+import sys, json, math, io, urllib.request
+from PIL import Image, ImageDraw, ImageFont
+
+frames_data = ${JSON.stringify(frames)}
+city = ${JSON.stringify(cityName)}
+
+TILE_SIZE = 256
+
+def lon_lat_to_tile(lon, lat, z):
+    n = 2 ** z
+    x = int((lon + 180) / 360 * n)
+    lat_r = math.radians(lat)
+    y = int((1 - math.log(math.tan(lat_r) + 1 / math.cos(lat_r)) / math.pi) / 2 * n)
+    return x, y
+
+def lon_lat_to_px(lon, lat, tx0, ty0, z):
+    n = 2 ** z
+    px = (lon + 180) / 360 * n * TILE_SIZE - tx0 * TILE_SIZE
+    lat_r = math.radians(lat)
+    py = (1 - math.log(math.tan(lat_r) + 1 / math.cos(lat_r)) / math.pi) / 2 * n * TILE_SIZE - ty0 * TILE_SIZE
+    return int(round(px)), int(round(py))
+
+def aqi_color(v):
+    if v <= 50:  return (0, 228, 0)
+    if v <= 100: return (255, 255, 0)
+    if v <= 150: return (255, 126, 0)
+    if v <= 200: return (255, 0,   0)
+    if v <= 300: return (143, 63, 151)
+    return (126, 0, 35)
+
+def aqi_radius(v):
+    if v <= 50:  return 9
+    if v <= 100: return 13
+    if v <= 150: return 18
+    if v <= 200: return 24
+    if v <= 300: return 30
+    return 38
+
+# Compute bounding box across ALL frames
+all_lats = [p['lat'] for f in frames_data for p in f['pts']]
+all_lons = [p['lon'] for f in frames_data for p in f['pts']]
+pad = max(max(all_lats)-min(all_lats), max(all_lons)-min(all_lons)) * 0.4 + 0.005
+
+lon_span = max(all_lons) - min(all_lons) + pad * 2
+zoom = max(10, min(14, int(math.log2(900 * 0.4 * 360 / (256 * lon_span))) + 1))
+
+tx0, ty0 = lon_lat_to_tile(min(all_lons) - pad, max(all_lats) + pad, zoom)
+tx1, ty1 = lon_lat_to_tile(max(all_lons) + pad, min(all_lats) - pad, zoom)
+tx0, tx1 = min(tx0, tx1), max(tx0, tx1)
+ty0, ty1 = min(ty0, ty1), max(ty0, ty1)
+
+iw = (tx1 - tx0 + 1) * TILE_SIZE
+ih = (ty1 - ty0 + 1) * TILE_SIZE
+
+# Download basemap tiles once
+basemap = Image.new('RGB', (iw, ih), (18, 18, 30))
+for tx in range(tx0, tx1 + 1):
+    for ty in range(ty0, ty1 + 1):
+        url = f"https://a.basemaps.cartocdn.com/dark_all/{zoom}/{tx}/{ty}.png"
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'RenderStudio-AQI/1.0'})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                tile = Image.open(io.BytesIO(r.read())).convert('RGB')
+            basemap.paste(tile, ((tx - tx0) * TILE_SIZE, (ty - ty0) * TILE_SIZE))
+        except:
+            pass
+
+try:
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 18)
+    font_sm = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
+except:
+    font = ImageFont.load_default()
+    font_sm = font
+
+# Legend (draw once, paste on each frame)
+legend = [
+    ((0, 228, 0),    '0-50 Good'),
+    ((255, 255, 0),  '51-100 Moderate'),
+    ((255, 126, 0),  '101-150 Sensitive'),
+    ((255, 0, 0),    '151-200 Unhealthy'),
+    ((143, 63, 151), '201-300 Very Unhealthy'),
+    ((126, 0, 35),   '301+  Hazardous'),
+]
+box_r, row_h, px, py = 6, 20, 10, 10
+leg_w, leg_h = 175, len(legend) * row_h + 16
+leg_img = Image.new('RGBA', (leg_w, leg_h), (0, 0, 0, 0))
+leg_draw = ImageDraw.Draw(leg_img)
+leg_draw.rectangle([0, 0, leg_w - 1, leg_h - 1], fill=(0, 0, 0, 160))
+for i, (c, label) in enumerate(legend):
+    cy = 8 + i * row_h + box_r
+    leg_draw.ellipse([8 - box_r, cy - box_r, 8 + box_r, cy + box_r], fill=(*c, 220))
+    leg_draw.text((8 + box_r + 6, cy - 8), label, fill=(240, 240, 240), font=font_sm)
+
+gif_frames = []
+for frame in frames_data:
+    img = basemap.copy().convert('RGBA')
+    draw = ImageDraw.Draw(img, 'RGBA')
+
+    for p in frame['pts']:
+        px_x, px_y = lon_lat_to_px(p['lon'], p['lat'], tx0, ty0, zoom)
+        r = aqi_radius(p['aqi'])
+        c = aqi_color(p['aqi'])
+        draw.ellipse([px_x-r*2, px_y-r*2, px_x+r*2, px_y+r*2], fill=(*c, 40))
+        draw.ellipse([px_x-r,   px_y-r,   px_x+r,   px_y+r],   fill=(*c, 210))
+
+    # Time bar
+    draw.rectangle([0, ih - 36, iw, ih], fill=(0, 0, 0, 200))
+    hour_local = frame['hour']  # ISO hour string
+    draw.text((10, ih - 28), f"{city}  {hour_local[:16].replace('T', '  ')} UTC", fill=(220, 220, 220), font=font)
+
+    # Legend overlay
+    img.paste(leg_img, (8, 8), leg_img)
+
+    gif_frames.append(img.convert('P', palette=Image.ADAPTIVE, colors=256))
+
+buf = io.BytesIO()
+gif_frames[0].save(
+    buf, format='GIF', save_all=True,
+    append_images=gif_frames[1:],
+    loop=0, duration=600, optimize=False
+)
+sys.stdout.buffer.write(buf.getvalue())
+`;
+
+    const { execFile } = await import('child_process');
+    const gifBuf = await new Promise((resolve, reject) => {
+      execFile('/opt/manim/bin/python3', ['-c', pythonScript], {
+        maxBuffer: 50 * 1024 * 1024,
+        timeout: 120_000,
+        encoding: 'buffer',
+      }, (err, stdout, stderr) => {
+        if (err) return reject(new Error(stderr?.toString?.() || String(err)));
+        resolve(stdout);
+      });
+    });
+
+    res.set({
+      'Content-Type': 'image/gif',
+      'Content-Disposition': `inline; filename="aqi-${cityName.replace(/\s+/g, '-')}-24h.gif"`,
+      'Cache-Control': 'no-cache',
+    });
+    res.send(gifBuf);
+  } catch (err) {
+    console.error('[aqi/render-gif] failed:', err);
+    res.status(500).json({ error: String(err?.message || err) });
+  }
+});
+
 // ─── Require auth for all /api/* routes ───────────────────────────────────
 app.use('/api', requireAuth);
 
