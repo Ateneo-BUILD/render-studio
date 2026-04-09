@@ -3225,8 +3225,8 @@ select.slides-prop-input { padding: 2px 4px; cursor: pointer; }
 
 /* Overlays */
 .mapvideo-overlay-marker {
-  position: absolute; width: 10px; height: 10px; border-radius: 50%;
-  transform: translate(-50%, -50%); box-shadow: 0 0 4px rgba(0,0,0,0.5);
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  transform: translate(-50%, -50%); box-shadow: 0 0 3px rgba(0,0,0,0.5);
   pointer-events: none;
 }
 .mapvideo-overlay-marker-icon {

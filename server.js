@@ -507,23 +507,25 @@ app.get('/api/aqi/live', async (req, res) => {
     const centerLat = sensors.reduce((s, x) => s + x.lat, 0) / sensors.length;
     const centerLon = sensors.reduce((s, x) => s + x.lon, 0) / sensors.length;
 
+    const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const scenes = [
       { type: 'show_map', duration: 1 },
-      { type: 'zoom', target: { lat: centerLat, lng: centerLon }, scale: 0.15, duration: 1.5 },
+      { type: 'zoom', target: { lat: centerLat, lng: centerLon }, scale: 0.18, duration: 1.5 },
+      { type: 'label', text: `Clarity AQI · ${sensors.length} sensors · ${stamp}`,
+        position: { lat: centerLat + 0.06, lng: centerLon }, fontSize: 14, duration: 0.3 },
     ];
+    // Markers only — no per-marker labels (would overlap when sensors cluster).
     for (const s of sensors) {
       scenes.push({
         type: 'marker',
         position: { lat: s.lat, lng: s.lon },
         icon: 'circle',
         color: aqiColor(s.aqi),
-        label: `${s.sensor_name} — AQI ${s.aqi}`,
-        duration: 0.2,
+        duration: 0.15,
       });
     }
     scenes.push({ type: 'pause', duration: 3 });
 
-    const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const spec = {
       version: 1,
       title: `${cityName} AQI — Live Clarity (${stamp})`,
