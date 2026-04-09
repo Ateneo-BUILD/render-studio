@@ -575,6 +575,181 @@ app.get('/api/aqi/live', async (req, res) => {
   }
 });
 
+// ── AQI PNG renderer — PUBLIC, no auth ────────────────────────────────────
+// Fetches live Clarity sensors and renders a high-quality PNG using OSM tiles
+// as background + Pillow dot overlay. No Manim involved — runs in ~3 seconds.
+app.get('/api/aqi/render-png', async (req, res) => {
+  const lat    = parseFloat(req.query.lat    ?? '14.5995');
+  const lon    = parseFloat(req.query.lon    ?? '120.9842');
+  const nearby = parseInt(req.query.nearby   ?? '50', 10);
+  const cityName = req.query.name || 'Metro Manila';
+
+  try {
+    // 1. Fetch sensors
+    const bmmUrl = `https://bmm-api.jbilagan.workers.dev/aqi/nearest?lat=${lat}&lon=${lon}&nearby=${nearby}`;
+    const bmmRes = await fetch(bmmUrl);
+    const bmmData = await bmmRes.json();
+    if (!bmmRes.ok) return res.status(502).json({ error: bmmData?.error || 'BMM API error' });
+
+    // Deduplicate co-located sensors (100m grid)
+    const siteMap = new Map();
+    for (const s of [bmmData.nearest, ...(bmmData.nearby ?? [])].filter(Boolean)) {
+      const key = `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`;
+      if (!siteMap.has(key)) siteMap.set(key, { lat: s.lat, lon: s.lon, aqis: [] });
+      siteMap.get(key).aqis.push(s.aqi);
+    }
+    const sensors = Array.from(siteMap.values()).map(site => ({
+      lat: site.lat, lon: site.lon,
+      aqi: Math.round(site.aqis.reduce((a, b) => a + b, 0) / site.aqis.length),
+    }));
+    if (sensors.length === 0) return res.status(404).json({ error: 'No sensors returned.' });
+
+    const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+
+    // 2. Run Python renderer
+    const pythonScript = `
+import sys, json, math, io, os, urllib.request
+from PIL import Image, ImageDraw, ImageFont
+
+sensors = ${JSON.stringify(sensors)}
+city = ${JSON.stringify(cityName)}
+stamp = ${JSON.stringify(stamp)}
+
+# ── Tile helpers (Web Mercator) ───────────────────────────────────────────
+TILE_SIZE = 256
+
+def lon_lat_to_tile(lon, lat, z):
+    n = 2 ** z
+    x = int((lon + 180) / 360 * n)
+    lat_r = math.radians(lat)
+    y = int((1 - math.log(math.tan(lat_r) + 1 / math.cos(lat_r)) / math.pi) / 2 * n)
+    return x, y
+
+def lon_lat_to_px(lon, lat, tx0, ty0, z):
+    n = 2 ** z
+    px = (lon + 180) / 360 * n * TILE_SIZE - tx0 * TILE_SIZE
+    lat_r = math.radians(lat)
+    py = (1 - math.log(math.tan(lat_r) + 1 / math.cos(lat_r)) / math.pi) / 2 * n * TILE_SIZE - ty0 * TILE_SIZE
+    return int(round(px)), int(round(py))
+
+lats = [s['lat'] for s in sensors]
+lons = [s['lon'] for s in sensors]
+pad_deg = max((max(lats)-min(lats), max(lons)-min(lons))) * 0.4 + 0.005
+
+# Choose zoom so cluster spans ~40% of a ~1200px image
+lon_span = max(lons) - min(lons) + pad_deg * 2
+zoom = max(10, min(15, int(math.log2(1200 * 0.4 * 360 / (256 * lon_span))) + 1))
+
+tx0, ty0 = lon_lat_to_tile(min(lons) - pad_deg, max(lats) + pad_deg, zoom)
+tx1, ty1 = lon_lat_to_tile(max(lons) + pad_deg, min(lats) - pad_deg, zoom)
+tx0, tx1 = min(tx0, tx1), max(tx0, tx1)
+ty0, ty1 = min(ty0, ty1), max(ty0, ty1)
+
+iw = (tx1 - tx0 + 1) * TILE_SIZE
+ih = (ty1 - ty0 + 1) * TILE_SIZE
+canvas = Image.new('RGB', (iw, ih), (18, 18, 30))
+
+# CARTO Dark Matter tiles — free, no API key, dark aesthetic
+for tx in range(tx0, tx1 + 1):
+    for ty in range(ty0, ty1 + 1):
+        url = f"https://a.basemaps.cartocdn.com/dark_all/{zoom}/{tx}/{ty}.png"
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'RenderStudio-AQI/1.0'})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                tile = Image.open(io.BytesIO(r.read())).convert('RGB')
+            canvas.paste(tile, ((tx - tx0) * TILE_SIZE, (ty - ty0) * TILE_SIZE))
+        except Exception as e:
+            pass  # keep dark fallback
+
+draw = ImageDraw.Draw(canvas, 'RGBA')
+
+def aqi_color(v):
+    if v <= 50:  return (0, 228, 0)
+    if v <= 100: return (255, 255, 0)
+    if v <= 150: return (255, 126, 0)
+    if v <= 200: return (255, 0,   0)
+    if v <= 300: return (143, 63, 151)
+    return (126, 0, 35)
+
+def aqi_radius(v):
+    if v <= 50:  return 9
+    if v <= 100: return 13
+    if v <= 150: return 18
+    if v <= 200: return 24
+    if v <= 300: return 30
+    return 38
+
+for s in sensors:
+    px, py = lon_lat_to_px(s['lon'], s['lat'], tx0, ty0, zoom)
+    r = aqi_radius(s['aqi'])
+    c = aqi_color(s['aqi'])
+    # outer glow
+    draw.ellipse([px - r*2, py - r*2, px + r*2, py + r*2], fill=(*c, 40))
+    draw.ellipse([px - r,   py - r,   px + r,   py + r],   fill=(*c, 200))
+
+# Legend
+legend = [
+    ((0, 228, 0),    '0-50   Good'),
+    ((255, 255, 0),  '51-100 Moderate'),
+    ((255, 126, 0),  '101-150 Sensitive'),
+    ((255, 0, 0),    '151-200 Unhealthy'),
+    ((143, 63, 151), '201-300 Very Unhealthy'),
+    ((126, 0, 35),   '301+   Hazardous'),
+]
+lx, ly = 14, 14
+box_r = 7
+row_h = 22
+pad_inner = 8
+try:
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
+    font_sm = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 12)
+except:
+    font = ImageFont.load_default()
+    font_sm = font
+
+legend_h = len(legend) * row_h + pad_inner * 2
+legend_w = 200
+draw.rectangle([lx - 4, ly - 4, lx + legend_w, ly + legend_h], fill=(0, 0, 0, 160))
+for i, (c, label) in enumerate(legend):
+    cy = ly + pad_inner + i * row_h + box_r
+    draw.ellipse([lx + pad_inner - box_r, cy - box_r, lx + pad_inner + box_r, cy + box_r], fill=(*c, 220))
+    draw.text((lx + pad_inner + box_r + 8, cy - 8), label, fill=(240, 240, 240), font=font_sm)
+
+# Title bar
+draw.rectangle([0, ih - 32, iw, ih], fill=(0, 0, 0, 180))
+draw.text((10, ih - 24), f"{city} Air Quality Index — {stamp}", fill=(220, 220, 220), font=font)
+draw.text((iw - 10 - 80, ih - 24), "Clarity via BMM", fill=(140, 140, 140), font=font_sm)
+
+buf = io.BytesIO()
+canvas.save(buf, format='PNG', optimize=True)
+sys.stdout.buffer.write(buf.getvalue())
+`;
+
+    const { execFile } = await import('child_process');
+    const pngBuf = await new Promise((resolve, reject) => {
+      const chunks = [];
+      const py = execFile('/opt/manim/bin/python3', ['-c', pythonScript], {
+        maxBuffer: 20 * 1024 * 1024,
+        timeout: 30_000,
+        encoding: 'buffer',
+      }, (err, stdout, stderr) => {
+        if (err) return reject(new Error(stderr?.toString?.() || String(err)));
+        resolve(stdout);
+      });
+    });
+
+    res.set({
+      'Content-Type': 'image/png',
+      'Content-Disposition': `inline; filename="aqi-${cityName.replace(/\s+/g, '-')}.png"`,
+      'Cache-Control': 'no-cache',
+    });
+    res.send(pngBuf);
+  } catch (err) {
+    console.error('[aqi/render-png] failed:', err);
+    res.status(500).json({ error: String(err?.message || err) });
+  }
+});
+
 // ─── Require auth for all /api/* routes ───────────────────────────────────
 app.use('/api', requireAuth);
 

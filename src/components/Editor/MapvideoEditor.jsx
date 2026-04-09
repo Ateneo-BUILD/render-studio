@@ -447,7 +447,7 @@ export default function MapvideoEditor({ fileId }) {
           title="Fetch live Clarity AQI sensors and load as a Mapvideo"
           onClick={async () => {
             try {
-              const r = await fetch('/api/aqi/live?lat=14.5995&lon=120.9842&nearby=10');
+              const r = await fetch('/api/aqi/live?lat=14.5995&lon=120.9842&nearby=50');
               const data = await r.json();
               if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
               handleTemplateApply(JSON.stringify(data.spec, null, 2));
@@ -457,6 +457,37 @@ export default function MapvideoEditor({ fileId }) {
           }}
         >
           🌫 Live AQI
+        </button>
+
+        <button
+          className="editor-template-btn"
+          title="Render live AQI map as a PNG (OSM tiles + Clarity sensors, ~5 seconds)"
+          onClick={async () => {
+            const btn = event.currentTarget;
+            btn.disabled = true;
+            btn.textContent = '⏳ Rendering…';
+            try {
+              const r = await fetch('/api/aqi/render-png?lat=14.5995&lon=120.9842&nearby=50');
+              if (!r.ok) {
+                const err = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+                throw new Error(err.error || `HTTP ${r.status}`);
+              }
+              const blob = await r.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `aqi-metro-manila-${new Date().toISOString().slice(0,16).replace('T','-')}.png`;
+              a.click();
+              URL.revokeObjectURL(url);
+            } catch (e) {
+              alert(`AQI PNG render failed: ${e.message}`);
+            } finally {
+              btn.disabled = false;
+              btn.textContent = '📸 AQI PNG';
+            }
+          }}
+        >
+          📸 AQI PNG
         </button>
 
         {projectBrand && (
