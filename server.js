@@ -511,10 +511,7 @@ app.get('/api/aqi/live', async (req, res) => {
     const scenes = [
       { type: 'show_map', duration: 1 },
       { type: 'zoom', target: { lat: centerLat, lng: centerLon }, scale: 0.18, duration: 1.5 },
-      { type: 'label', text: `Clarity AQI · ${sensors.length} sensors · ${stamp}`,
-        position: { lat: centerLat + 0.06, lng: centerLon }, fontSize: 14, duration: 0.3 },
     ];
-    // Markers only — no per-marker labels (would overlap when sensors cluster).
     for (const s of sensors) {
       scenes.push({
         type: 'marker',
@@ -530,7 +527,7 @@ app.get('/api/aqi/live', async (req, res) => {
       version: 1,
       title: `${cityName} AQI — Live Clarity (${stamp})`,
       map: 'philippines',
-      style: { bgColor: '#0f172a', landColor: '#1e293b', borderColor: '#475569', highlightColor: '#f6ad55', labelColor: '#ffffff' },
+      style: { bgColor: '#0f172a', landColor: '#1e3a5f', borderColor: '#4a90d9', highlightColor: '#f6ad55', labelColor: '#ffffff' },
       scenes,
     };
 
@@ -1695,7 +1692,7 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   const deepestScale = (spec.scenes || [])
     .filter(s => s.type === 'zoom' && s.scale)
     .reduce((min, s) => Math.min(min, s.scale), 1.0);
-  const dotRadius = +(deepestScale * fitW / 500).toFixed(4);
+  const dotRadius = +(deepestScale * fitW / 400).toFixed(4);
   lines.push(`        _dot_r = ${dotRadius}  # radius scales with deepest zoom (${deepestScale} * ${fitW} / 500)`);
   lines.push('');
 
