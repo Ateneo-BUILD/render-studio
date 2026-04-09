@@ -649,6 +649,70 @@ app.get('/rs/:shareId', (req, res) => {
 
 // ─── Gemini image generation API ──────────────────────────────────────────
 
+// ── Live AQI from BMM Worker (Clarity sensors, Metro Manila) ─────────────────
+// Proxies the existing BMM Cloudflare Worker which holds the Clarity API key.
+// Builds a .mapvideo spec ready to load into the Mapvideo editor.
+function aqiColor(v) {
+  if (v <= 50)  return '#00e400';
+  if (v <= 100) return '#ffff00';
+  if (v <= 150) return '#ff7e00';
+  if (v <= 200) return '#ff0000';
+  if (v <= 300) return '#8f3f97';
+  return '#7e0023';
+}
+
+app.get('/api/aqi/live', async (req, res) => {
+  const lat    = parseFloat(req.query.lat    ?? '14.5995');
+  const lon    = parseFloat(req.query.lon    ?? '120.9842');
+  const nearby = parseInt(req.query.nearby   ?? '10', 10);
+  const cityName = req.query.name || 'Metro Manila';
+
+  try {
+    const url = `https://bmm-api.jbilagan.workers.dev/aqi/nearest?lat=${lat}&lon=${lon}&nearby=${nearby}`;
+    const r = await fetch(url);
+    const data = await r.json();
+    if (!r.ok) return res.status(502).json({ error: data?.error || `BMM API ${r.status}` });
+
+    const sensors = [data.nearest, ...(data.nearby ?? [])].filter(Boolean);
+    if (sensors.length === 0) return res.status(404).json({ error: 'No sensors returned.' });
+
+    // Center the zoom on the mean of returned sensor coordinates so all dots fit in view.
+    const centerLat = sensors.reduce((s, x) => s + x.lat, 0) / sensors.length;
+    const centerLon = sensors.reduce((s, x) => s + x.lon, 0) / sensors.length;
+
+    const scenes = [
+      { type: 'show_map', duration: 1 },
+      { type: 'zoom', target: { lat: centerLat, lng: centerLon }, scale: 0.06, duration: 1.5 },
+      { type: 'highlight', regions: ['PH'], color: '#334155', duration: 0.3 },
+    ];
+    for (const s of sensors) {
+      scenes.push({
+        type: 'marker',
+        position: { lat: s.lat, lng: s.lon },
+        icon: 'circle',
+        color: aqiColor(s.aqi),
+        label: `${s.sensor_name} — AQI ${s.aqi}`,
+        duration: 0.2,
+      });
+    }
+    scenes.push({ type: 'pause', duration: 3 });
+
+    const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const spec = {
+      version: 1,
+      title: `${cityName} AQI — Live Clarity (${stamp})`,
+      map: 'asean',
+      style: { bgColor: '#0f172a', landColor: '#1e293b', borderColor: '#475569', highlightColor: '#f6ad55', labelColor: '#ffffff' },
+      scenes,
+    };
+
+    res.json({ spec, sensorCount: sensors.length, source: 'Clarity (via BMM Worker)', fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error('[aqi/live] failed:', err);
+    res.status(500).json({ error: String(err?.message || err) });
+  }
+});
+
 app.get('/api/imagegen/status', (req, res) => {
   res.json({
     configured: Boolean(process.env.GEMINI_API_KEY),

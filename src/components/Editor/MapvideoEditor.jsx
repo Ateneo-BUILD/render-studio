@@ -480,6 +480,25 @@ export default function MapvideoEditor({ fileId }) {
           AI
         </button>
 
+        <span className="md-toolbar-sep" />
+
+        <button
+          className="editor-template-btn"
+          title="Fetch live Clarity AQI sensors and load as a Mapvideo"
+          onClick={async () => {
+            try {
+              const r = await fetch('/api/aqi/live?lat=14.5995&lon=120.9842&nearby=10');
+              const data = await r.json();
+              if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+              handleTemplateApply(JSON.stringify(data.spec, null, 2));
+            } catch (e) {
+              alert(`Live AQI fetch failed: ${e.message}`);
+            }
+          }}
+        >
+          🌫 Live AQI
+        </button>
+
         {projectBrand && (
           <>
             <span className="md-toolbar-sep" />
