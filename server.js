@@ -492,7 +492,7 @@ function aqiColor(v) {
 app.get('/api/aqi/live', async (req, res) => {
   const lat    = parseFloat(req.query.lat    ?? '14.5995');
   const lon    = parseFloat(req.query.lon    ?? '120.9842');
-  const nearby = parseInt(req.query.nearby   ?? '10', 10);
+  const nearby = parseInt(req.query.nearby   ?? '50', 10);
   const cityName = req.query.name || 'Metro Manila';
 
   try {
@@ -501,13 +501,25 @@ app.get('/api/aqi/live', async (req, res) => {
     const data = await r.json();
     if (!r.ok) return res.status(502).json({ error: data?.error || `BMM API ${r.status}` });
 
-    const sensors = [data.nearest, ...(data.nearby ?? [])].filter(Boolean);
+    // Deduplicate sensors at the same location (round to 3 decimal places ≈ 100m grid).
+    // Multiple Clarity devices at one site → average their AQI.
+    const siteMap = new Map();
+    for (const s of [data.nearest, ...(data.nearby ?? [])].filter(Boolean)) {
+      const key = `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`;
+      if (!siteMap.has(key)) siteMap.set(key, { lat: s.lat, lon: s.lon, aqis: [] });
+      siteMap.get(key).aqis.push(s.aqi);
+    }
+    const sensors = Array.from(siteMap.values()).map(site => ({
+      lat: site.lat,
+      lon: site.lon,
+      aqi: Math.round(site.aqis.reduce((a, b) => a + b, 0) / site.aqis.length),
+    }));
     if (sensors.length === 0) return res.status(404).json({ error: 'No sensors returned.' });
 
     const centerLat = sensors.reduce((s, x) => s + x.lat, 0) / sensors.length;
     const centerLon = sensors.reduce((s, x) => s + x.lon, 0) / sensors.length;
 
-    // Compute zoom scale so the sensor cluster fills ~25% of the camera frame.
+    // Compute zoom scale so the sensor cluster fills ~40% of the camera frame.
     // Philippines SVG: viewBox 776×1100 → fitW = 8.0*(776/1100) = 5.644, fitH = 8.0
     // Philippines bounds span: lngSpan=12.48°, latSpan=17.68°
     const PHI_LNG_SPAN = 12.48, PHI_LAT_SPAN = 17.68;
@@ -516,10 +528,20 @@ app.get('/api/aqi/live', async (req, res) => {
     const lats_arr = sensors.map(s => s.lat);
     const lonSpanManim = (Math.max(...lngs) - Math.min(...lngs)) / PHI_LNG_SPAN * FIT_W;
     const latSpanManim = (Math.max(...lats_arr) - Math.min(...lats_arr)) / PHI_LAT_SPAN * FIT_H;
-    const clusterSpan  = Math.max(lonSpanManim, latSpanManim, 0.01); // floor if sensors clustered at same point
-    const TARGET_FILL  = 0.25; // cluster occupies 25% of frame width
+    const clusterSpan  = Math.max(lonSpanManim, latSpanManim, 0.01);
+    const TARGET_FILL  = 0.40; // cluster occupies 40% of frame (more sensors = bigger area, better context)
     let zoomScale = clusterSpan / (TARGET_FILL * FIT_W);
     zoomScale = Math.max(0.012, Math.min(0.25, +zoomScale.toFixed(4)));
+
+    // AQI → dot radius multiplier (larger = worse air quality, more visible)
+    function aqiRadiusMult(v) {
+      if (v <= 50)  return 0.7;  // Good
+      if (v <= 100) return 1.0;  // Moderate
+      if (v <= 150) return 1.5;  // Unhealthy for Sensitive Groups
+      if (v <= 200) return 2.2;  // Unhealthy
+      if (v <= 300) return 3.0;  // Very Unhealthy
+      return 4.0;                // Hazardous
+    }
 
     const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const scenes = [
@@ -532,6 +554,7 @@ app.get('/api/aqi/live', async (req, res) => {
         position: { lat: s.lat, lng: s.lon },
         icon: 'circle',
         color: aqiColor(s.aqi),
+        radiusMultiplier: aqiRadiusMult(s.aqi),
         duration: 0.15,
       });
     }
@@ -1841,23 +1864,24 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         const p = scene.position || { lat: 0, lng: 0 };
         const color = scene.color || hlColor;
         const icon = scene.icon || 'circle';
+        const rm = +(scene.radiusMultiplier ?? 1.0).toFixed(3);
         const v = nextVar('mk');
 
         if (icon === 'star') {
-          lines.push(`        ${v} = Star(n=5, outer_radius=_dot_r*2, inner_radius=_dot_r, color="${color}", fill_color="${color}", fill_opacity=1).move_to(ll(${p.lat}, ${p.lng}))`);
+          lines.push(`        ${v} = Star(n=5, outer_radius=_dot_r*${rm}*2, inner_radius=_dot_r*${rm}, color="${color}", fill_color="${color}", fill_opacity=1).move_to(ll(${p.lat}, ${p.lng}))`);
         } else if (icon === 'pin') {
-          lines.push(`        _pc = Dot(point=ORIGIN, color="${color}", radius=_dot_r*1.2)`);
-          lines.push(`        _pt = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(_dot_r*0.5).next_to(_pc, DOWN, buff=0)`);
+          lines.push(`        _pc = Dot(point=ORIGIN, color="${color}", radius=_dot_r*${rm}*1.2)`);
+          lines.push(`        _pt = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(_dot_r*${rm}*0.5).next_to(_pc, DOWN, buff=0)`);
           lines.push(`        ${v} = VGroup(_pc, _pt).move_to(ll(${p.lat}, ${p.lng}))`);
         } else if (icon === 'flag') {
-          lines.push(`        _pole = Line(ORIGIN, UP*_dot_r*4, color="${color}", stroke_width=2)`);
-          lines.push(`        _fg = Polygon(UP*_dot_r*4, UP*_dot_r*4+RIGHT*_dot_r*3, UP*_dot_r*2+RIGHT*_dot_r*3, UP*_dot_r*2, color="${color}", fill_color="${color}", fill_opacity=1)`);
+          lines.push(`        _pole = Line(ORIGIN, UP*_dot_r*${rm}*4, color="${color}", stroke_width=2)`);
+          lines.push(`        _fg = Polygon(UP*_dot_r*${rm}*4, UP*_dot_r*${rm}*4+RIGHT*_dot_r*${rm}*3, UP*_dot_r*${rm}*2+RIGHT*_dot_r*${rm}*3, UP*_dot_r*${rm}*2, color="${color}", fill_color="${color}", fill_opacity=1)`);
           lines.push(`        ${v} = VGroup(_pole, _fg).move_to(ll(${p.lat}, ${p.lng}))`);
         } else if (icon === 'diamond') {
-          lines.push(`        ${v} = Square(side_length=_dot_r*2.5, color="${color}", fill_color="${color}", fill_opacity=1).rotate(PI/4).move_to(ll(${p.lat}, ${p.lng}))`);
+          lines.push(`        ${v} = Square(side_length=_dot_r*${rm}*2.5, color="${color}", fill_color="${color}", fill_opacity=1).rotate(PI/4).move_to(ll(${p.lat}, ${p.lng}))`);
         } else {
-          // Default circle — radius scales with zoom so dots stay proportional
-          lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=_dot_r)`);
+          // Default circle — radius scales with zoom and AQI severity
+          lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=_dot_r*${rm})`);
         }
         lines.push(`        self.play(FadeIn(${v}, scale=0.5), run_time=${dur})`);
 
