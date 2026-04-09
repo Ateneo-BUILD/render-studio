@@ -1688,6 +1688,17 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
   lines.push('');
   lines.push('');
 
+  // Dot radius scales with the deepest zoom in the spec so dots never overwhelm
+  // dense geographic clusters. Formula: radius = zoomFrameWidth / 300, where
+  // zoomFrameWidth = scale * fitW (the Manim camera width at the closest zoom).
+  // Target ≈ 4-6px on a 1920-wide render at any zoom level.
+  const deepestScale = (spec.scenes || [])
+    .filter(s => s.type === 'zoom' && s.scale)
+    .reduce((min, s) => Math.min(min, s.scale), 1.0);
+  const dotRadius = +(deepestScale * fitW / 500).toFixed(4);
+  lines.push(`        _dot_r = ${dotRadius}  # radius scales with deepest zoom (${deepestScale} * ${fitW} / 500)`);
+  lines.push('');
+
   // Track created objects for fade_out
   let varIdx = 0;
   const nextVar = (prefix) => `${prefix}_${varIdx++}`;
@@ -1822,20 +1833,20 @@ function compileMapvideoToManim(spec, regionIndex, svgContent) {
         const v = nextVar('mk');
 
         if (icon === 'star') {
-          lines.push(`        ${v} = Star(n=5, outer_radius=0.08, inner_radius=0.04, color="${color}", fill_color="${color}", fill_opacity=1).move_to(ll(${p.lat}, ${p.lng}))`);
+          lines.push(`        ${v} = Star(n=5, outer_radius=_dot_r*2, inner_radius=_dot_r, color="${color}", fill_color="${color}", fill_opacity=1).move_to(ll(${p.lat}, ${p.lng}))`);
         } else if (icon === 'pin') {
-          lines.push(`        _pc = Dot(point=ORIGIN, color="${color}", radius=0.05)`);
-          lines.push(`        _pt = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(0.04).next_to(_pc, DOWN, buff=0)`);
+          lines.push(`        _pc = Dot(point=ORIGIN, color="${color}", radius=_dot_r*1.2)`);
+          lines.push(`        _pt = Triangle(color="${color}", fill_color="${color}", fill_opacity=1).scale(_dot_r*0.5).next_to(_pc, DOWN, buff=0)`);
           lines.push(`        ${v} = VGroup(_pc, _pt).move_to(ll(${p.lat}, ${p.lng}))`);
         } else if (icon === 'flag') {
-          lines.push(`        _pole = Line(ORIGIN, UP*0.3, color="${color}", stroke_width=2)`);
-          lines.push(`        _fg = Polygon(UP*0.3, UP*0.3+RIGHT*0.2, UP*0.15+RIGHT*0.2, UP*0.15, color="${color}", fill_color="${color}", fill_opacity=1)`);
+          lines.push(`        _pole = Line(ORIGIN, UP*_dot_r*4, color="${color}", stroke_width=2)`);
+          lines.push(`        _fg = Polygon(UP*_dot_r*4, UP*_dot_r*4+RIGHT*_dot_r*3, UP*_dot_r*2+RIGHT*_dot_r*3, UP*_dot_r*2, color="${color}", fill_color="${color}", fill_opacity=1)`);
           lines.push(`        ${v} = VGroup(_pole, _fg).move_to(ll(${p.lat}, ${p.lng}))`);
         } else if (icon === 'diamond') {
-          lines.push(`        ${v} = Square(side_length=0.18, color="${color}", fill_color="${color}", fill_opacity=1).rotate(PI/4).move_to(ll(${p.lat}, ${p.lng}))`);
+          lines.push(`        ${v} = Square(side_length=_dot_r*2.5, color="${color}", fill_color="${color}", fill_opacity=1).rotate(PI/4).move_to(ll(${p.lat}, ${p.lng}))`);
         } else {
-          // Default circle
-          lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=0.04)`);
+          // Default circle — radius scales with zoom so dots stay proportional
+          lines.push(`        ${v} = Dot(point=ll(${p.lat}, ${p.lng}), color="${color}", radius=_dot_r)`);
         }
         lines.push(`        self.play(FadeIn(${v}, scale=0.5), run_time=${dur})`);
 
