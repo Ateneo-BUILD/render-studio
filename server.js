@@ -507,10 +507,24 @@ app.get('/api/aqi/live', async (req, res) => {
     const centerLat = sensors.reduce((s, x) => s + x.lat, 0) / sensors.length;
     const centerLon = sensors.reduce((s, x) => s + x.lon, 0) / sensors.length;
 
+    // Compute zoom scale so the sensor cluster fills ~25% of the camera frame.
+    // Philippines SVG: viewBox 776×1100 → fitW = 8.0*(776/1100) = 5.644, fitH = 8.0
+    // Philippines bounds span: lngSpan=12.48°, latSpan=17.68°
+    const PHI_LNG_SPAN = 12.48, PHI_LAT_SPAN = 17.68;
+    const FIT_W = 5.644, FIT_H = 8.0;
+    const lngs = sensors.map(s => s.lon);
+    const lats_arr = sensors.map(s => s.lat);
+    const lonSpanManim = (Math.max(...lngs) - Math.min(...lngs)) / PHI_LNG_SPAN * FIT_W;
+    const latSpanManim = (Math.max(...lats_arr) - Math.min(...lats_arr)) / PHI_LAT_SPAN * FIT_H;
+    const clusterSpan  = Math.max(lonSpanManim, latSpanManim, 0.01); // floor if sensors clustered at same point
+    const TARGET_FILL  = 0.25; // cluster occupies 25% of frame width
+    let zoomScale = clusterSpan / (TARGET_FILL * FIT_W);
+    zoomScale = Math.max(0.012, Math.min(0.25, +zoomScale.toFixed(4)));
+
     const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const scenes = [
       { type: 'show_map', duration: 1 },
-      { type: 'zoom', target: { lat: centerLat, lng: centerLon }, scale: 0.18, duration: 1.5 },
+      { type: 'zoom', target: { lat: centerLat, lng: centerLon }, scale: zoomScale, duration: 1.5 },
     ];
     for (const s of sensors) {
       scenes.push({
