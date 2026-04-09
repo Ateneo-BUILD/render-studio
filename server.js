@@ -672,20 +672,19 @@ def aqi_color(v):
     return (126, 0, 35)
 
 def aqi_radius(v):
-    if v <= 50:  return 4
-    if v <= 100: return 6
-    if v <= 150: return 9
-    if v <= 200: return 12
-    if v <= 300: return 16
-    return 20
+    if v <= 50:  return 3
+    if v <= 100: return 4
+    if v <= 150: return 5
+    if v <= 200: return 6
+    if v <= 300: return 8
+    return 10
 
 for s in sensors:
     px, py = lon_lat_to_px(s['lon'], s['lat'], tx0, ty0, zoom)
     r = aqi_radius(s['aqi'])
     c = aqi_color(s['aqi'])
     # outer glow
-    draw.ellipse([px - r*2, py - r*2, px + r*2, py + r*2], fill=(*c, 30))
-    draw.ellipse([px - r,   py - r,   px + r,   py + r],   fill=(*c, 210))
+    draw.ellipse([px - r, py - r, px + r, py + r], fill=(*c, 230))
 
 # Legend
 legend = [
@@ -836,12 +835,12 @@ def aqi_color(v):
     return (126, 0, 35)
 
 def aqi_radius(v):
-    if v <= 50:  return 4
-    if v <= 100: return 6
-    if v <= 150: return 9
-    if v <= 200: return 12
-    if v <= 300: return 16
-    return 20
+    if v <= 50:  return 3
+    if v <= 100: return 4
+    if v <= 150: return 5
+    if v <= 200: return 6
+    if v <= 300: return 8
+    return 10
 
 # Compute bounding box across ALL frames
 all_lats = [p['lat'] for f in frames_data for p in f['pts']]
@@ -907,8 +906,7 @@ for frame in frames_data:
         px_x, px_y = lon_lat_to_px(p['lon'], p['lat'], tx0, ty0, zoom)
         r = aqi_radius(p['aqi'])
         c = aqi_color(p['aqi'])
-        draw.ellipse([px_x-r*2, px_y-r*2, px_x+r*2, px_y+r*2], fill=(*c, 30))
-        draw.ellipse([px_x-r,   px_y-r,   px_x+r,   px_y+r],   fill=(*c, 210))
+        draw.ellipse([px_x-r, px_y-r, px_x+r, px_y+r], fill=(*c, 230))
 
     # Time bar
     draw.rectangle([0, ih - 36, iw, ih], fill=(0, 0, 0, 200))
