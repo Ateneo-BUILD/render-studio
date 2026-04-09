@@ -2,6 +2,82 @@
  * Gallery template definitions — shared between GalleryHome and TemplatesTab.
  */
 
+// ── AQI 24h timelapse Theatre template ─────────────────────────────────────
+// Built procedurally because each sensor circle needs 8 keyframes with the
+// same shape repeated, and inlining the JSON literal is unreadable.
+// EPA AQI bands: green / yellow / orange / red / "very unhealthy" / hazardous.
+function buildAqiTheatreDoc() {
+  const DURATION = 8;
+  const SENSORS = [
+    { id: 'bgc', label: 'BGC',       x:  80, bands: ['#00e400','#00e400','#ffff00','#ffff00','#ff7e00','#ff7e00','#ffff00','#00e400'] },
+    { id: 'mkt', label: 'Makati',    x: 220, bands: ['#00e400','#ffff00','#ffff00','#ff7e00','#ff7e00','#ff7e00','#ffff00','#ffff00'] },
+    { id: 'qc',  label: 'Q. City',   x: 360, bands: ['#ffff00','#ffff00','#ff7e00','#ff7e00','#ff0000','#ff7e00','#ff7e00','#ffff00'] },
+    { id: 'mnl', label: 'Manila',    x: 500, bands: ['#ffff00','#ff7e00','#ff7e00','#ff0000','#ff0000','#ff0000','#ff7e00','#ffff00'] },
+    { id: 'clc', label: 'Caloocan',  x: 640, bands: ['#ff7e00','#ff7e00','#ff0000','#ff0000','#8f3f97','#ff0000','#ff0000','#ff7e00'] },
+    { id: 'nvt', label: 'Navotas',   x: 780, bands: ['#ff0000','#ff0000','#8f3f97','#8f3f97','#7e0023','#8f3f97','#ff0000','#ff0000'] },
+  ];
+  const titleObj = {
+    id: 'title', type: 'text', label: 'Title',
+    content: 'Metro Manila PM2.5 — 24h Timelapse',
+    easing: 'linear',
+    defaults: { x: 60, y: 40, width: 840, height: 44, rotation: 0, opacity: 1,
+                fill: '#0f172a', fontSize: 28, fontFamily: 'DM Sans',
+                fontWeight: 700, fontStyle: 'normal', textAlign: 'left',
+                strokeColor: '#0f172a', strokeWidth: 0 },
+    keyframes: [
+      { t: 0, state: { x: 60, y: 40, width: 840, height: 44, rotation: 0, opacity: 1, fill: '#0f172a', fontSize: 28 } },
+    ],
+  };
+  const subObj = {
+    id: 'sub', type: 'text', label: 'Caption',
+    content: 'EPA AQI band  ·  green → yellow → orange → red → purple → maroon',
+    easing: 'linear',
+    defaults: { x: 60, y: 84, width: 840, height: 24, rotation: 0, opacity: 1,
+                fill: '#64748b', fontSize: 14, fontFamily: 'DM Sans',
+                fontWeight: 400, fontStyle: 'normal', textAlign: 'left',
+                strokeColor: '#0f172a', strokeWidth: 0 },
+    keyframes: [
+      { t: 0, state: { x: 60, y: 84, width: 840, height: 24, rotation: 0, opacity: 1, fill: '#64748b', fontSize: 14 } },
+    ],
+  };
+  const sensorObjs = SENSORS.map(s => {
+    const baseDefaults = {
+      x: s.x, y: 220, width: 100, height: 100,
+      rotation: 0, opacity: 1,
+      strokeColor: '#0f172a', strokeWidth: 2,
+    };
+    return {
+      id: s.id, type: 'circle', label: s.label,
+      easing: 'easeInOut',
+      defaults: { ...baseDefaults, fill: s.bands[0] },
+      keyframes: s.bands.map((color, i) => ({
+        t: (i / (s.bands.length - 1)) * DURATION,
+        state: { ...baseDefaults, fill: color },
+      })),
+    };
+  });
+  // Static sensor labels under each circle
+  const labelObjs = SENSORS.map(s => ({
+    id: `${s.id}-lbl`, type: 'text', label: `${s.label} label`,
+    content: s.label,
+    easing: 'linear',
+    defaults: { x: s.x - 10, y: 340, width: 120, height: 22, rotation: 0, opacity: 1,
+                fill: '#475569', fontSize: 13, fontFamily: 'DM Sans',
+                fontWeight: 500, fontStyle: 'normal', textAlign: 'left',
+                strokeColor: '#0f172a', strokeWidth: 0 },
+    keyframes: [
+      { t: 0, state: { x: s.x - 10, y: 340, width: 120, height: 22, rotation: 0, opacity: 1, fill: '#475569', fontSize: 13 } },
+    ],
+  }));
+
+  const doc = {
+    version: 1, width: 960, height: 540, duration: DURATION,
+    backgroundColor: '#ffffff', projectState: {},
+    objects: [titleObj, subObj, ...sensorObjs, ...labelObjs],
+  };
+  return JSON.stringify(doc, null, 2);
+}
+
 export const GALLERY_ITEMS = [
   {
     id: 'flight-route',
@@ -935,6 +1011,132 @@ export const GALLERY_ITEMS = [
       ],
     }, null, 2),
   },
+
+  // ── Air Quality samples ────────────────────────────────────────────────
+  // Three formats showing the same data (Metro Manila Breathe sensors,
+  // PM2.5 µg/m³ → EPA AQI bands) so the user can see the trade-offs:
+  //   • .infographic   static dashboard, ships as PNG/JPG to LinkedIn
+  //   • .mapvideo      animated marker tour, exports as MP4/GIF
+  //   • .theatre       smooth color time-series, exports as WebM/GIF
+  // EPA AQI colors are the official published category palette — they
+  // are content data, not brand chrome, so the visual gate exemption
+  // for `color:` chart-data rows applies.
+
+  {
+    id: 'aqi-snapshot',
+    icon: 'Wind',
+    title: 'Metro Manila Air Quality',
+    desc: 'Static dashboard: PM2.5 ranking + AQI legend. Wire to live Breathe sensors via the data binder.',
+    category: 'Infographic',
+    accent: '#0891b2',
+    filename: 'aqi-snapshot.infographic',
+    content: JSON.stringify({
+      version: 1, title: 'Metro Manila Air Quality', width: 1200, height: 630,
+      background: '#ffffff',
+      elements: [
+        { id: 'e1', type: 'text', x: 40, y: 24, w: 1120, h: 52,
+          data: { content: 'Metro Manila — Air Quality', fontSize: 36, fontWeight: '700',
+                  color: '#0f172a', align: 'left', fontFamily: 'DM Sans' } },
+        { id: 'e2', type: 'text', x: 40, y: 78, w: 900, h: 26,
+          data: { content: 'PM2.5 (µg/m³) · EPA AQI bands · Source: api.breathemetromanila.org',
+                  fontSize: 13, fontWeight: '400',
+                  color: '#64748b', align: 'left', fontFamily: 'DM Sans' } },
+
+        // Map of NCR + neighbouring provinces (highlighted, but choropleth
+        // values are placeholders — Breathe per-sensor data doesn't map to
+        // ISO codes, so the map is decorative here. Use the chart below
+        // for the actual ranking.)
+        { id: 'e3', type: 'map', x: 40, y: 120, w: 540, h: 460,
+          data: { map: 'philippines', colorScale: 'reds', nullColor: '#e2e8f0', unit: 'µg/m³',
+                  values: { NCR: 42, R03: 28, R04A: 35, R04B: 18, R05: 12 },
+                  dataSource: { type: 'manual' } } },
+
+        // Bar chart of representative sensors. Colors are EPA AQI bands —
+        // bind to live data via the data binder (right-rail → "Data
+        // source" → "Breathe Metro Manila"; the panel will overwrite this
+        // array with current sensor readings).
+        { id: 'e4', type: 'chart', x: 600, y: 120, w: 560, h: 460,
+          data: { chartType: 'bar', title: 'PM2.5 by Sensor (µg/m³)',
+                  barColor: '#ff7e00', labelColor: '#374151',
+                  data: [
+                    { label: 'BGC',          value: 18, color: '#ffff00' },  // Moderate
+                    { label: 'Makati CBD',   value: 22, color: '#ffff00' },  // Moderate
+                    { label: 'Pasig',        value: 31, color: '#ffff00' },  // Moderate
+                    { label: 'Quezon City',  value: 38, color: '#ff7e00' },  // USG
+                    { label: 'Manila',       value: 47, color: '#ff7e00' },  // USG
+                    { label: 'Caloocan',     value: 62, color: '#ff0000' },  // Unhealthy
+                    { label: 'Valenzuela',   value: 71, color: '#ff0000' },  // Unhealthy
+                    { label: 'Navotas',      value: 95, color: '#ff0000' },  // Unhealthy
+                  ],
+                  dataSource: { type: 'breathe', metric: 'pm25' } } },
+
+        // EPA AQI legend
+        { id: 'e5', type: 'legend', x: 40, y: 596, w: 1120, h: 22,
+          data: { style: 'swatches', title: 'EPA AQI bands (PM2.5 µg/m³)',
+                  items: [
+                    { label: '0–12 Good',          color: '#00e400' },
+                    { label: '12–35 Moderate',     color: '#ffff00' },
+                    { label: '35–55 Sensitive',    color: '#ff7e00' },
+                    { label: '55–150 Unhealthy',   color: '#ff0000' },
+                    { label: '150–250 Very Unh.',  color: '#8f3f97' },
+                    { label: '250+ Hazardous',     color: '#7e0023' },
+                  ],
+                  labelColor: '#475569' } },
+      ],
+    }, null, 2),
+  },
+
+  {
+    id: 'aqi-mapvideo-tour',
+    icon: 'Wind',
+    title: 'Air Quality Tour (Animated)',
+    desc: 'Animated map flyover: zoom to Metro Manila, drop a colored marker at each sensor, hold. Exports as MP4/GIF.',
+    category: 'Map Video',
+    accent: '#0891b2',
+    filename: 'aqi-tour.mapvideo',
+    content: JSON.stringify({
+      version: 1, title: 'Metro Manila AQI Tour', map: 'philippines',
+      // Light style — these export to social, dark backgrounds get the
+      // dark-template-incident treatment. EPA AQI colors are vivid enough
+      // to read on light land tones.
+      style: {
+        bgColor:        '#f8fafc',
+        landColor:      '#e2e8f0',
+        borderColor:    '#cbd5e1',
+        highlightColor: '#0891b2',
+        labelColor:     '#0f172a',
+      },
+      scenes: [
+        { type: 'show_map', duration: 1 },
+        { type: 'zoom', target: { lat: 14.58, lng: 121.02 }, scale: 0.18, duration: 1.5 },
+
+        // Each marker = one sensor, color = EPA AQI band for the current
+        // (sample) reading. Coordinates are real Metro Manila city centers.
+        { type: 'marker', position: { lat: 14.55, lng: 121.05 }, icon: 'circle', label: 'BGC',         color: '#ffff00', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.56, lng: 121.02 }, icon: 'circle', label: 'Makati',      color: '#ffff00', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.58, lng: 121.06 }, icon: 'circle', label: 'Pasig',       color: '#ffff00', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.65, lng: 121.05 }, icon: 'circle', label: 'Q. City',     color: '#ff7e00', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.60, lng: 120.98 }, icon: 'circle', label: 'Manila',      color: '#ff7e00', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.66, lng: 120.97 }, icon: 'circle', label: 'Caloocan',    color: '#ff0000', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.70, lng: 120.98 }, icon: 'circle', label: 'Valenzuela',  color: '#ff0000', duration: 0.3 },
+        { type: 'marker', position: { lat: 14.66, lng: 120.94 }, icon: 'circle', label: 'Navotas',     color: '#ff0000', duration: 0.3 },
+
+        { type: 'pause', duration: 3 },
+      ],
+    }, null, 2),
+  },
+
+  {
+    id: 'aqi-theatre-timelapse',
+    icon: 'Wind',
+    title: 'AQI 24-Hour Timelapse',
+    desc: 'Smooth color time-series: 6 sensors animate through 24 hours of PM2.5 readings. Hypnotic ripple effect.',
+    category: 'Animation',
+    accent: '#0891b2',
+    filename: 'aqi-24h.theatre',
+    content: buildAqiTheatreDoc(),
+  },
+
 ];
 
 export function applyBrandToContent(item, brand) {
