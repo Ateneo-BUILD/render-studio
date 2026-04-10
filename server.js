@@ -910,8 +910,12 @@ for frame in frames_data:
 
     # Time bar
     draw.rectangle([0, ih - 36, iw, ih], fill=(0, 0, 0, 200))
-    hour_local = frame['hour']  # ISO hour string
-    draw.text((10, ih - 28), f"{city}  {hour_local[:16].replace('T', '  ')} UTC", fill=(220, 220, 220), font=font)
+    from datetime import datetime, timezone, timedelta
+    PHT = timezone(timedelta(hours=8))
+    dt_utc = datetime.fromisoformat(frame['hour'].replace('Z', '+00:00'))
+    dt_pht = dt_utc.astimezone(PHT)
+    hour_label = dt_pht.strftime('%Y-%m-%d  %H:%M PHT')
+    draw.text((10, ih - 28), f"{city}  {hour_label}", fill=(220, 220, 220), font=font)
 
     # Legend overlay
     img.paste(leg_img, (8, 8), leg_img)
