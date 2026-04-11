@@ -955,6 +955,205 @@ sys.stdout.buffer.write(buf.getvalue())
   }
 });
 
+// ── PHAQI animated GIF — PUBLIC, no auth ─────────────────────────────────
+// Same as /api/aqi/render-gif but uses Philippine Air Quality Index (PHAQI)
+// computed from raw PM2.5 values using DENR breakpoints (DAO 2000-81).
+app.get('/api/aqi/render-gif-phaqi', async (req, res) => {
+  const lat      = parseFloat(req.query.lat    ?? '14.5995');
+  const lon      = parseFloat(req.query.lon    ?? '120.9842');
+  const nearby   = parseInt(req.query.nearby   ?? '50', 10);
+  const cityName = req.query.name || 'Metro Manila';
+
+  try {
+    const bmmRes  = await fetch(`https://bmm-api.jbilagan.workers.dev/aqi/nearest?lat=${lat}&lon=${lon}&nearby=${nearby}`);
+    const bmmData = await bmmRes.json();
+    if (!bmmRes.ok) return res.status(502).json({ error: bmmData?.error || 'BMM API error' });
+
+    const seen = new Set();
+    const sensors = [bmmData.nearest, ...(bmmData.nearby ?? [])].filter(Boolean).filter(s => {
+      const k = `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`;
+      if (seen.has(k)) return false; seen.add(k); return true;
+    });
+    if (sensors.length === 0) return res.status(404).json({ error: 'No sensors.' });
+
+    const histories = await Promise.all(
+      sensors.map(s =>
+        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history?dsId=${s.ds_id}`)
+          .then(r => r.ok ? r.json() : []).catch(() => [])
+      )
+    );
+
+    const timeline = new Map();
+    sensors.forEach((s, i) => {
+      const hist = Array.isArray(histories[i]) ? histories[i] : Object.values(histories[i] || {});
+      hist.forEach(entry => {
+        if (!entry?.hour || entry.pm25 == null) return;
+        const h = entry.hour;
+        if (!timeline.has(h)) timeline.set(h, []);
+        timeline.get(h).push({ lat: s.lat, lon: s.lon, pm25: entry.pm25 });
+      });
+    });
+
+    if (timeline.size === 0) return res.status(404).json({ error: 'No PM2.5 history found.' });
+
+    const frames = Array.from(timeline.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([hour, pts]) => ({ hour, pts }));
+
+    const pythonScript = `
+import sys, json, math, io, urllib.request
+from datetime import datetime, timezone, timedelta
+from PIL import Image, ImageDraw, ImageFont
+
+frames_data = ${JSON.stringify(frames)}
+city = ${JSON.stringify(cityName)}
+
+TILE_SIZE = 256
+PHT = timezone(timedelta(hours=8))
+
+# ── PHAQI from PM2.5 — DENR DAO 2000-81 breakpoints ─────────────────────
+PHAQI_BP = [
+    (0.0,  25.0,   0,  50),   # Good
+    (25.1, 35.0,  51, 100),   # Fair
+    (35.1, 45.0, 101, 150),   # Unhealthy
+    (45.1, 55.0, 151, 200),   # Very Unhealthy
+    (55.1, 90.0, 201, 300),   # Acutely Unhealthy
+    (90.1, 500.0,301, 500),   # Emergency
+]
+
+def pm25_to_phaqi(pm25):
+    for c_lo, c_hi, i_lo, i_hi in PHAQI_BP:
+        if pm25 <= c_hi:
+            return round(((i_hi - i_lo) / (c_hi - c_lo)) * (pm25 - c_lo) + i_lo)
+    return 500
+
+def phaqi_color(v):
+    if v <= 50:  return (0, 176, 80)
+    if v <= 100: return (255, 255, 0)
+    if v <= 150: return (255, 126, 0)
+    if v <= 200: return (255, 0,   0)
+    if v <= 300: return (143, 63, 151)
+    return (126, 0, 35)
+
+def phaqi_radius(v):
+    if v <= 50:  return 3
+    if v <= 100: return 4
+    if v <= 150: return 5
+    if v <= 200: return 6
+    if v <= 300: return 8
+    return 10
+
+def lon_lat_to_tile(lon, lat, z):
+    n = 2 ** z
+    x = int((lon + 180) / 360 * n)
+    lat_r = math.radians(lat)
+    y = int((1 - math.log(math.tan(lat_r) + 1 / math.cos(lat_r)) / math.pi) / 2 * n)
+    return x, y
+
+def lon_lat_to_px(lon, lat, tx0, ty0, z):
+    n = 2 ** z
+    px = (lon + 180) / 360 * n * TILE_SIZE - tx0 * TILE_SIZE
+    lat_r = math.radians(lat)
+    py = (1 - math.log(math.tan(lat_r) + 1 / math.cos(lat_r)) / math.pi) / 2 * n * TILE_SIZE - ty0 * TILE_SIZE
+    return int(round(px)), int(round(py))
+
+all_lats = [p['lat'] for f in frames_data for p in f['pts']]
+all_lons = [p['lon'] for f in frames_data for p in f['pts']]
+pad = max(max(all_lats)-min(all_lats), max(all_lons)-min(all_lons)) * 0.4 + 0.005
+
+lon_span = max(all_lons) - min(all_lons) + pad * 2
+zoom = max(10, min(14, int(math.log2(900 * 0.4 * 360 / (256 * lon_span))) + 1))
+
+tx0, ty0 = lon_lat_to_tile(min(all_lons) - pad, max(all_lats) + pad, zoom)
+tx1, ty1 = lon_lat_to_tile(max(all_lons) + pad, min(all_lats) - pad, zoom)
+tx0, tx1 = min(tx0, tx1), max(tx0, tx1)
+ty0, ty1 = min(ty0, ty1), max(ty0, ty1)
+iw = (tx1 - tx0 + 1) * TILE_SIZE
+ih = (ty1 - ty0 + 1) * TILE_SIZE
+
+basemap = Image.new('RGB', (iw, ih), (18, 18, 30))
+for tx in range(tx0, tx1 + 1):
+    for ty in range(ty0, ty1 + 1):
+        url = f"https://a.basemaps.cartocdn.com/dark_all/{zoom}/{tx}/{ty}.png"
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'RenderStudio-AQI/1.0'})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                tile = Image.open(io.BytesIO(r.read())).convert('RGB')
+            basemap.paste(tile, ((tx - tx0) * TILE_SIZE, (ty - ty0) * TILE_SIZE))
+        except:
+            pass
+
+try:
+    font    = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 18)
+    font_sm = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
+except:
+    font = font_sm = ImageFont.load_default()
+
+legend = [
+    ((0, 176, 80),   '0-50   Good'),
+    ((255, 255, 0),  '51-100 Fair'),
+    ((255, 126, 0),  '101-150 Unhealthy'),
+    ((255, 0, 0),    '151-200 Very Unhealthy'),
+    ((143, 63, 151), '201-300 Acutely Unhealthy'),
+    ((126, 0, 35),   '301+   Emergency'),
+]
+box_r, row_h = 6, 20
+leg_w, leg_h = 205, len(legend) * row_h + 16
+leg_img = Image.new('RGBA', (leg_w, leg_h), (0, 0, 0, 0))
+leg_draw = ImageDraw.Draw(leg_img)
+leg_draw.rectangle([0, 0, leg_w - 1, leg_h - 1], fill=(0, 0, 0, 160))
+for i, (c, label) in enumerate(legend):
+    cy = 8 + i * row_h + box_r
+    leg_draw.ellipse([8-box_r, cy-box_r, 8+box_r, cy+box_r], fill=(*c, 220))
+    leg_draw.text((8 + box_r + 6, cy - 8), label, fill=(240, 240, 240), font=font_sm)
+
+gif_frames = []
+for frame in frames_data:
+    img = basemap.copy().convert('RGBA')
+    draw = ImageDraw.Draw(img, 'RGBA')
+
+    for p in frame['pts']:
+        phaqi = pm25_to_phaqi(p['pm25'])
+        px_x, px_y = lon_lat_to_px(p['lon'], p['lat'], tx0, ty0, zoom)
+        r = phaqi_radius(phaqi)
+        c = phaqi_color(phaqi)
+        draw.ellipse([px_x-r, px_y-r, px_x+r, px_y+r], fill=(*c, 230))
+
+    draw.rectangle([0, ih - 36, iw, ih], fill=(0, 0, 0, 200))
+    dt_pht = datetime.fromisoformat(frame['hour'].replace('Z', '+00:00')).astimezone(PHT)
+    draw.text((10, ih - 28), f"{city}  {dt_pht.strftime('%Y-%m-%d  %H:%M PHT')}  |  PHAQI (DENR)", fill=(220, 220, 220), font=font)
+
+    img.paste(leg_img, (8, 8), leg_img)
+    gif_frames.append(img.convert('P', palette=Image.ADAPTIVE, colors=256))
+
+buf = io.BytesIO()
+gif_frames[0].save(buf, format='GIF', save_all=True, append_images=gif_frames[1:],
+                   loop=0, duration=600, optimize=False)
+sys.stdout.buffer.write(buf.getvalue())
+`;
+
+    const { execFile } = await import('child_process');
+    const gifBuf = await new Promise((resolve, reject) => {
+      execFile('/opt/manim/bin/python3', ['-c', pythonScript], {
+        maxBuffer: 50 * 1024 * 1024, timeout: 120_000, encoding: 'buffer',
+      }, (err, stdout, stderr) => {
+        if (err) return reject(new Error(stderr?.toString?.() || String(err)));
+        resolve(stdout);
+      });
+    });
+
+    res.set({
+      'Content-Type': 'image/gif',
+      'Content-Disposition': `inline; filename="phaqi-${cityName.replace(/\s+/g, '-')}-24h.gif"`,
+      'Cache-Control': 'no-cache',
+    });
+    res.send(gifBuf);
+  } catch (err) {
+    console.error('[aqi/render-gif-phaqi] failed:', err);
+    res.status(500).json({ error: String(err?.message || err) });
+  }
+});
+
 // ─── Require auth for all /api/* routes ───────────────────────────────────
 app.use('/api', requireAuth);
 
