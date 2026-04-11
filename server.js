@@ -775,19 +775,14 @@ app.get('/api/aqi/render-gif', async (req, res) => {
       seen.add(k); return true;
     });
 
-    // 2. Fetch 24h history for every sensor in parallel
-    const histories = await Promise.all(
-      sensors.map(s =>
-        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range?dsId=${s.ds_id}&days=3`)
-          .then(r => r.ok ? r.json() : [])
-          .catch(() => [])
-      )
-    );
+    // 2. Fetch full history for ALL sensors in one Clarity call
+    const histRes = await fetch('https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=3');
+    const histAll = histRes.ok ? await histRes.json() : {};
 
     // 3. Build timeline: { isoHour → [ {lat, lon, aqi, name} ] }
     const timeline = new Map();
-    sensors.forEach((s, i) => {
-      const hist = Array.isArray(histories[i]) ? histories[i] : Object.values(histories[i] || {});
+    sensors.forEach(s => {
+      const hist = histAll[s.ds_id] ?? [];
       hist.forEach(entry => {
         if (!entry?.hour || entry.aqi == null) return;
         const h = entry.hour;
@@ -976,16 +971,12 @@ app.get('/api/aqi/render-gif-phaqi', async (req, res) => {
     });
     if (sensors.length === 0) return res.status(404).json({ error: 'No sensors.' });
 
-    const histories = await Promise.all(
-      sensors.map(s =>
-        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range?dsId=${s.ds_id}&days=3`)
-          .then(r => r.ok ? r.json() : []).catch(() => [])
-      )
-    );
+    const histRes = await fetch('https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=3');
+    const histAll = histRes.ok ? await histRes.json() : {};
 
     const timeline = new Map();
-    sensors.forEach((s, i) => {
-      const hist = Array.isArray(histories[i]) ? histories[i] : Object.values(histories[i] || {});
+    sensors.forEach(s => {
+      const hist = histAll[s.ds_id] ?? [];
       hist.forEach(entry => {
         if (!entry?.hour || entry.pm25 == null) return;
         const h = entry.hour;
