@@ -927,12 +927,15 @@ sys.stdout.buffer.write(buf.getvalue())
 `;
 
     const { execFile } = await import('child_process');
+    const tmpScript = path.join(os.tmpdir(), `aqi_gif_${Date.now()}_${Math.random().toString(36).slice(2)}.py`);
+    await fsp.writeFile(tmpScript, pythonScript, 'utf-8');
     const gifBuf = await new Promise((resolve, reject) => {
-      execFile('/opt/manim/bin/python3', ['-c', pythonScript], {
+      execFile('/opt/manim/bin/python3', [tmpScript], {
         maxBuffer: 50 * 1024 * 1024,
         timeout: 120_000,
         encoding: 'buffer',
       }, (err, stdout, stderr) => {
+        fsp.unlink(tmpScript).catch(() => {});
         if (err) return reject(new Error(stderr?.toString?.() || String(err)));
         resolve(stdout);
       });
@@ -940,7 +943,7 @@ sys.stdout.buffer.write(buf.getvalue())
 
     res.set({
       'Content-Type': 'image/gif',
-      'Content-Disposition': `inline; filename="aqi-${cityName.replace(/\s+/g, '-')}-24h.gif"`,
+      'Content-Disposition': `inline; filename="aqi-${cityName.replace(/\s+/g, '-')}-3d.gif"`,
       'Cache-Control': 'no-cache',
     });
     res.send(gifBuf);
@@ -1124,10 +1127,13 @@ sys.stdout.buffer.write(buf.getvalue())
 `;
 
     const { execFile } = await import('child_process');
+    const tmpScript = path.join(os.tmpdir(), `phaqi_gif_${Date.now()}_${Math.random().toString(36).slice(2)}.py`);
+    await fsp.writeFile(tmpScript, pythonScript, 'utf-8');
     const gifBuf = await new Promise((resolve, reject) => {
-      execFile('/opt/manim/bin/python3', ['-c', pythonScript], {
+      execFile('/opt/manim/bin/python3', [tmpScript], {
         maxBuffer: 50 * 1024 * 1024, timeout: 120_000, encoding: 'buffer',
       }, (err, stdout, stderr) => {
+        fsp.unlink(tmpScript).catch(() => {});
         if (err) return reject(new Error(stderr?.toString?.() || String(err)));
         resolve(stdout);
       });
@@ -1135,7 +1141,7 @@ sys.stdout.buffer.write(buf.getvalue())
 
     res.set({
       'Content-Type': 'image/gif',
-      'Content-Disposition': `inline; filename="phaqi-${cityName.replace(/\s+/g, '-')}-24h.gif"`,
+      'Content-Disposition': `inline; filename="phaqi-${cityName.replace(/\s+/g, '-')}-3d.gif"`,
       'Cache-Control': 'no-cache',
     });
     res.send(gifBuf);
