@@ -756,6 +756,7 @@ app.get('/api/aqi/render-gif', async (req, res) => {
   const lat     = parseFloat(req.query.lat    ?? '14.5995');
   const lon     = parseFloat(req.query.lon    ?? '120.9842');
   const nearby  = parseInt(req.query.nearby   ?? '50', 10);
+  const hours   = Math.min(Math.max(parseInt(req.query.hours ?? '72', 10), 1), 72);
   const cityName = req.query.name || 'Metro Manila';
 
   try {
@@ -776,13 +777,15 @@ app.get('/api/aqi/render-gif', async (req, res) => {
     });
 
     // 2. Fetch full history for ALL sensors in one Clarity call
-    const histRes = await fetch('https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=3');
+    const days = Math.ceil(hours / 24);
+    const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+    const histRes = await fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=${days}`);
     const histAll = histRes.ok ? await histRes.json() : {};
 
     // 3. Build timeline: { isoHour → [ {lat, lon, aqi, name} ] }
     const timeline = new Map();
     sensors.forEach(s => {
-      const hist = histAll[s.ds_id] ?? [];
+      const hist = (histAll[s.ds_id] ?? []).filter(e => e.hour >= cutoff);
       hist.forEach(entry => {
         if (!entry?.hour || entry.aqi == null) return;
         const h = entry.hour;
@@ -943,7 +946,7 @@ sys.stdout.buffer.write(buf.getvalue())
 
     res.set({
       'Content-Type': 'image/gif',
-      'Content-Disposition': `inline; filename="aqi-${cityName.replace(/\s+/g, '-')}-3d.gif"`,
+      'Content-Disposition': `inline; filename="aqi-${cityName.replace(/\s+/g, '-')}-${hours}h.gif"`,
       'Cache-Control': 'no-cache',
     });
     res.send(gifBuf);
@@ -960,6 +963,7 @@ app.get('/api/aqi/render-gif-phaqi', async (req, res) => {
   const lat      = parseFloat(req.query.lat    ?? '14.5995');
   const lon      = parseFloat(req.query.lon    ?? '120.9842');
   const nearby   = parseInt(req.query.nearby   ?? '50', 10);
+  const hours    = Math.min(Math.max(parseInt(req.query.hours ?? '72', 10), 1), 72);
   const cityName = req.query.name || 'Metro Manila';
 
   try {
@@ -974,12 +978,14 @@ app.get('/api/aqi/render-gif-phaqi', async (req, res) => {
     });
     if (sensors.length === 0) return res.status(404).json({ error: 'No sensors.' });
 
-    const histRes = await fetch('https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=3');
+    const days = Math.ceil(hours / 24);
+    const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+    const histRes = await fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=${days}`);
     const histAll = histRes.ok ? await histRes.json() : {};
 
     const timeline = new Map();
     sensors.forEach(s => {
-      const hist = histAll[s.ds_id] ?? [];
+      const hist = (histAll[s.ds_id] ?? []).filter(e => e.hour >= cutoff);
       hist.forEach(entry => {
         if (!entry?.hour || entry.pm25 == null) return;
         const h = entry.hour;
@@ -1141,7 +1147,7 @@ sys.stdout.buffer.write(buf.getvalue())
 
     res.set({
       'Content-Type': 'image/gif',
-      'Content-Disposition': `inline; filename="phaqi-${cityName.replace(/\s+/g, '-')}-3d.gif"`,
+      'Content-Disposition': `inline; filename="phaqi-${cityName.replace(/\s+/g, '-')}-${hours}h.gif"`,
       'Cache-Control': 'no-cache',
     });
     res.send(gifBuf);

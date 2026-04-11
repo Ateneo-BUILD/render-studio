@@ -214,6 +214,7 @@ export default function MapvideoEditor({ fileId }) {
   const [aiOpen, setAiOpen]           = useState(false);
   const [regionIds, setRegionIds]     = useState([]);
   const [showFirstRun, setShowFirstRun] = useState(() => isBlankDoc(parseDoc(content)));
+  const [aqiHours, setAqiHours]         = useState(72);
 
   const undoStack = useRef([]);
   const redoStack = useRef([]);
@@ -459,15 +460,28 @@ export default function MapvideoEditor({ fileId }) {
           🌫 Live AQI
         </button>
 
+        <input
+          type="number"
+          min="1"
+          max="72"
+          value={aqiHours}
+          onChange={e => setAqiHours(Math.min(72, Math.max(1, parseInt(e.target.value) || 72)))}
+          title="History window in hours (1–72)"
+          style={{ width: 52, padding: '2px 4px', fontSize: 12, textAlign: 'center',
+                   background: 'var(--bg-input, #1e1e2e)', color: 'inherit',
+                   border: '1px solid var(--border, #444)', borderRadius: 4 }}
+        />
+        <span style={{ fontSize: 11, opacity: 0.6 }}>h</span>
+
         <button
           className="editor-template-btn"
-          title="Render 24h animated AQI map (Clarity hourly history → animated GIF, ~20s)"
+          title={`Render ${aqiHours}h animated EPA AQI map (Clarity hourly history → animated GIF, ~20s)`}
           onClick={async (event) => {
             const btn = event.currentTarget;
             btn.disabled = true;
             btn.textContent = '⏳ Fetching…';
             try {
-              const r = await fetch('/api/aqi/render-gif?lat=14.5995&lon=120.9842&nearby=50');
+              const r = await fetch(`/api/aqi/render-gif?lat=14.5995&lon=120.9842&nearby=50&hours=${aqiHours}`);
               if (!r.ok) {
                 const err = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
                 throw new Error(err.error || `HTTP ${r.status}`);
@@ -477,29 +491,29 @@ export default function MapvideoEditor({ fileId }) {
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `aqi-metro-manila-24h-${new Date().toISOString().slice(0,10)}.gif`;
+              a.download = `aqi-metro-manila-${aqiHours}h-${new Date().toISOString().slice(0,10)}.gif`;
               a.click();
               URL.revokeObjectURL(url);
             } catch (e) {
               alert(`AQI animation failed: ${e.message}`);
             } finally {
               btn.disabled = false;
-              btn.textContent = '🎬 AQI 3d';
+              btn.textContent = '🎬 AQI';
             }
           }}
         >
-          🎬 AQI 3d
+          🎬 AQI
         </button>
 
         <button
           className="editor-template-btn"
-          title="Render 24h animated PHAQI map using DENR breakpoints (PM2.5 → Philippine AQI, ~20s)"
+          title={`Render ${aqiHours}h animated PHAQI map using DENR breakpoints (PM2.5 → Philippine AQI, ~20s)`}
           onClick={async (event) => {
             const btn = event.currentTarget;
             btn.disabled = true;
             btn.textContent = '⏳ Fetching…';
             try {
-              const r = await fetch('/api/aqi/render-gif-phaqi?lat=14.5995&lon=120.9842&nearby=50');
+              const r = await fetch(`/api/aqi/render-gif-phaqi?lat=14.5995&lon=120.9842&nearby=50&hours=${aqiHours}`);
               if (!r.ok) {
                 const err = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
                 throw new Error(err.error || `HTTP ${r.status}`);
@@ -509,18 +523,18 @@ export default function MapvideoEditor({ fileId }) {
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `phaqi-metro-manila-24h-${new Date().toISOString().slice(0,10)}.gif`;
+              a.download = `phaqi-metro-manila-${aqiHours}h-${new Date().toISOString().slice(0,10)}.gif`;
               a.click();
               URL.revokeObjectURL(url);
             } catch (e) {
               alert(`PHAQI animation failed: ${e.message}`);
             } finally {
               btn.disabled = false;
-              btn.textContent = '🇵🇭 PHAQI 3d';
+              btn.textContent = '🇵🇭 PHAQI';
             }
           }}
         >
-          🇵🇭 PHAQI 3d
+          🇵🇭 PHAQI
         </button>
 
         {projectBrand && (
