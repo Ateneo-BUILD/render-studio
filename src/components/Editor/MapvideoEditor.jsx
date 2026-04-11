@@ -460,18 +460,23 @@ export default function MapvideoEditor({ fileId }) {
           🌫 Live AQI
         </button>
 
-        <input
-          type="number"
-          min="1"
-          max="72"
-          value={aqiHours}
-          onChange={e => setAqiHours(Math.min(72, Math.max(1, parseInt(e.target.value) || 72)))}
-          title="History window in hours (1–72)"
-          style={{ width: 52, padding: '2px 4px', fontSize: 12, textAlign: 'center',
-                   background: 'var(--bg-input, #1e1e2e)', color: 'inherit',
-                   border: '1px solid var(--border, #444)', borderRadius: 4 }}
-        />
-        <span style={{ fontSize: 11, opacity: 0.6 }}>h</span>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 12,
+                         background: 'var(--bg-input, #1e1e2e)',
+                         border: '1px solid var(--border, #555)', borderRadius: 4,
+                         padding: '2px 6px', cursor: 'default', userSelect: 'none' }}
+               title="History window in hours (1–72)">
+          <span style={{ opacity: 0.7 }}>⏱</span>
+          <input
+            type="number"
+            min="1"
+            max="72"
+            value={aqiHours}
+            onChange={e => setAqiHours(Math.min(72, Math.max(1, parseInt(e.target.value) || 72)))}
+            style={{ width: 36, padding: 0, fontSize: 12, textAlign: 'center',
+                     background: 'transparent', color: 'inherit', border: 'none', outline: 'none' }}
+          />
+          <span style={{ opacity: 0.7 }}>h</span>
+        </label>
 
         <button
           className="editor-template-btn"
