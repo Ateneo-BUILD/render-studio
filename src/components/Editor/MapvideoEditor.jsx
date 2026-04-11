@@ -484,11 +484,11 @@ export default function MapvideoEditor({ fileId }) {
               alert(`AQI animation failed: ${e.message}`);
             } finally {
               btn.disabled = false;
-              btn.textContent = '🎬 AQI 24h';
+              btn.textContent = '🎬 AQI 3d';
             }
           }}
         >
-          🎬 AQI 24h
+          🎬 AQI 3d
         </button>
 
         <button
@@ -516,11 +516,11 @@ export default function MapvideoEditor({ fileId }) {
               alert(`PHAQI animation failed: ${e.message}`);
             } finally {
               btn.disabled = false;
-              btn.textContent = '🇵🇭 PHAQI 24h';
+              btn.textContent = '🇵🇭 PHAQI 3d';
             }
           }}
         >
-          🇵🇭 PHAQI 24h
+          🇵🇭 PHAQI 3d
         </button>
 
         {projectBrand && (

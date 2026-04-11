@@ -778,7 +778,7 @@ app.get('/api/aqi/render-gif', async (req, res) => {
     // 2. Fetch 24h history for every sensor in parallel
     const histories = await Promise.all(
       sensors.map(s =>
-        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history?dsId=${s.ds_id}`)
+        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range?dsId=${s.ds_id}&days=3`)
           .then(r => r.ok ? r.json() : [])
           .catch(() => [])
       )
@@ -978,7 +978,7 @@ app.get('/api/aqi/render-gif-phaqi', async (req, res) => {
 
     const histories = await Promise.all(
       sensors.map(s =>
-        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history?dsId=${s.ds_id}`)
+        fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range?dsId=${s.ds_id}&days=3`)
           .then(r => r.ok ? r.json() : []).catch(() => [])
       )
     );
