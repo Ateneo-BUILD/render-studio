@@ -1,8 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import {
   FileText, GitBranch, Network, Clock, QrCode,
   Pencil as PencilIcon, Share2, Plus, Trash2, Play,
   File, BookOpen, Clapperboard, BarChart2, Layers, Image as ImageIcon, Presentation, Globe, Database,
+  Folder, FolderOpen, ChevronRight, ChevronDown,
 } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
@@ -10,30 +11,30 @@ import ContextMenu from '../common/ContextMenu.jsx';
 
 // File type → icon mapping
 const FILE_TYPE_ICONS = {
-  md:         (p) => <FileText size={13} className="file-icon md" />,
-  tex:        (p) => <BookOpen size={13} className="file-icon tex" />,
-  mermaid:    (p) => <GitBranch size={13} className="file-icon mermaid" />,
-  mindmap:    (p) => <Network size={13} className="file-icon mindmap" />,
-  timeline:   (p) => <Clock size={13} className="file-icon timeline" />,
-  excalidraw: (p) => <PencilIcon size={13} className="file-icon excalidraw-file" />,
-  reveal:     (p) => <Play size={13} className="file-icon reveal" />,
-  drawio:     (p) => <Share2 size={13} className="file-icon drawio" />,
-  qr:         (p) => <QrCode size={13} className="file-icon qr" />,
-  manim:      (p) => <Clapperboard size={13} className="file-icon manim" />,
-  chart:      (p) => <BarChart2 size={13} className="file-icon chart" />,
-  notebook:   (p) => <Layers   size={13} className="file-icon notebook" />,
-  image:      (p) => <ImageIcon size={13} className="file-icon image" />,
-  rslides:    (p) => <Presentation size={13} className="file-icon rslides" />,
-  mapvideo:   (p) => <Globe size={13} className="file-icon mapvideo" />,
-  lottie:     (p) => <Play size={13} className="file-icon reveal" />,
-  theatre:    (p) => <Clapperboard size={13} className="file-icon manim" />,
-  infographic: (p) => <Layers   size={13} className="file-icon notebook" />,
-  datasource:  (p) => <Database size={13} className="file-icon chart" />,
-  png:        (p) => <ImageIcon size={13} className="file-icon image" />,
-  jpg:        (p) => <ImageIcon size={13} className="file-icon image" />,
-  jpeg:       (p) => <ImageIcon size={13} className="file-icon image" />,
-  webp:       (p) => <ImageIcon size={13} className="file-icon image" />,
-  gif:        (p) => <ImageIcon size={13} className="file-icon image" />,
+  md:         () => <FileText size={13} className="file-icon md" />,
+  tex:        () => <BookOpen size={13} className="file-icon tex" />,
+  mermaid:    () => <GitBranch size={13} className="file-icon mermaid" />,
+  mindmap:    () => <Network size={13} className="file-icon mindmap" />,
+  timeline:   () => <Clock size={13} className="file-icon timeline" />,
+  excalidraw: () => <PencilIcon size={13} className="file-icon excalidraw-file" />,
+  reveal:     () => <Play size={13} className="file-icon reveal" />,
+  drawio:     () => <Share2 size={13} className="file-icon drawio" />,
+  qr:         () => <QrCode size={13} className="file-icon qr" />,
+  manim:      () => <Clapperboard size={13} className="file-icon manim" />,
+  chart:      () => <BarChart2 size={13} className="file-icon chart" />,
+  notebook:   () => <Layers   size={13} className="file-icon notebook" />,
+  image:      () => <ImageIcon size={13} className="file-icon image" />,
+  rslides:    () => <Presentation size={13} className="file-icon rslides" />,
+  mapvideo:   () => <Globe size={13} className="file-icon mapvideo" />,
+  lottie:     () => <Play size={13} className="file-icon reveal" />,
+  theatre:    () => <Clapperboard size={13} className="file-icon manim" />,
+  infographic: () => <Layers   size={13} className="file-icon notebook" />,
+  datasource:  () => <Database size={13} className="file-icon chart" />,
+  png:        () => <ImageIcon size={13} className="file-icon image" />,
+  jpg:        () => <ImageIcon size={13} className="file-icon image" />,
+  jpeg:       () => <ImageIcon size={13} className="file-icon image" />,
+  webp:       () => <ImageIcon size={13} className="file-icon image" />,
+  gif:        () => <ImageIcon size={13} className="file-icon image" />,
 };
 
 function fileIcon(type) {
@@ -61,6 +62,49 @@ const FILE_TYPES = [
   { ext: 'tex',        label: 'LaTeX' },
 ];
 
+/** Group projectFiles into { '': [...rootFiles], 'folder': [...], 'a/b': [...] } */
+function groupByFolder(files) {
+  const groups = {};
+  for (const file of files) {
+    const parts = file.name.split('/');
+    const folder = parts.length > 1 ? parts.slice(0, -1).join('/') : '';
+    if (!groups[folder]) groups[folder] = [];
+    groups[folder].push(file);
+  }
+  return groups;
+}
+
+/** Render a single file row */
+function FileRow({ file, projectId, activeFileId, openFiles, onOpen, onDelete, onCtx, indent = 0 }) {
+  const fileId = `${projectId}/${file.name}`;
+  const isActive = activeFileId === fileId;
+  const isDirty = openFiles.find(f => f.id === fileId)?.isDirty;
+  const baseName = file.name.split('/').pop();
+
+  return (
+    <div
+      className={`file-row${isActive ? ' active' : ''}`}
+      style={{ paddingLeft: `${22 + indent * 12}px` }}
+      onClick={() => onOpen(projectId, file.name)}
+      onContextMenu={(e) => onCtx(e, file.name)}
+    >
+      {fileIcon(file.type)}
+      <span className="file-name" title={file.name}>{baseName}</span>
+      {isDirty && <span className="file-dirty" title="Unsaved changes" />}
+      <span className="file-actions">
+        <button
+          className="sidebar-icon-btn"
+          style={{ padding: '2px' }}
+          title="Delete file"
+          onClick={(e) => { e.stopPropagation(); onDelete(file.name); }}
+        >
+          <Trash2 size={10} />
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export default function FileTree({ projectId }) {
   const projectFiles = useStore(s => s.projectFiles);
   const openFiles    = useStore(s => s.openFiles);
@@ -72,13 +116,14 @@ export default function FileTree({ projectId }) {
   const [showNew, setShowNew]         = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [newFileType, setNewFileType] = useState('md');
-  const [ctxMenu, setCtxMenu]         = useState(null); // { x, y, name }
-  const [confirmDel, setConfirmDel]   = useState(null); // filename
+  const [ctxMenu, setCtxMenu]         = useState(null);
+  const [confirmDel, setConfirmDel]   = useState(null);
+  // Track collapsed folders: Set of folder paths
+  const [collapsed, setCollapsed]     = useState(new Set());
 
   const handleCreate = useCallback(async () => {
     let name = newFileName.trim();
     if (!name) return;
-    // Auto-append extension if missing
     if (!name.includes('.')) name = `${name}.${newFileType}`;
     await createFile(projectId, name);
     setShowNew(false);
@@ -98,8 +143,19 @@ export default function FileTree({ projectId }) {
     setCtxMenu({ x: e.clientX, y: e.clientY, name });
   }, []);
 
-  const isDirtyFile = (name) =>
-    openFiles.find(f => f.id === `${projectId}/${name}`)?.isDirty;
+  const toggleFolder = useCallback((folder) => {
+    setCollapsed(prev => {
+      const next = new Set(prev);
+      next.has(folder) ? next.delete(folder) : next.add(folder);
+      return next;
+    });
+  }, []);
+
+  const grouped = useMemo(() => groupByFolder(projectFiles), [projectFiles]);
+
+  // Render order: root files first, then folders sorted alphabetically
+  const rootFiles = grouped[''] ?? [];
+  const folders = Object.keys(grouped).filter(k => k !== '').sort();
 
   return (
     <>
@@ -121,33 +177,66 @@ export default function FileTree({ projectId }) {
           No files yet
         </p>
       ) : (
-        projectFiles.map(file => {
-          const fileId = `${projectId}/${file.name}`;
-          const isActive = activeFileId === fileId;
-          const dirty = isDirtyFile(file.name);
-          return (
-            <div
+        <>
+          {/* Root-level files */}
+          {rootFiles.map(file => (
+            <FileRow
               key={file.name}
-              className={`file-row${isActive ? ' active' : ''}`}
-              onClick={() => openFile(projectId, file.name)}
-              onContextMenu={(e) => openCtx(e, file.name)}
-            >
-              {fileIcon(file.type)}
-              <span className="file-name" title={file.name}>{file.name}</span>
-              {dirty && <span className="file-dirty" title="Unsaved changes" />}
-              <span className="file-actions">
-                <button
-                  className="sidebar-icon-btn"
-                  style={{ padding: '2px' }}
-                  title="Delete file"
-                  onClick={(e) => { e.stopPropagation(); setConfirmDel(file.name); }}
+              file={file}
+              projectId={projectId}
+              activeFileId={activeFileId}
+              openFiles={openFiles}
+              onOpen={openFile}
+              onDelete={setConfirmDel}
+              onCtx={openCtx}
+              indent={0}
+            />
+          ))}
+
+          {/* Subfolders */}
+          {folders.map(folder => {
+            const isCollapsed = collapsed.has(folder);
+            const folderLabel = folder.split('/').pop();
+            const depth = folder.split('/').length - 1;
+            return (
+              <div key={folder}>
+                {/* Folder header row */}
+                <div
+                  className="file-row folder-row"
+                  style={{ paddingLeft: `${22 + depth * 12}px`, cursor: 'pointer', opacity: 0.85 }}
+                  onClick={() => toggleFolder(folder)}
                 >
-                  <Trash2 size={10} />
-                </button>
-              </span>
-            </div>
-          );
-        })
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 0 }}>
+                    {isCollapsed
+                      ? <ChevronRight size={11} style={{ flexShrink: 0 }} />
+                      : <ChevronDown  size={11} style={{ flexShrink: 0 }} />
+                    }
+                    {isCollapsed
+                      ? <Folder     size={13} className="file-icon" style={{ flexShrink: 0 }} />
+                      : <FolderOpen size={13} className="file-icon" style={{ flexShrink: 0 }} />
+                    }
+                    <span className="file-name" style={{ fontStyle: 'italic' }}>{folderLabel}</span>
+                  </span>
+                </div>
+
+                {/* Files inside folder */}
+                {!isCollapsed && grouped[folder].map(file => (
+                  <FileRow
+                    key={file.name}
+                    file={file}
+                    projectId={projectId}
+                    activeFileId={activeFileId}
+                    openFiles={openFiles}
+                    onOpen={openFile}
+                    onDelete={setConfirmDel}
+                    onCtx={openCtx}
+                    indent={depth + 1}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </>
       )}
 
       {/* ── Context menu ────────────────────────────────────────────── */}
@@ -187,7 +276,7 @@ export default function FileTree({ projectId }) {
         >
           <input
             className="dialog-input"
-            placeholder="Filename (e.g. notes)"
+            placeholder="Filename or path (e.g. sketches/notes)"
             value={newFileName}
             onChange={(e) => setNewFileName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); }}
@@ -208,6 +297,7 @@ export default function FileTree({ projectId }) {
           </div>
           <p style={{ fontSize: '11px', color: 'var(--color-dim)' }}>
             Extension <code>.{newFileType}</code> will be added automatically if omitted.
+            Include a <code>/</code> to create in a subfolder (e.g. <code>sketches/drawing</code>).
           </p>
         </Dialog>
       )}

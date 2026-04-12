@@ -45,6 +45,43 @@ export function makeClient(tokens, onRefresh) {
 
 // ── Internal helpers ───────────────────────────────────────────────────────
 
+/** Recursively list all non-folder files inside parentId, returning { path, id }[].
+ *  path is relative to the project root, e.g. "sketches/drawing.excalidraw". */
+async function scanSubfolders(driveApi, parentId, prefix = '') {
+  const resp = await driveApi.files.list({
+    q: `'${parentId}' in parents and trashed=false`,
+    fields: 'files(id,name,mimeType)',
+    spaces: 'drive',
+    pageSize: 200,
+  });
+  const results = [];
+  for (const file of resp.data.files || []) {
+    if (file.name === 'project.json') continue;
+    if (file.mimeType === FOLDER_MIME) {
+      const sub = await scanSubfolders(driveApi, file.id, `${prefix}${file.name}/`);
+      results.push(...sub);
+    } else {
+      results.push({ path: prefix + file.name, id: file.id });
+    }
+  }
+  return results;
+}
+
+/** Find or create a subfolder by name inside parentId. Returns the folder Drive ID. */
+async function findOrCreateSubfolder(driveApi, parentId, folderName) {
+  const resp = await driveApi.files.list({
+    q: `'${parentId}' in parents and name='${folderName}' and mimeType='${FOLDER_MIME}' and trashed=false`,
+    fields: 'files(id)',
+    spaces: 'drive',
+  });
+  if (resp.data.files?.length) return resp.data.files[0].id;
+  const created = await driveApi.files.create({
+    requestBody: { name: folderName, mimeType: FOLDER_MIME, parents: [parentId] },
+    fields: 'id',
+  });
+  return created.data.id;
+}
+
 async function collectStream(readable) {
   const chunks = [];
   for await (const chunk of readable) {
@@ -257,11 +294,31 @@ export async function deleteProject(driveApi, folderId) {
 }
 
 /**
- * List files in a project. Returns manifest.assets array.
+ * List files in a project.
+ * Scans Drive subfolders to auto-discover files not yet in the manifest
+ * (e.g. Excalidraw files imported directly into Drive subfolders).
+ * Newly discovered files are registered in project.json automatically.
+ * Returns manifest.assets array, which may include paths like "folder/file.excalidraw".
  */
 export async function listFiles(driveApi, folderId) {
-  const { manifest } = await readProjectManifest(driveApi, folderId);
+  const { manifest, manifestFileId } = await readProjectManifest(driveApi, folderId);
   if (!manifest) return [];
+
+  // Scan all files in Drive (root + subfolders) and register any not yet in manifest
+  const driveFiles = await scanSubfolders(driveApi, folderId);
+  let dirty = false;
+  for (const { path, id } of driveFiles) {
+    if (!manifest.driveFileIds[path]) {
+      manifest.driveFileIds[path] = id;
+      const ext = path.split('.').pop() || 'txt';
+      if (!manifest.assets.find(a => a.name === path)) {
+        manifest.assets.push({ name: path, type: ext });
+        dirty = true;
+      }
+    }
+  }
+  if (dirty) await saveProjectManifest(driveApi, folderId, manifest, manifestFileId);
+
   return manifest.assets;
 }
 
@@ -278,6 +335,8 @@ export async function readFile(driveApi, folderId, filename) {
 
 /**
  * Create or update a text file in Drive. Registers the file in the manifest.
+ * filename may include a subfolder path, e.g. "sketches/drawing.excalidraw".
+ * The subfolder is created in Drive if it doesn't exist yet.
  */
 export async function writeFile(driveApi, folderId, filename, content, mimeType = 'text/plain') {
   const { manifest, manifestFileId } = await readProjectManifest(driveApi, folderId);
@@ -287,7 +346,14 @@ export async function writeFile(driveApi, folderId, filename, content, mimeType 
   if (existingId) {
     await updateInDrive(driveApi, existingId, content, mimeType);
   } else {
-    const newId = await uploadToDrive(driveApi, folderId, filename, content, mimeType);
+    // Resolve the Drive folder for the file (creating subfolders as needed)
+    const parts = filename.split('/');
+    let targetFolderId = folderId;
+    for (const part of parts.slice(0, -1)) {
+      targetFolderId = await findOrCreateSubfolder(driveApi, targetFolderId, part);
+    }
+    const baseName = parts[parts.length - 1];
+    const newId = await uploadToDrive(driveApi, targetFolderId, baseName, content, mimeType);
     manifest.driveFileIds[filename] = newId;
     const ext = filename.split('.').pop() || 'txt';
     if (!manifest.assets.find((a) => a.name === filename)) {
@@ -300,22 +366,28 @@ export async function writeFile(driveApi, folderId, filename, content, mimeType 
 
 /**
  * Create or update a binary file in Drive. Registers the file in the manifest.
+ * filename may include a subfolder path (e.g. "images/photo.png").
  */
 export async function writeFileBuffer(driveApi, folderId, filename, buffer, mimeType = 'application/octet-stream') {
   const { manifest, manifestFileId } = await readProjectManifest(driveApi, folderId);
   if (!manifest) throw new Error('project not found');
 
-  const stream = Readable.from(buffer);
   const existingId = manifest.driveFileIds[filename];
   if (existingId) {
     await driveApi.files.update({
       fileId: existingId,
-      media: { mimeType, body: stream },
+      media: { mimeType, body: Readable.from(buffer) },
     });
   } else {
+    const parts = filename.split('/');
+    let targetFolderId = folderId;
+    for (const part of parts.slice(0, -1)) {
+      targetFolderId = await findOrCreateSubfolder(driveApi, targetFolderId, part);
+    }
+    const baseName = parts[parts.length - 1];
     const resp = await driveApi.files.create({
-      requestBody: { name: filename, parents: [folderId] },
-      media: { mimeType, body: stream },
+      requestBody: { name: baseName, parents: [targetFolderId] },
+      media: { mimeType, body: Readable.from(buffer) },
       fields: 'id',
     });
     manifest.driveFileIds[filename] = resp.data.id;
