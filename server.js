@@ -34,6 +34,14 @@ import * as drive from './driveStorage.js';
 const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Python binary: prefer the Manim venv, fall back to user venv, then system python3
+const PYTHON_BIN = [
+  '/opt/manim/bin/python3',
+  `${os.homedir()}/.manim-venv/bin/python3`,
+  '/opt/homebrew/bin/python3',
+  'python3',
+].find(p => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } }) || 'python3';
 const isDev = process.env.NODE_ENV === 'development';
 const PORT = isDev
   ? (process.env.API_PORT || 8540)
@@ -727,7 +735,7 @@ sys.stdout.buffer.write(buf.getvalue())
     const { execFile } = await import('child_process');
     const pngBuf = await new Promise((resolve, reject) => {
       const chunks = [];
-      const py = execFile('/opt/manim/bin/python3', ['-c', pythonScript], {
+      const py = execFile(PYTHON_BIN, ['-c', pythonScript], {
         maxBuffer: 20 * 1024 * 1024,
         timeout: 30_000,
         encoding: 'buffer',
@@ -748,6 +756,59 @@ sys.stdout.buffer.write(buf.getvalue())
     res.status(500).json({ error: String(err?.message || err) });
   }
 });
+
+// ── Panahon wind history helper ───────────────────────────────────────────
+// Fetches historical 10-min wind observations from the nearest Panahon station
+// that has data and downsamples to hourly { isoHour → { wdir_deg, wspd_mps } }.
+async function fetchWindHistory(centerLat, centerLon, hours) {
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  try {
+    const latestRes = await fetch('https://panahon.observatory.ph/data/api/v1/observations/latest',
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    if (!latestRes.ok) return {};
+    const stations = await latestRes.json();
+
+    const sorted = stations
+      .filter(s => s.lat && s.lon)
+      .map(s => ({ ...s, dist: haversineKm(centerLat, centerLon, s.lat, s.lon) }))
+      .sort((a, b) => a.dist - b.dist);
+
+    const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+    const perPage = Math.min(720, hours * 8); // ~6-8 readings/hr
+
+    for (const station of sorted.slice(0, 6)) {
+      try {
+        const obsRes = await fetch(
+          `https://panahon.observatory.ph/data/api/v1/stations/${station.id}/observations?per_page=${perPage}&page=1`,
+          { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+        if (!obsRes.ok) continue;
+        const obsData = await obsRes.json();
+        if (!obsData.count || !obsData.items?.length) continue;
+
+        const recent = obsData.items.filter(o => o.timestamp >= cutoff && o.wdir != null && o.wspd != null);
+        if (recent.length < 3) continue;
+
+        // Downsample: first occurrence per hour-key = latest reading in that hour (data is desc)
+        const windByHour = {};
+        for (const obs of recent) {
+          const hKey = obs.timestamp.slice(0, 13) + ':00:00.000Z';
+          if (!windByHour[hKey]) windByHour[hKey] = { wdir_deg: obs.wdir, wspd_mps: obs.wspd };
+        }
+
+        return { windByHour, stationName: station.name };
+      } catch { /* try next station */ }
+    }
+  } catch { /* Panahon unavailable — GIF still renders without wind */ }
+  return {};
+}
 
 // ── AQI animated GIF — PUBLIC, no auth ───────────────────────────────────
 // Fetches 24h hourly history for all nearby Clarity sensors, renders each
@@ -800,13 +861,19 @@ app.get('/api/aqi/render-gif', async (req, res) => {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([hour, pts]) => ({ hour, pts }));
 
-    // 4. Run Python GIF renderer
+    // 4. Fetch Panahon wind history (best-effort; GIF renders fine without it)
+    const { windByHour = {}, stationName: windStation = '' } =
+      await fetchWindHistory(lat, lon, hours);
+
+    // 5. Run Python GIF renderer
     const pythonScript = `
 import sys, json, math, io, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 frames_data = ${JSON.stringify(frames)}
 city = ${JSON.stringify(cityName)}
+wind_by_hour = ${JSON.stringify(windByHour)}
+wind_station = ${JSON.stringify(windStation)}
 
 TILE_SIZE = 256
 
@@ -839,6 +906,57 @@ def aqi_radius(v):
     if v <= 200: return 6
     if v <= 300: return 8
     return 10
+
+def deg_to_compass(deg):
+    dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
+    return dirs[round((deg % 360) / 22.5) % 16]
+
+def get_wind_for_hour(hour_iso):
+    if hour_iso in wind_by_hour:
+        return wind_by_hour[hour_iso]
+    # Nearest available reading within 3 hours
+    from datetime import datetime, timezone
+    best, best_delta = None, float('inf')
+    try:
+        frame_dt = datetime.fromisoformat(hour_iso.replace('Z', '+00:00'))
+        for h, w in wind_by_hour.items():
+            delta = abs((frame_dt - datetime.fromisoformat(h.replace('Z', '+00:00'))).total_seconds())
+            if delta < best_delta and delta <= 3 * 3600:
+                best_delta, best = delta, w
+    except Exception:
+        pass
+    return best
+
+def draw_wind_badge(img, draw, wind, font, font_sm, iw):
+    if not wind:
+        return
+    wdir = wind['wdir_deg']
+    wspd = wind['wspd_mps']
+    compass = deg_to_compass(wdir)
+    badge_w, badge_h = 120, 46
+    bx, by = iw - badge_w - 10, 10
+    badge = Image.new('RGBA', (badge_w, badge_h), (0, 0, 0, 0))
+    bdraw = ImageDraw.Draw(badge)
+    bdraw.rectangle([0, 0, badge_w - 1, badge_h - 1], fill=(0, 0, 0, 160))
+    # Arrow: direction wind blows TOWARD = (wdir + 180) % 360
+    ar = 14
+    ax, ay = 22, badge_h // 2
+    angle_rad = math.radians((wdir + 180) % 360)
+    tip_x = ax + ar * math.sin(angle_rad)
+    tip_y = ay - ar * math.cos(angle_rad)
+    tail_x = ax - (ar - 5) * math.sin(angle_rad)
+    tail_y = ay + (ar - 5) * math.cos(angle_rad)
+    bdraw.line([(tail_x, tail_y), (tip_x, tip_y)], fill=(255, 255, 255, 230), width=2)
+    hs = 5
+    perp = math.radians((wdir + 90) % 360)
+    h1 = (tip_x - hs * math.sin(angle_rad) + hs * 0.6 * math.sin(perp),
+          tip_y + hs * math.cos(angle_rad) - hs * 0.6 * math.cos(perp))
+    h2 = (tip_x - hs * math.sin(angle_rad) - hs * 0.6 * math.sin(perp),
+          tip_y + hs * math.cos(angle_rad) + hs * 0.6 * math.cos(perp))
+    bdraw.polygon([(tip_x, tip_y), h1, h2], fill=(255, 255, 255, 230))
+    bdraw.text((ax + ar + 8, 5), compass, fill=(255, 255, 255), font=font)
+    bdraw.text((ax + ar + 8, 25), f"{wspd:.1f} m/s", fill=(190, 190, 190), font=font_sm)
+    img.paste(badge, (bx, by), badge)
 
 # Compute bounding box across ALL frames
 all_lats = [p['lat'] for f in frames_data for p in f['pts']]
@@ -918,6 +1036,9 @@ for frame in frames_data:
     # Legend overlay
     img.paste(leg_img, (8, 8), leg_img)
 
+    # Wind badge (top-right)
+    draw_wind_badge(img, draw, get_wind_for_hour(frame['hour']), font, font_sm, iw)
+
     gif_frames.append(img.convert('P', palette=Image.ADAPTIVE, colors=256))
 
 buf = io.BytesIO()
@@ -933,7 +1054,7 @@ sys.stdout.buffer.write(buf.getvalue())
     const tmpScript = path.join(os.tmpdir(), `aqi_gif_${Date.now()}_${Math.random().toString(36).slice(2)}.py`);
     await fsp.writeFile(tmpScript, pythonScript, 'utf-8');
     const gifBuf = await new Promise((resolve, reject) => {
-      execFile('/opt/manim/bin/python3', [tmpScript], {
+      execFile(PYTHON_BIN, [tmpScript], {
         maxBuffer: 50 * 1024 * 1024,
         timeout: 120_000,
         encoding: 'buffer',
@@ -1000,6 +1121,9 @@ app.get('/api/aqi/render-gif-phaqi', async (req, res) => {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([hour, pts]) => ({ hour, pts }));
 
+    const { windByHour: windByHourPhaqi = {}, stationName: windStationPhaqi = '' } =
+      await fetchWindHistory(lat, lon, hours);
+
     const pythonScript = `
 import sys, json, math, io, urllib.request
 from datetime import datetime, timezone, timedelta
@@ -1007,6 +1131,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 frames_data = ${JSON.stringify(frames)}
 city = ${JSON.stringify(cityName)}
+wind_by_hour = ${JSON.stringify(windByHourPhaqi)}
+wind_station = ${JSON.stringify(windStationPhaqi)}
 
 TILE_SIZE = 256
 PHT = timezone(timedelta(hours=8))
@@ -1042,6 +1168,54 @@ def phaqi_radius(v):
     if v <= 200: return 6
     if v <= 300: return 8
     return 10
+
+def deg_to_compass(deg):
+    dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
+    return dirs[round((deg % 360) / 22.5) % 16]
+
+def get_wind_for_hour(hour_iso):
+    if hour_iso in wind_by_hour:
+        return wind_by_hour[hour_iso]
+    best, best_delta = None, float('inf')
+    try:
+        frame_dt = datetime.fromisoformat(hour_iso.replace('Z', '+00:00'))
+        for h, w in wind_by_hour.items():
+            delta = abs((frame_dt - datetime.fromisoformat(h.replace('Z', '+00:00'))).total_seconds())
+            if delta < best_delta and delta <= 3 * 3600:
+                best_delta, best = delta, w
+    except Exception:
+        pass
+    return best
+
+def draw_wind_badge(img, draw, wind, font, font_sm, iw):
+    if not wind:
+        return
+    wdir = wind['wdir_deg']
+    wspd = wind['wspd_mps']
+    compass = deg_to_compass(wdir)
+    badge_w, badge_h = 120, 46
+    bx, by = iw - badge_w - 10, 10
+    badge = Image.new('RGBA', (badge_w, badge_h), (0, 0, 0, 0))
+    bdraw = ImageDraw.Draw(badge)
+    bdraw.rectangle([0, 0, badge_w - 1, badge_h - 1], fill=(0, 0, 0, 160))
+    ar = 14
+    ax, ay = 22, badge_h // 2
+    angle_rad = math.radians((wdir + 180) % 360)
+    tip_x = ax + ar * math.sin(angle_rad)
+    tip_y = ay - ar * math.cos(angle_rad)
+    tail_x = ax - (ar - 5) * math.sin(angle_rad)
+    tail_y = ay + (ar - 5) * math.cos(angle_rad)
+    bdraw.line([(tail_x, tail_y), (tip_x, tip_y)], fill=(255, 255, 255, 230), width=2)
+    hs = 5
+    perp = math.radians((wdir + 90) % 360)
+    h1 = (tip_x - hs * math.sin(angle_rad) + hs * 0.6 * math.sin(perp),
+          tip_y + hs * math.cos(angle_rad) - hs * 0.6 * math.cos(perp))
+    h2 = (tip_x - hs * math.sin(angle_rad) - hs * 0.6 * math.sin(perp),
+          tip_y + hs * math.cos(angle_rad) + hs * 0.6 * math.cos(perp))
+    bdraw.polygon([(tip_x, tip_y), h1, h2], fill=(255, 255, 255, 230))
+    bdraw.text((ax + ar + 8, 5), compass, fill=(255, 255, 255), font=font)
+    bdraw.text((ax + ar + 8, 25), f"{wspd:.1f} m/s", fill=(190, 190, 190), font=font_sm)
+    img.paste(badge, (bx, by), badge)
 
 def lon_lat_to_tile(lon, lat, z):
     n = 2 ** z
@@ -1124,6 +1298,10 @@ for frame in frames_data:
     draw.text((10, ih - 28), f"{city}  {dt_pht.strftime('%Y-%m-%d  %H:%M PHT')}  |  PHAQI (DENR)", fill=(220, 220, 220), font=font)
 
     img.paste(leg_img, (8, 8), leg_img)
+
+    # Wind badge (top-right)
+    draw_wind_badge(img, draw, get_wind_for_hour(frame['hour']), font, font_sm, iw)
+
     gif_frames.append(img.convert('P', palette=Image.ADAPTIVE, colors=256))
 
 buf = io.BytesIO()
@@ -1136,7 +1314,7 @@ sys.stdout.buffer.write(buf.getvalue())
     const tmpScript = path.join(os.tmpdir(), `phaqi_gif_${Date.now()}_${Math.random().toString(36).slice(2)}.py`);
     await fsp.writeFile(tmpScript, pythonScript, 'utf-8');
     const gifBuf = await new Promise((resolve, reject) => {
-      execFile('/opt/manim/bin/python3', [tmpScript], {
+      execFile(PYTHON_BIN, [tmpScript], {
         maxBuffer: 50 * 1024 * 1024, timeout: 120_000, encoding: 'buffer',
       }, (err, stdout, stderr) => {
         fsp.unlink(tmpScript).catch(() => {});
@@ -2164,7 +2342,7 @@ app.get('/api/manim/output/:filename', (req, res) => {
     },
   });
 
-  const PPTX_BIN   = '/opt/manim/bin/python3';
+  const PPTX_BIN   = PYTHON_BIN;
   const PPTX_SCRIPT = path.join(__dirname, 'pptx_extractor.py');
 
   app.post('/api/import/pptx', pptxUpload.single('file'), async (req, res) => {
