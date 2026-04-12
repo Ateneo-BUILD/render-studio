@@ -297,6 +297,12 @@ function requireAuth(req, res, next) {
     req.session.tokens = null;
     return res.status(401).json({ error: 'Not authenticated' });
   }
+  // Reject sessions with old drive.file scope — force re-login to get full drive scope
+  if (!req.session.scopeVersion || req.session.scopeVersion < 2) {
+    req.session.user = null;
+    req.session.tokens = null;
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
   next();
 }
 
@@ -331,7 +337,7 @@ app.get('/auth/google', (req, res) => {
       'openid',
       'email',
       'profile',
-      'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/drive',
       'https://www.googleapis.com/auth/spreadsheets.readonly',
     ],
     hd: 'ateneo.edu', // restrict to Ateneo Google Workspace
@@ -371,6 +377,7 @@ app.get('/auth/google/callback', async (req, res) => {
       picture: userInfo.picture,
     };
     req.session.tokens = encryptTokens(tokens);
+    req.session.scopeVersion = 2; // drive scope (was drive.file in v1)
 
     res.redirect('/');
   } catch (e) {
