@@ -3,7 +3,7 @@ import {
   FileText, GitBranch, Network, Clock, QrCode,
   Pencil as PencilIcon, Share2, Plus, Trash2, Play,
   File, BookOpen, Clapperboard, BarChart2, Layers, Image as ImageIcon, Presentation, Globe, Database,
-  Folder, FolderOpen, ChevronRight, ChevronDown,
+  Folder, FolderOpen, ChevronRight, ChevronDown, RefreshCw,
 } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
@@ -109,15 +109,17 @@ export default function FileTree({ projectId }) {
   const projectFiles = useStore(s => s.projectFiles);
   const openFiles    = useStore(s => s.openFiles);
   const activeFileId = useStore(s => s.activeFileId);
-  const openFile     = useStore(s => s.openFile);
-  const createFile   = useStore(s => s.createFile);
-  const deleteFile   = useStore(s => s.deleteFile);
+  const openFile            = useStore(s => s.openFile);
+  const createFile          = useStore(s => s.createFile);
+  const deleteFile          = useStore(s => s.deleteFile);
+  const refreshProjectFiles = useStore(s => s.refreshProjectFiles);
 
   const [showNew, setShowNew]         = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [newFileType, setNewFileType] = useState('md');
   const [ctxMenu, setCtxMenu]         = useState(null);
   const [confirmDel, setConfirmDel]   = useState(null);
+  const [refreshing, setRefreshing]   = useState(false);
   // Track collapsed folders: Set of folder paths
   const [collapsed, setCollapsed]     = useState(new Set());
 
@@ -162,6 +164,19 @@ export default function FileTree({ projectId }) {
       {/* ── File list header ─────────────────────────────────────────── */}
       <div className="sidebar-header" style={{ paddingLeft: '22px' }}>
         <span className="sidebar-title" style={{ opacity: 0.6 }}>Files</span>
+        <button
+          className="sidebar-icon-btn"
+          title="Rescan Drive for new files in subfolders"
+          disabled={refreshing}
+          onClick={async () => {
+            setRefreshing(true);
+            await refreshProjectFiles(projectId);
+            setRefreshing(false);
+          }}
+          style={{ opacity: refreshing ? 0.4 : undefined }}
+        >
+          <RefreshCw size={11} style={refreshing ? { animation: 'spin 1s linear infinite' } : undefined} />
+        </button>
         <button
           className="sidebar-icon-btn"
           title="New file"

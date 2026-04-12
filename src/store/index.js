@@ -238,6 +238,15 @@ const useStore = create(
         }
       },
 
+      async refreshProjectFiles(id) {
+        try {
+          const files = await api.getProjectTree(id);
+          set({ projectFiles: files });
+        } catch (e) {
+          console.error('refreshProjectFiles:', e);
+        }
+      },
+
       // ── Open files (editor tabs) ───────────────────────────────────────
       openFiles: [],   // {id, projectId, name, content, isDirty, savedAt}
       activeFileId: null,

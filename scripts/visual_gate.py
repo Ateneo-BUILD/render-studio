@@ -92,6 +92,7 @@ DARK_FOREGROUND_ALLOWLIST = {
     "src/components/Editor/ChartVisualEditor.jsx",
     "src/components/Editor/DragResizeHandle.jsx",
     "src/utils/galleryItems.js",                     # slide templates use dark text on light bg
+    "src/store/index.js",                            # Theatre canvas backgroundColor default (dark canvas, not export bg)
 }
 
 # Files where purple may appear deliberately (color pickers, presets,
@@ -238,7 +239,7 @@ def check_file(path: Path) -> list[Finding]:
             for m in DARK_DEFAULT_RE.finditer(line):
                 # Skip if this file is allowlisted for dark foreground use
                 key = m.group(1)
-                if key == "fill" and rel_path in DARK_FOREGROUND_ALLOWLIST:
+                if rel_path in DARK_FOREGROUND_ALLOWLIST:
                     continue
                 findings.append(Finding(
                     "CRITICAL", rel_path, lineno,

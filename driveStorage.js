@@ -317,6 +317,7 @@ export async function listFiles(driveApi, folderId) {
       }
     }
   }
+  console.log(`[listFiles] scanned ${driveFiles.length} Drive files, ${manifest.assets.length} total assets${dirty ? ' (manifest updated)' : ''}`);
   if (dirty) await saveProjectManifest(driveApi, folderId, manifest, manifestFileId);
 
   return manifest.assets;
