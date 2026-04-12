@@ -301,11 +301,30 @@ export async function deleteProject(driveApi, folderId) {
  * Returns manifest.assets array, which may include paths like "folder/file.excalidraw".
  */
 export async function listFiles(driveApi, folderId) {
-  const { manifest, manifestFileId } = await readProjectManifest(driveApi, folderId);
-  if (!manifest) return [];
+  let { manifest, manifestFileId } = await readProjectManifest(driveApi, folderId);
+
+  // If no project.json exists (folder created directly in Drive), bootstrap a minimal one
+  if (!manifest) {
+    manifest = {
+      id: folderId,
+      assets: [],
+      driveFileIds: {},
+      created: new Date().toISOString(),
+      updated: new Date().toISOString(),
+      color: null,
+    };
+    manifestFileId = null;
+  }
 
   // Scan all files in Drive (root + subfolders) and register any not yet in manifest
-  const driveFiles = await scanSubfolders(driveApi, folderId);
+  let driveFiles = [];
+  try {
+    driveFiles = await scanSubfolders(driveApi, folderId);
+  } catch (err) {
+    console.error('[listFiles] Drive scan failed:', err.message);
+    return manifest.assets; // return what we have rather than throwing
+  }
+
   let dirty = false;
   for (const { path, id } of driveFiles) {
     if (!manifest.driveFileIds[path]) {
@@ -318,7 +337,14 @@ export async function listFiles(driveApi, folderId) {
     }
   }
   console.log(`[listFiles] scanned ${driveFiles.length} Drive files, ${manifest.assets.length} total assets${dirty ? ' (manifest updated)' : ''}`);
-  if (dirty) await saveProjectManifest(driveApi, folderId, manifest, manifestFileId);
+  if (dirty) {
+    try {
+      await saveProjectManifest(driveApi, folderId, manifest, manifestFileId);
+    } catch (err) {
+      console.error('[listFiles] manifest save failed:', err.message);
+      // Still return the discovered files even if save fails
+    }
+  }
 
   return manifest.assets;
 }
