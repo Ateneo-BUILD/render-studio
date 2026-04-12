@@ -758,56 +758,19 @@ sys.stdout.buffer.write(buf.getvalue())
 });
 
 // ── Panahon wind history helper ───────────────────────────────────────────
-// Fetches historical 10-min wind observations from the nearest Panahon station
-// that has data and downsamples to hourly { isoHour → { wdir_deg, wspd_mps } }.
+// Proxied through the BMM Cloudflare Worker so Railway servers don't need
+// direct egress to panahon.observatory.ph (Philippine IP, often unreachable).
 async function fetchWindHistory(centerLat, centerLon, hours) {
-  function haversineKm(lat1, lon1, lat2, lon2) {
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) ** 2 +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
   try {
-    const latestRes = await fetch('https://panahon.observatory.ph/data/api/v1/observations/latest',
-      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-    if (!latestRes.ok) return {};
-    const stations = await latestRes.json();
-
-    const sorted = stations
-      .filter(s => s.lat && s.lon)
-      .map(s => ({ ...s, dist: haversineKm(centerLat, centerLon, s.lat, s.lon) }))
-      .sort((a, b) => a.dist - b.dist);
-
-    const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
-    const perPage = Math.min(720, hours * 8); // ~6-8 readings/hr
-
-    for (const station of sorted.slice(0, 6)) {
-      try {
-        const obsRes = await fetch(
-          `https://panahon.observatory.ph/data/api/v1/stations/${station.id}/observations?per_page=${perPage}&page=1`,
-          { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-        if (!obsRes.ok) continue;
-        const obsData = await obsRes.json();
-        if (!obsData.count || !obsData.items?.length) continue;
-
-        const recent = obsData.items.filter(o => o.timestamp >= cutoff && o.wdir != null && o.wspd != null);
-        if (recent.length < 3) continue;
-
-        // Downsample: first occurrence per hour-key = latest reading in that hour (data is desc)
-        const windByHour = {};
-        for (const obs of recent) {
-          const hKey = obs.timestamp.slice(0, 13) + ':00:00.000Z';
-          if (!windByHour[hKey]) windByHour[hKey] = { wdir_deg: obs.wdir, wspd_mps: obs.wspd };
-        }
-
-        return { windByHour, stationName: station.name };
-      } catch { /* try next station */ }
-    }
-  } catch { /* Panahon unavailable — GIF still renders without wind */ }
-  return {};
+    const url = `https://bmm-api.jbilagan.workers.dev/panahon/wind-history?lat=${centerLat}&lon=${centerLon}&hours=${hours}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return {};
+    const data = await res.json();
+    if (!data.windByHour || Object.keys(data.windByHour).length === 0) return {};
+    return { windByHour: data.windByHour, stationName: data.stationName || '' };
+  } catch {
+    return {};
+  }
 }
 
 // ── AQI animated GIF — PUBLIC, no auth ───────────────────────────────────
