@@ -1351,6 +1351,33 @@ app.get('/api/projects/:id/tree', async (req, res) => {
   } catch (e) { res.status(404).json({ error: e.message }); }
 });
 
+// GET /api/projects/:id/scan-debug — raw Drive listing for diagnosing missing files
+app.get('/api/projects/:id/scan-debug', async (req, res) => {
+  try {
+    const driveApi = getDrive(req);
+    async function rawScan(parentId, prefix = '') {
+      const r = await driveApi.files.list({
+        q: `'${parentId}' in parents and trashed=false`,
+        fields: 'files(id,name,mimeType)',
+        spaces: 'drive',
+        pageSize: 200,
+      });
+      const results = [];
+      for (const f of r.data.files || []) {
+        if (f.mimeType === 'application/vnd.google-apps.folder') {
+          results.push({ type: 'folder', path: prefix + f.name, id: f.id });
+          results.push(...await rawScan(f.id, prefix + f.name + '/'));
+        } else {
+          results.push({ type: 'file', path: prefix + f.name, mimeType: f.mimeType, id: f.id });
+        }
+      }
+      return results;
+    }
+    const items = await rawScan(req.params.id);
+    res.json({ folderId: req.params.id, count: items.length, items });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // GET /api/projects/:id/assets  — image files only, for the Asset Panel
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg']);
 app.get('/api/projects/:id/assets', async (req, res) => {
