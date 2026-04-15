@@ -255,7 +255,7 @@ const useStore = create(
         const id = `${projectId}/${name}`;
         const existing = get().openFiles.find(f => f.id === id);
         if (existing) {
-          set({ activeFileId: id });
+          set({ activeFileId: id, activeTool: null });
           return;
         }
         if (!supportsEditor(name)) {
@@ -263,6 +263,7 @@ const useStore = create(
           set(s => ({
             openFiles: [...s.openFiles, { id, projectId, name, content: null, isDirty: false }],
             activeFileId: id,
+            activeTool: null,
           }));
           return;
         }
@@ -271,6 +272,7 @@ const useStore = create(
           set(s => ({
             openFiles: [...s.openFiles, { id, projectId, name, content, isDirty: false }],
             activeFileId: id,
+            activeTool: null,
           }));
         } catch (e) {
           console.error('openFile:', e);
