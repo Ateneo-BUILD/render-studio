@@ -371,7 +371,7 @@ const useStore = create(
       },
 
       // ── Tools ─────────────────────────────────────────────────────────
-      activeTool: null,   // 'image-processor' | null
+      activeTool: null,   // 'image-processor' | 'air-quality' | null
       setActiveTool: (tool) => set({ activeTool: tool }),
 
       async deleteFile(projectId, filename) {

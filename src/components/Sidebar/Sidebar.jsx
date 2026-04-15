@@ -1,4 +1,4 @@
-import { ImageDown } from 'lucide-react';
+import { ImageDown, Wind } from 'lucide-react';
 import ProjectList from './ProjectList.jsx';
 import BrandPanel from './BrandPanel.jsx';
 import useStore from '../../store/index.js';
@@ -24,6 +24,14 @@ export default function Sidebar() {
         >
           <ImageDown size={13} />
           Image Processor
+        </button>
+        <button
+          className={`sidebar-tool-btn${activeTool === 'air-quality' ? ' active' : ''}`}
+          onClick={() => setActiveTool(activeTool === 'air-quality' ? null : 'air-quality')}
+          title="Live AQI snapshot + animated GIF export for Metro Manila"
+        >
+          <Wind size={13} />
+          Air Quality
         </button>
       </div>
     </aside>

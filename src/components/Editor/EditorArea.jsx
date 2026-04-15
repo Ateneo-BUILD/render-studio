@@ -3,6 +3,7 @@ import useStore from '../../store/index.js';
 import FileTabs from './FileTabs.jsx';
 import GalleryHome from './GalleryHome.jsx';
 import ImageProcessor from '../Tools/ImageProcessor.jsx';
+import AirQuality from '../Tools/AirQuality.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import MermaidEditor from './MermaidEditor.jsx';
 import ManimEditor from './ManimEditor.jsx';
@@ -100,6 +101,17 @@ export default function EditorArea() {
         <FileTabs />
         <div className="editor-host">
           <ImageProcessor />
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTool === 'air-quality') {
+    return (
+      <div className="editor-area">
+        <FileTabs />
+        <div className="editor-host">
+          <AirQuality />
         </div>
       </div>
     );
