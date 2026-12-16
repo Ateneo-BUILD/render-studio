@@ -9,9 +9,18 @@ import useStore from '../../store/index.js';
 import ImagesTab    from './ImagesTab.jsx';
 import BrandTab     from './BrandTab.jsx';
 import TemplatesTab from './TemplatesTab.jsx';
-import DataTab      from './DataTab.jsx';
 
-const TABS = ['Images', 'Brand', 'Templates', 'Data'];
+function DataShortcut() {
+  const setActiveTool = useStore(s => s.setActiveTool);
+  return (
+    <div className="asset-data-shortcut">
+      <p>Data now lives in one place: PH Data Commons, live feeds such as the Metro Manila air sensors, and your own CSV, Sheets and API sources.</p>
+      <button className="dl-btn dl-btn-primary" onClick={() => setActiveTool('data')}>Open Data library</button>
+    </div>
+  );
+}
+
+const TABS = ['Images', 'Brand', 'Templates', 'Data'];  // Data = shortcut into the Data library
 
 export default function AssetPanel() {
   const [activeTab, setActiveTab] = useState('Images');
@@ -44,7 +53,7 @@ export default function AssetPanel() {
         {activeTab === 'Images'    && <ImagesTab />}
         {activeTab === 'Brand'     && <BrandTab />}
         {activeTab === 'Templates' && <TemplatesTab />}
-        {activeTab === 'Data'      && <DataTab />}
+        {activeTab === 'Data'      && <DataShortcut />}
       </div>
     </aside>
   );

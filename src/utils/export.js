@@ -24,7 +24,41 @@ export function downloadText(text, filename, mime = 'text/plain;charset=utf-8') 
 
 /** Returns the first SVG element inside the preview body, or null. */
 export function getPreviewSvg() {
-  return document.querySelector('.preview-body svg');
+  return document.querySelector('.preview-body svg.rs-post') || document.querySelector('.preview-body svg');
+}
+
+// Post cards use self-hosted fonts. An SVG drawn through <img> cannot see page
+// fonts, so exports embed them as data URLs.
+const POST_FONTS = [
+  ['Source Serif 4', '/fonts/source-serif-4.woff2', '200 900'],
+  ['Public Sans', '/fonts/public-sans.woff2', '100 900'],
+  ['IBM Plex Mono', '/fonts/ibm-plex-mono-400.woff2', '400'],
+];
+let postFontCss = null;
+async function embeddedPostFontCss() {
+  if (postFontCss) return postFontCss;
+  const parts = await Promise.all(POST_FONTS.map(async ([family, url, weight]) => {
+    const buf = await (await fetch(url)).arrayBuffer();
+    let bin = '';
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${btoa(bin)}) format('woff2');font-weight:${weight};}`;
+  }));
+  postFontCss = parts.join('');
+  return postFontCss;
+}
+
+/** A post card clone with its native size and fonts inlined, ready to serialise. */
+export async function preparePostSvg(svgEl) {
+  const W = +svgEl.dataset.exportWidth, H = +svgEl.dataset.exportHeight;
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute('width', W);
+  clone.setAttribute('height', H);
+  clone.removeAttribute('style');
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = await embeddedPostFontCss().catch(() => '');
+  clone.insertBefore(style, clone.firstChild);
+  return { clone, W, H };
 }
 
 /** Serialise an SVG element to a well-formed XML string. */
@@ -40,16 +74,21 @@ export function svgToString(svgEl) {
  * Draws through an offscreen canvas at 2× device resolution by default.
  */
 export async function svgToPngBlob(svgEl, scale = 2) {
-  const { width, height } = svgEl.getBoundingClientRect();
-  const W = Math.round(Math.max(width,  400) * scale);
-  const H = Math.round(Math.max(height, 300) * scale);
-
-  // Clone and fix viewBox so it renders at full resolution
-  const clone = svgEl.cloneNode(true);
-  clone.setAttribute('width',  W);
-  clone.setAttribute('height', H);
-  if (!clone.getAttribute('viewBox'))
-    clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  let W, H, clone;
+  if (svgEl.dataset?.exportWidth) {
+    // Post card: export at its native social size (e.g. 1080 × 1080)
+    ({ clone, W, H } = await preparePostSvg(svgEl));
+  } else {
+    const { width, height } = svgEl.getBoundingClientRect();
+    W = Math.round(Math.max(width,  400) * scale);
+    H = Math.round(Math.max(height, 300) * scale);
+    // Clone and fix viewBox so it renders at full resolution
+    clone = svgEl.cloneNode(true);
+    clone.setAttribute('width',  W);
+    clone.setAttribute('height', H);
+    if (!clone.getAttribute('viewBox'))
+      clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  }
 
   const svgStr = svgToString(clone);
   const blobUrl = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml' }));

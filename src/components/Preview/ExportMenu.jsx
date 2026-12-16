@@ -12,7 +12,7 @@ import { useState, useRef, useEffect } from 'react';
 import QRCode from 'qrcode';
 import {
   downloadBlob, downloadText,
-  getPreviewSvg, svgToString, svgToPngBlob,
+  getPreviewSvg, svgToString, svgToPngBlob, preparePostSvg,
   domToPngBlob, printHtml,
   markdownToHtmlDoc,
 } from '../../utils/export.js';
@@ -461,7 +461,8 @@ export default function ExportMenu({ ext, content, filename, projectId }) {
             downloadText(svgStr, `${baseName}.svg`, 'image/svg+xml');
           } else {
             const svgEl = getPreviewSvg();
-            if (svgEl) downloadText(svgToString(svgEl), `${baseName}.svg`, 'image/svg+xml');
+            if (svgEl?.dataset?.exportWidth) downloadText(svgToString((await preparePostSvg(svgEl)).clone), `${baseName}.svg`, 'image/svg+xml');
+            else if (svgEl) downloadText(svgToString(svgEl), `${baseName}.svg`, 'image/svg+xml');
             else alert('SVG element not found — make sure the preview has rendered.');
           }
           break;

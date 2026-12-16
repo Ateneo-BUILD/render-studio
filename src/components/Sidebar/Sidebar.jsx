@@ -1,4 +1,4 @@
-import { ImageDown, Wind } from 'lucide-react';
+import { ImageDown, Database } from 'lucide-react';
 import ProjectList from './ProjectList.jsx';
 import BrandPanel from './BrandPanel.jsx';
 import useStore from '../../store/index.js';
@@ -18,20 +18,20 @@ export default function Sidebar() {
       </div>
       <div style={{ padding: '2px 8px 8px' }}>
         <button
+          className={`sidebar-tool-btn sidebar-tool-primary${activeTool === 'data' ? ' active' : ''}`}
+          onClick={() => setActiveTool(activeTool === 'data' ? null : 'data')}
+          title="PH Data Commons, live feeds and your own data in one place"
+        >
+          <Database size={13} />
+          Data library
+        </button>
+        <button
           className={`sidebar-tool-btn${activeTool === 'image-processor' ? ' active' : ''}`}
           onClick={() => setActiveTool(activeTool === 'image-processor' ? null : 'image-processor')}
           title="Batch resize images to web / thumbnail / OG sizes"
         >
           <ImageDown size={13} />
           Image Processor
-        </button>
-        <button
-          className={`sidebar-tool-btn${activeTool === 'air-quality' ? ' active' : ''}`}
-          onClick={() => setActiveTool(activeTool === 'air-quality' ? null : 'air-quality')}
-          title="Live AQI snapshot + animated GIF export for Metro Manila"
-        >
-          <Wind size={13} />
-          Air Quality
         </button>
       </div>
     </aside>

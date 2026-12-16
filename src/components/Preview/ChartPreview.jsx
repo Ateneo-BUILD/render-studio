@@ -51,6 +51,7 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
 import * as d3 from 'd3';
 import { QueueingChart, MonteCarloChart, BurnRateChart, SIRChart } from './SimCharts.jsx';
+import PostCard from './PostCard.jsx';
 
 // ─── Size helper — all charts call this for consistent spec.width/height ─────
 
@@ -1633,7 +1634,16 @@ export default function ChartPreview({ content }) {
 "type": "radar"       — spider / radar polygon
 "type": "treemap"     — nested rectangles
 "type": "kpi"         — big number with trend
-"type": "pictorial"   — isotype bar with stacked icons`}</pre>
+"type": "pictorial"   — isotype bar with stacked icons
+"type": "post"        — social post: question, answer, chart, source`}</pre>
+      </div>
+    );
+  }
+
+  if (spec.type === 'post') {
+    return (
+      <div className="chart-preview-wrap post-preview-wrap">
+        <PostCard spec={spec} />
       </div>
     );
   }
@@ -1674,7 +1684,7 @@ export default function ChartPreview({ content }) {
       {spec.type === 'burnrate'       && <BurnRateChart   spec={spec} />}
       {spec.type === 'sir'            && <SIRChart        spec={spec} />}
 
-      {!['bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi','pictorial','queuing','montecarlo-pi','burnrate','sir'].includes(spec.type) && (
+      {!['post','bar','racingbar','voronoi','heatmap','gauge','funnel','bubble','sankey','choropleth','line','pie','donut','stackedbar','radar','treemap','kpi','pictorial','queuing','montecarlo-pi','burnrate','sir'].includes(spec.type) && (
         <div className="chart-error">
           Unknown type: <code>{spec.type}</code>.
         </div>

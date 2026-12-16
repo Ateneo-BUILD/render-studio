@@ -68,31 +68,25 @@ export default function GalleryHome() {
     <div className="gallery-home">
       {/* Header */}
       <div className="gallery-header">
-        <div className="gallery-logo-mark">
-          <svg width="44" height="44" viewBox="0 0 32 32" fill="none">
-            <circle cx="16" cy="16" r="14" stroke="url(#gl1)" strokeWidth="2.5"/>
-            <path d="M7 16 Q10 9 16 16 Q22 23 25 16" stroke="url(#gl1)" strokeWidth="2.5"
-                  strokeLinecap="round" fill="none"/>
-            <defs>
-              <linearGradient id="gl1" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#2563eb"/>
-                <stop offset="1" stopColor="#06b6d4"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
         <div>
+          <div className="gallery-eyebrow">BUILD · Ateneo de Manila</div>
           <h1 className="gallery-title">Render Studio</h1>
-          <p className="gallery-tagline">Turn data and diagrams into animated video — without writing a line of script.</p>
+          <p className="gallery-tagline">Charts, posts, maps and explainers from public data. Start from a question, keep the source with every visual.</p>
         </div>
       </div>
+
+      <button className="gallery-data-cta" onClick={() => useStore.getState().setActiveTool('data')}>
+        <span className="gallery-data-cta-kicker">Start from data</span>
+        <span className="gallery-data-cta-title">Ask PH Data Commons a question and turn the answer into a post</span>
+        <span className="gallery-data-cta-sub">Budget, flood control, audits, elections, connectivity, air quality and more, with SQL and source credits attached.</span>
+      </button>
 
       {errorMsg && <div className="gallery-error">{errorMsg}</div>}
 
       {/* Animated Maps section */}
       <div className="gallery-section">
         <div className="gallery-section-header">
-          <span className="gallery-section-label" style={{ color: '#06b6d4' }}>Animated Maps</span>
+          <span className="gallery-section-label" style={{}}>Animated Maps</span>
           <span className="gallery-section-hint">Renders to GIF or MP4 via Manim</span>
         </div>
         <div className="gallery-grid">
@@ -161,13 +155,13 @@ function GalleryCard({ item, creating, onUse }) {
       className={`gallery-card${isCreating ? ' creating' : ''}`}
       onClick={() => onUse(item)}
       disabled={creating !== null}
-      style={{ '--accent': item.accent, textAlign: 'left' }}
+      style={{ textAlign: 'left' }}
     >
       <div className="gallery-card-top">
         <span className="gallery-card-icon">
-          {IconComponent && <IconComponent size={28} color={item.accent} strokeWidth={1.75} />}
+          {IconComponent && <IconComponent size={22} strokeWidth={1.6} />}
         </span>
-        <span className="gallery-card-category" style={{ color: item.accent }}>{item.category}</span>
+        <span className="gallery-card-category">{item.category}</span>
       </div>
       <h4 className="gallery-card-title">{item.title}</h4>
       <p className="gallery-card-desc">{item.desc}</p>

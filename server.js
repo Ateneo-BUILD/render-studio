@@ -30,6 +30,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { google } from 'googleapis';
 import * as drive from './driveStorage.js';
+import { registerPdcRoutes } from './pdc.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -1307,6 +1308,9 @@ sys.stdout.buffer.write(buf.getvalue())
 
 // ─── Require auth for all /api/* routes ───────────────────────────────────
 app.use('/api', requireAuth);
+
+// ─── PH Data Commons lookup (read-only, via the public pdc-query function) ─
+registerPdcRoutes(app);
 
 // ─── API: Projects ────────────────────────────────────────────────────────
 

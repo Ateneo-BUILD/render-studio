@@ -4,6 +4,7 @@ import FileTabs from './FileTabs.jsx';
 import GalleryHome from './GalleryHome.jsx';
 import ImageProcessor from '../Tools/ImageProcessor.jsx';
 import AirQuality from '../Tools/AirQuality.jsx';
+import DataLibrary from '../Data/DataLibrary.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import MermaidEditor from './MermaidEditor.jsx';
 import ManimEditor from './ManimEditor.jsx';
@@ -101,6 +102,17 @@ export default function EditorArea() {
         <FileTabs />
         <div className="editor-host">
           <ImageProcessor />
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTool === 'data') {
+    return (
+      <div className="editor-area">
+        <FileTabs />
+        <div className="editor-host">
+          <DataLibrary />
         </div>
       </div>
     );

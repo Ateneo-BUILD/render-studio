@@ -462,7 +462,7 @@ export default function DataTab() {
                   {isSheet
                     ? <Sheet size={11} style={{ flexShrink: 0, color: '#34a853', opacity: 0.8 }} />
                     : isApiDs
-                      ? <Plug size={11} style={{ flexShrink: 0, color: '#6366f1', opacity: 0.8 }} />
+                      ? <Plug size={11} style={{ flexShrink: 0, color: 'var(--signal)', opacity: 0.8 }} />
                       : <Database size={11} style={{ flexShrink: 0, opacity: 0.6 }} />}
                   <span className="data-ds-name">{f.name.replace('.datasource', '')}</span>
                   {ds && <span className="data-ds-meta">{ds.columns.length}c × {ds.rows.length}r</span>}

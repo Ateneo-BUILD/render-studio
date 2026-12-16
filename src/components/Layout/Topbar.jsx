@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Layers, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play, FileInput } from 'lucide-react';
+import { Database, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play, FileInput } from 'lucide-react';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ShareDialog from '../Share/ShareDialog.jsx';
@@ -17,6 +17,8 @@ export default function Topbar() {
   const saveFile = useStore((s) => s.saveFile);
   const user = useStore((s) => s.user);
   const storeLogout = useStore((s) => s.logout);
+  const activeTool = useStore((s) => s.activeTool);
+  const setActiveTool = useStore((s) => s.setActiveTool);
 
   const createFile = useStore((s) => s.createFile);
 
@@ -130,7 +132,7 @@ export default function Topbar() {
   return (
     <header className="topbar">
       <div className="topbar-logo">
-        <Layers size={18} />
+        <span className="topbar-logo-mark" aria-hidden="true" />
         Render Studio
       </div>
 
@@ -157,6 +159,15 @@ export default function Topbar() {
       )}
 
       <span className="topbar-spacer" />
+
+      <button
+        className={`topbar-btn${activeTool === 'data' ? ' primary' : ''}`}
+        onClick={() => setActiveTool(activeTool === 'data' ? null : 'data')}
+        title="PH Data Commons, live feeds and your own data"
+      >
+        <Database size={13} />
+        Data
+      </button>
 
       {isDirty && (
         <button

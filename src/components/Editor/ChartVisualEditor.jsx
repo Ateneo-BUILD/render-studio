@@ -7,6 +7,7 @@
  */
 
 import { useCallback } from 'react';
+import { POST_FORMATS, POST_THEMES } from '../Preview/PostCard.jsx';
 
 // ── tiny helpers ─────────────────────────────────────────────────────────────
 
@@ -143,6 +144,78 @@ function ZonesEditor({ zones, onChange }) {
   );
 }
 
+// ── Post (question → answer → chart → source) ────────────────────────────────
+
+function PostFields({ spec, onChange }) {
+  const set = (k, v) => onChange({ ...spec, [k]: v });
+  return (
+    <div className="cve-root">
+      <Field label="Chart Type">
+        <select className="cve-input" value="post" onChange={e => set('type', e.target.value)}>
+          <option value="post">post (social card)</option>
+          <option value="bar">bar</option>
+          <option value="line">line</option>
+        </select>
+      </Field>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Field label="Size">
+          <select className="cve-input" value={spec.format || 'square'} onChange={e => set('format', e.target.value)}>
+            {Object.entries(POST_FORMATS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Look">
+          <select className="cve-input" value={spec.theme || 'paper'} onChange={e => set('theme', e.target.value)}>
+            {Object.keys(POST_THEMES).map(k => <option key={k} value={k}>{k === 'paper' ? 'Paper (light)' : 'Ink (dark)'}</option>)}
+          </select>
+        </Field>
+        <Field label="Chart">
+          <select className="cve-input" value={spec.chart || 'bar'} onChange={e => set('chart', e.target.value)}>
+            <option value="bar">Ranked bars</option>
+            <option value="line">Line over time</option>
+            <option value="kpi">One big number</option>
+          </select>
+        </Field>
+      </div>
+      <Field label="Kicker">
+        <input className="cve-input" value={spec.kicker || ''} placeholder="Topic, e.g. Public works" onChange={e => set('kicker', e.target.value)} />
+      </Field>
+      <Field label="Question">
+        <textarea className="cve-input cve-textarea" rows={2} value={spec.title || ''} onChange={e => set('title', e.target.value)} />
+      </Field>
+      <Field label="Answer">
+        <textarea className="cve-input cve-textarea" rows={3} value={spec.answer || ''} placeholder="One or two plain sentences with the number"
+          onChange={e => set('answer', e.target.value)} />
+      </Field>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Field label="Unit">
+          <input className="cve-input" value={spec.unit || ''} placeholder="PHP, %, Mbps…" onChange={e => set('unit', e.target.value)} />
+        </Field>
+        <Field label="Highlight (labels, comma-separated)">
+          <input className="cve-input" value={(spec.highlight || []).join(', ')}
+            onChange={e => set('highlight', e.target.value.split(',').map(x => x.trim()).filter(Boolean))} />
+        </Field>
+      </div>
+      <Field label="Source line">
+        <input className="cve-input" value={spec.source || ''} onChange={e => set('source', e.target.value)} />
+      </Field>
+      <Field label="Note">
+        <input className="cve-input" value={spec.note || ''} placeholder="What the numbers cover" onChange={e => set('note', e.target.value)} />
+      </Field>
+      <Field label="Credit">
+        <input className="cve-input" value={spec.credit || ''} placeholder="PH Data Commons · BUILD, Ateneo de Manila" onChange={e => set('credit', e.target.value)} />
+      </Field>
+      <div className="cve-section-label">Data</div>
+      <DataTable data={spec.data || []} onChange={v => set('data', v)} fields={['label', 'value']} />
+      {spec.sql && (
+        <>
+          <div className="cve-section-label">Query (kept with the post, not drawn)</div>
+          <pre className="cve-sql">{spec.sql}</pre>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ── Main visual editor ───────────────────────────────────────────────────────
 
 export default function ChartVisualEditor({ spec, onChange }) {
@@ -152,6 +225,7 @@ export default function ChartVisualEditor({ spec, onChange }) {
   if (!spec) return <div className="cve-empty">Write valid JSON or pick a template to start editing visually.</div>;
 
   const type = spec.type;
+  if (type === 'post') return <PostFields spec={spec} onChange={onChange} />;
 
   return (
     <div className="cve-root">
@@ -159,7 +233,7 @@ export default function ChartVisualEditor({ spec, onChange }) {
       <Field label="Chart Type">
         <select className="cve-input" value={type || ''} onChange={e => set('type', e.target.value)}>
           <option value="">— pick —</option>
-          {['bar','line','pie','donut','stackedbar','radar','treemap','funnel','gauge','kpi','bubble','sankey','heatmap','pictorial','voronoi','racingbar','choropleth','queuing','montecarlo-pi','burnrate','sir'].map(t =>
+          {['post','bar','line','pie','donut','stackedbar','radar','treemap','funnel','gauge','kpi','bubble','sankey','heatmap','pictorial','voronoi','racingbar','choropleth','queuing','montecarlo-pi','burnrate','sir'].map(t =>
             <option key={t} value={t}>{t}</option>
           )}
         </select>
