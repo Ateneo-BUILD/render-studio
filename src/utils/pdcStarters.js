@@ -3,7 +3,10 @@
  * pdc-query service accepts (unqualified pdc tables, no quotes around names).
  * chart: how the answer is drawn by default (bar = ranking, line = over time, kpi = one number).
  */
-export const PDC_STARTERS = [
+// Held: 2025 women-share values are being corrected at the source layer (sex unknown for 25% of winners).
+const HELD = new Set(['women-local-seats', 'women-local-seats-map']);
+
+const ALL_STARTERS = [
   {
     id: 'flood-by-region',
     topic: 'Public works',
@@ -123,3 +126,5 @@ ORDER BY organisations DESC
 LIMIT 10`,
   },
 ];
+
+export const PDC_STARTERS = ALL_STARTERS.filter(s => !HELD.has(s.id));
