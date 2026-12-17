@@ -48,5 +48,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.3.1"
-  }
+  },
+  "license": "AGPL-3.0-only",
+  "author": "Ateneo BUILD, Ateneo de Manila University"
 }
