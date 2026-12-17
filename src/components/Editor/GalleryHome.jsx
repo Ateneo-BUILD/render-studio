@@ -7,7 +7,7 @@ import { useState, useCallback } from 'react';
 import {
   Plane, Truck, Globe, Map, BarChart2, GitBranch, BookOpen,
   LayoutDashboard, Clock, Rocket, TrendingUp, Clapperboard,
-} from 'lucide-react';
+} from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { GALLERY_ITEMS, applyBrandToContent } from '../../utils/galleryItems.js';
 

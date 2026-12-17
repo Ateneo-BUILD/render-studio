@@ -1,0 +1,192 @@
+/**
+ * Accuracy checks for post cards.
+ *
+ * Three layers, each answering "is what I'm about to publish correct?":
+ *   1. checkSpec(spec)            the post's own content: numbers, labels, answer sentence, source
+ *   2. checkRendered(svg, spec)   the SVG that was actually drawn: every value label, bar length
+ *                                 and point position is read back from the DOM and compared
+ *   3. recheckAgainstSource(spec) re-runs the saved SQL on PH Data Commons and compares row by row
+ *
+ * Each check returns { level: 'pass' | 'warn' | 'fail', text }.
+ */
+
+import { formatPostValue, POST_BAR_MAX_ROWS } from '../components/Preview/PostCard.jsx';
+import { pdcQuery } from './pdc.js';
+
+const pass = (text) => ({ level: 'pass', text });
+const warn = (text) => ({ level: 'warn', text });
+const fail = (text) => ({ level: 'fail', text });
+
+const SUFFIX = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
+
+/** Numbers written in a sentence: "₱98.0B", "1,364", "66%", "4.1 trillion". */
+export function numbersIn(text = '') {
+  const out = [];
+  const re = /(₱|PHP\s?)?(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,]|st\b|nd\b|rd\b|th\b)\s?(K|M|B|T|thousand|million|billion|trillion)?\b\s?(%)?/gi;
+  for (const m of String(text).matchAll(re)) {
+    let v = parseFloat(m[2].replace(/,/g, ''));
+    if (Number.isNaN(v)) continue;
+    const suf = (m[3] || '').toLowerCase();
+    const mult = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 }[suf] || 1;
+    const raw = m[0].trim();
+    // a bare year or a congress number is not a claim about the data
+    if (!m[1] && !m[3] && !m[4] && /^(19|20)\d{2}$/.test(m[2])) continue;
+    out.push({ raw, value: v * mult, pct: !!m[4], decimals: (m[2].split('.')[1] || '').length, scale: mult });
+  }
+  return out;
+}
+
+function closeEnough(claim, actual) {
+  // a claim written with d decimals at a given scale is right if it rounds the actual value
+  const unit = claim.scale * Math.pow(10, -claim.decimals);
+  return Math.abs(claim.value - actual) <= unit / 2 + 1e-9 * Math.abs(actual);
+}
+
+// ── 1. Content ───────────────────────────────────────────────────────────────
+
+export function checkSpec(spec) {
+  const checks = [];
+  const data = spec.data || [];
+  const bad = data.filter(d => d.value == null || !Number.isFinite(+d.value));
+  if (!data.length) checks.push(fail('The post has no data rows.'));
+  else if (bad.length) checks.push(fail(`${bad.length} row(s) have no number: ${bad.map(d => d.label || '(blank)').join(', ')}.`));
+  else checks.push(pass(`${data.length} data rows, all numeric.`));
+
+  const labels = data.map(d => String(d.label));
+  const dupes = labels.filter((l, i) => labels.indexOf(l) !== i);
+  if (dupes.length) checks.push(warn(`Repeated labels: ${[...new Set(dupes)].join(', ')}. Readers can't tell those bars apart.`));
+  if (labels.some(l => !l.trim())) checks.push(warn('Some rows have a blank label.'));
+
+  if ((spec.chart || 'bar') === 'bar') {
+    if (data.length > POST_BAR_MAX_ROWS) checks.push(warn(`Only the top ${POST_BAR_MAX_ROWS} of ${data.length} rows are drawn. Say so in the note or question.`));
+    if (data.some(d => +d.value < 0)) checks.push(fail('Bars start at zero and cannot show negative values. Use a line instead.'));
+  }
+  if (spec.chart === 'line') {
+    const xs = data.map(d => String(d.label));
+    const sorted = [...xs].sort();
+    if (xs.join('|') !== sorted.join('|')) checks.push(warn('Line points are not in time order.'));
+  }
+  if (spec.chart === 'kpi' && data.length > 1) checks.push(warn(`One big number shows only the first row (${data[0].label}); ${data.length - 1} more rows are hidden.`));
+
+  // value labels survive rounding
+  const rough = data.filter(d => {
+    const shown = numbersIn(formatPostValue(d.value, spec.unit))[0];
+    return shown && !closeEnough(shown, +d.value);
+  });
+  if (rough.length) checks.push(warn(`Rounding changes ${rough.length} value label(s) beyond normal rounding.`));
+
+  const hl = spec.highlight || [];
+  const missingHl = hl.filter(h => !labels.includes(h));
+  if (missingHl.length) checks.push(warn(`Highlight names a label that isn't in the data: ${missingHl.join(', ')}.`));
+
+  // every number in the answer sentence must come from the data (or be a ratio / % change of it)
+  const claims = numbersIn(spec.answer).filter(c => !(c.scale === 1 && !c.pct && Number.isInteger(c.value) && c.value < 10));
+  const vals = data.map(d => +d.value).filter(Number.isFinite);
+  const derived = [];
+  for (const a of vals) for (const b of vals) if (a !== b && b) {
+    derived.push(a / b);
+    derived.push(((a - b) / Math.abs(b)) * 100);
+  }
+  const unmatched = claims.filter(c => {
+    const pool = c.pct ? [...vals, ...derived] : vals;
+    return !pool.some(v => closeEnough(c, v) || closeEnough(c, Math.abs(v)));
+  });
+  const ratioOk = (c) => derived.some(v => closeEnough(c, v));
+  const reallyUnmatched = unmatched.filter(c => !(c.scale === 1 && ratioOk(c)));
+  if (!claims.length) checks.push(pass('The answer quotes no numbers, so nothing to cross-check.'));
+  else if (reallyUnmatched.length) checks.push(fail(`The answer says ${reallyUnmatched.map(c => `“${c.raw}”`).join(', ')}, which doesn't match any value in the chart data.`));
+  else checks.push(pass(`All ${claims.length} number(s) in the answer match the chart data.`));
+
+  if (!String(spec.source || '').trim()) checks.push(fail('No source line. Every post needs one.'));
+  else checks.push(pass('Source line present.'));
+  if (spec.sql) checks.push(pass('The query is saved with the post, so it can be re-checked.'));
+  else checks.push(warn('No query is saved with this post, so its numbers cannot be re-checked against the source.'));
+  return checks;
+}
+
+// ── 2. What was actually drawn ──────────────────────────────────────────────
+
+export function checkRendered(svg, spec) {
+  if (!svg) return [warn('The post has not been drawn yet.')];
+  const checks = [];
+  const W = +svg.dataset.exportWidth;
+
+  // value labels read back from the SVG
+  const labels = [...svg.querySelectorAll('[data-vlabel]')];
+  const wrongText = labels.filter(el => el.textContent !== formatPostValue(+el.dataset.value, spec.unit));
+  const dataVals = new Map((spec.data || []).map(d => [String(d.label), +d.value]));
+  const wrongValue = labels.filter(el => dataVals.has(el.dataset.vlabel) && dataVals.get(el.dataset.vlabel) !== +el.dataset.value);
+  if (wrongText.length || wrongValue.length) checks.push(fail(`${wrongText.length + wrongValue.length} drawn value label(s) differ from the data.`));
+  else if (labels.length) checks.push(pass(`${labels.length} drawn value label(s) read back and match the data.`));
+
+  // bars: length must be proportional to value from a zero baseline
+  const bars = [...svg.querySelectorAll('[data-bar]')].map(el => ({ label: el.dataset.bar, v: +el.dataset.value, w: +el.getAttribute('width') }));
+  if (bars.length) {
+    const ref = bars.reduce((a, b) => (b.v > a.v ? b : a));
+    const k = ref.w / ref.v;
+    const off = bars.filter(b => b.w > 2.5 && Math.abs(b.w - b.v * k) > 0.75);
+    if (off.length) checks.push(fail(`Bar length is off for: ${off.map(b => b.label).join(', ')}.`));
+    else checks.push(pass(`${bars.length} bars start at zero and are drawn to scale.`));
+    const expectRows = Math.min((spec.data || []).filter(d => d.value != null).length, POST_BAR_MAX_ROWS);
+    if (bars.length !== expectRows) checks.push(fail(`Drew ${bars.length} bars for ${expectRows} rows.`));
+  }
+
+  // line: every point's height must sit on one linear scale
+  const pts = [...svg.querySelectorAll('[data-pt]')].map(el => ({ label: el.dataset.pt, v: +el.dataset.value, y: +el.getAttribute('cy') }));
+  if (pts.length >= 2) {
+    const a = pts.reduce((m, p) => (p.v < m.v ? p : m)), b = pts.reduce((m, p) => (p.v > m.v ? p : m));
+    const k = a.v === b.v ? 0 : (b.y - a.y) / (b.v - a.v);
+    const off = pts.filter(p => Math.abs(a.y + (p.v - a.v) * k - p.y) > 0.75);
+    if (off.length) checks.push(fail(`Line points off scale: ${off.map(p => p.label).join(', ')}.`));
+    else checks.push(pass(`${pts.length} line points sit exactly on the value scale.`));
+  }
+
+  // nothing cut off or running past the card
+  let cut = 0, outside = 0;
+  const sr = svg.getBoundingClientRect();
+  const k = sr.width ? W / sr.width : 1;
+  for (const t of svg.querySelectorAll('text')) {
+    if (t.textContent.endsWith('…')) cut++;
+    const r = t.getBoundingClientRect();
+    if (r.width && ((r.left - sr.left) * k < -1 || (r.right - sr.left) * k > W + 1)) outside++;
+  }
+  if (cut) checks.push(warn(`${cut} line(s) of text were shortened with “…”. Shorten the question, answer or source.`));
+  if (outside) checks.push(fail(`${outside} text item(s) run past the edge of the card.`));
+  if (!cut && !outside) checks.push(pass('All text fits on the card, nothing truncated.'));
+  return checks;
+}
+
+// ── 3. Against the source ───────────────────────────────────────────────────
+
+export async function recheckAgainstSource(spec) {
+  if (!spec.sql) return [warn('No saved query to re-run.')];
+  const result = await pdcQuery(spec.sql);
+  const cols = result.columns;
+  const li = cols.indexOf(spec.columns?.label ?? cols[0]);
+  const vi = cols.indexOf(spec.columns?.value ?? cols.find((c, i) => i !== li && typeof result.rows[0]?.[i] === 'number'));
+  if (li < 0 || vi < 0) return [warn('Could not tell which columns the post used. Re-make the post from the Data library.')];
+  const fresh = new Map(result.rows.map(r => [String(r[li]), r[vi] == null ? null : +r[vi]]));
+  const changed = [], missing = [];
+  for (const d of spec.data || []) {
+    if (!fresh.has(String(d.label))) { missing.push(d.label); continue; }
+    const v = fresh.get(String(d.label));
+    const tol = 1e-9 * Math.max(1, Math.abs(v));
+    if (v == null || Math.abs(v - +d.value) > tol) changed.push(`${d.label}: post ${formatPostValue(d.value, spec.unit)}, source ${formatPostValue(v, spec.unit)}`);
+  }
+  const checks = [];
+  if (!changed.length && !missing.length) checks.push(pass(`Re-ran the query: all ${(spec.data || []).length} numbers match PH Data Commons today.`));
+  if (changed.length) checks.push(fail(`Differs from the source now: ${changed.join('; ')}.`));
+  if (missing.length) checks.push(fail(`Not in today's query result: ${missing.join(', ')}.`));
+  const order = result.rows.slice(0, (spec.data || []).length).map(r => String(r[li]));
+  if ((spec.chart || 'bar') === 'bar' && !spec.keepOrder) {
+    const extra = order.filter(l => !(spec.data || []).some(d => String(d.label) === l));
+    if (extra.length) checks.push(warn(`The source now also ranks ${extra.join(', ')} in the top ${order.length}.`));
+  }
+  return checks;
+}
+
+export function summarize(checks) {
+  const n = { pass: 0, warn: 0, fail: 0 };
+  for (const c of checks) n[c.level]++;
+  return n;
+}

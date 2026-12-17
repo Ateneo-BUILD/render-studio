@@ -11,7 +11,7 @@
  */
 
 import { useState, useCallback, useEffect } from 'react';
-import { Paintbrush, ChevronDown, ChevronUp, Check, ChevronRight } from 'lucide-react';
+import { Paintbrush, ChevronDown, ChevronUp, Check, ChevronRight } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 
 // ── Default brand ─────────────────────────────────────────────────────────────

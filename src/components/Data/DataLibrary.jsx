@@ -10,11 +10,12 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Play, FileText, Database, Wind, FolderOpen, Copy, Check, ExternalLink, Loader2, Plus, CornerDownLeft } from 'lucide-react';
+import { Search, Play, FileText, Database, Wind, FolderOpen, Copy, Check, ExternalLink, Loader2, Plus, CornerDownLeft } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { PDC_STARTERS } from '../../utils/pdcStarters.js';
 import { pdcAsk, pdcQuery, pdcCatalog, guessShape, buildPostSpec, buildDatasource, slugify, rowsToData } from '../../utils/pdc.js';
 import PostCard, { formatPostValue } from '../Preview/PostCard.jsx';
+import PostChecks from '../Preview/PostChecks.jsx';
 import AirQuality from '../Tools/AirQuality.jsx';
 import DataTab from '../Assets/DataTab.jsx';
 
@@ -168,6 +169,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
             </label>
             <p className="dl-muted">Edit the answer, highlight and size after you make the post.</p>
           </div>
+          <PostChecks spec={spec} svgSelector=".dl-post-frame svg.rs-post" allowSource={false} />
           <div className="dl-post-frame"><PostCard spec={spec} /></div>
         </div>
       )}

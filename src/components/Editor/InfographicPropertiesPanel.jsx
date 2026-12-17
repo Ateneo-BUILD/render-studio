@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '../../icons.jsx';
 import ColorPicker from '../common/ColorPicker.jsx';
 
 const MAPS = ['world', 'asia', 'philippines', 'asean', 'europe'];

@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as d3 from 'd3';
-import { X, Play, Pause, RotateCcw, Video, Download, Check } from 'lucide-react';
+import { X, Play, Pause, RotateCcw, Video, Download, Check } from '../../icons.jsx';
 
 // ── Colour helpers ────────────────────────────────────────────────────────────
 

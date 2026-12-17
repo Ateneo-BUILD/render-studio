@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { dracula } from '@uiw/codemirror-theme-dracula';
-import { Share2, Sparkles, Palette } from 'lucide-react';
+import { Share2, Sparkles, Palette } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
 import { dracula } from '@uiw/codemirror-theme-dracula';
-import { Download, ExternalLink } from 'lucide-react';
+import { Download, ExternalLink } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import Dialog from '../common/Dialog.jsx';

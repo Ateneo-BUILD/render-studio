@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Database, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play, FileInput } from 'lucide-react';
+import { Database, Sun, Moon, Save, Image as ImageIcon, LogOut, Upload, User, LayoutGrid, Home, Share2, Download, Play, FileInput } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ShareDialog from '../Share/ShareDialog.jsx';

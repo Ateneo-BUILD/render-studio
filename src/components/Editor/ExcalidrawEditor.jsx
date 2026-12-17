@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback, Suspense, lazy, useState } from 'react';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '../../icons.jsx';
 import AIGeneratePanel from './AIGeneratePanel.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
 

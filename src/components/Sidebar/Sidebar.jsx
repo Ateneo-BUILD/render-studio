@@ -1,4 +1,4 @@
-import { ImageDown, Database } from 'lucide-react';
+import { ImageDown, Database } from '../../icons.jsx';
 import ProjectList from './ProjectList.jsx';
 import BrandPanel from './BrandPanel.jsx';
 import useStore from '../../store/index.js';

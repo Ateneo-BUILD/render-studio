@@ -4,7 +4,7 @@
  */
 
 import { useEffect } from 'react';
-import { ImageOff, RefreshCw } from 'lucide-react';
+import { ImageOff, RefreshCw } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 
 export default function ImagesTab() {

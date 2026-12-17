@@ -13,7 +13,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { dracula } from '@uiw/codemirror-theme-dracula';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';
 import AIGeneratePanel from './AIGeneratePanel.jsx';

@@ -25,6 +25,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as d3 from 'd3';
 
+export const POST_BAR_MAX_ROWS = 12;
+
 export const POST_FORMATS = {
   square:    { w: 1080, h: 1080, label: 'Square 1080 × 1080' },
   portrait:  { w: 1080, h: 1350, label: 'Portrait 1080 × 1350' },
@@ -109,12 +111,12 @@ function useFontsReady() {
 // ── Chart bodies ─────────────────────────────────────────────────────────────
 
 function BarBody({ spec, t, x, y, w, h }) {
-  const data = (spec.data || []).filter(d => d && d.value != null).slice(0, 12);
+  const data = (spec.data || []).filter(d => d && d.value != null).slice(0, POST_BAR_MAX_ROWS);
   if (!data.length) return null;
   const rows = spec.keepOrder ? data : [...data].sort((a, b) => b.value - a.value);
   const hl = new Set(spec.highlight?.length ? spec.highlight : [rows[0].label]);
   const fontLabel = `400 24px ${SANS}`;
-  const labelW = Math.min(w * 0.38, Math.max(...rows.map(d => textWidth(String(d.label), fontLabel))) + 8);
+  const labelW = Math.min(w * 0.38, Math.max(...rows.map(d => textWidth(String(d.label), fontLabel))) + 16);
   const valueW = Math.max(...rows.map(d => textWidth(formatPostValue(d.value, spec.unit), `700 24px ${SANS}`))) + 16;
   const band = h / rows.length;
   const barH = Math.min(46, band * 0.62);
@@ -125,15 +127,15 @@ function BarBody({ spec, t, x, y, w, h }) {
       {rows.map((d, i) => {
         const cy = i * band + band / 2;
         const on = hl.has(d.label);
-        const lines = wrap(String(d.label), fontLabel, labelW - 8, 2);
+        const lines = wrap(String(d.label), fontLabel, labelW - 14, 2);
         return (
           <g key={i}>
             {lines.map((ln, k) => (
               <text key={k} x={labelW - 12} y={cy + 8 + (k - (lines.length - 1) / 2) * 26} textAnchor="end"
                 fontFamily={SANS} fontSize={24} fontWeight={on ? 700 : 400} fill={on ? t.ink : t.muted}>{ln}</text>
             ))}
-            <rect x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value))} height={barH} fill={on ? t.accent : t.bar} />
-            <text x={labelW + sx(d.value) + 12} y={cy + 8} fontFamily={SANS} fontSize={24} fontWeight={700}
+            <rect data-bar={d.label} data-value={d.value} x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value))} height={barH} fill={on ? t.accent : t.bar} />
+            <text data-vlabel={d.label} data-value={d.value} x={labelW + sx(d.value) + 12} y={cy + 8} fontFamily={SANS} fontSize={24} fontWeight={700}
               fill={on ? t.ink : t.muted} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPostValue(d.value, spec.unit)}</text>
           </g>
         );
@@ -175,9 +177,9 @@ function LineBody({ spec, t, x, y, w, h }) {
         const px = sx(String(d.label)), py = sy(+d.value);
         return (
           <g key={i}>
-            <circle cx={px} cy={py} r={on ? 9 : 5} fill={on ? t.accent : t.bg} stroke={t.accent} strokeWidth={3} />
+            <circle data-pt={d.label} data-value={d.value} cx={px} cy={py} r={on ? 9 : 5} fill={on ? t.accent : t.bg} stroke={t.accent} strokeWidth={3} />
             {on && (
-              <text x={px} y={py - 20} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}
+              <text data-vlabel={d.label} data-value={d.value} x={px} y={py - 20} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}
                 fontFamily={SANS} fontSize={24} fontWeight={700} fill={t.ink}>{formatPostValue(d.value, spec.unit)}</text>
             )}
           </g>
@@ -193,7 +195,7 @@ function KpiBody({ spec, t, x, y, w, h }) {
   const size = Math.min(220, h * 0.55, (w / Math.max(3, big.length)) * 1.7);
   return (
     <g transform={`translate(${x},${y})`}>
-      <text x={0} y={h * 0.5 + size * 0.32} fontFamily={SERIF} fontSize={size} fontWeight={600} fill={t.accent}
+      <text data-vlabel={d?.label || 'value'} data-value={d?.value} x={0} y={h * 0.5 + size * 0.32} fontFamily={SERIF} fontSize={size} fontWeight={600} fill={t.accent}
         style={{ fontVariantNumeric: 'lining-nums' }}>{big}</text>
       {d?.label && (
         <text x={0} y={h * 0.5 + size * 0.32 + 56} fontFamily={SANS} fontSize={28} fill={t.muted}>{d.label}</text>

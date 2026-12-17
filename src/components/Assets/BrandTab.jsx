@@ -5,7 +5,7 @@
  */
 
 import { useCallback } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check } from '../../icons.jsx';
 import { useState } from 'react';
 import useStore from '../../store/index.js';
 import { DEFAULT_BRAND } from '../Sidebar/BrandPanel.jsx';

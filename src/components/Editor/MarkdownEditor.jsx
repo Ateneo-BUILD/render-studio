@@ -4,7 +4,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { dracula } from '@uiw/codemirror-theme-dracula';
 import { shallow } from 'zustand/shallow';
-import { Layers, Share2, Sparkles } from 'lucide-react';
+import { Layers, Share2, Sparkles } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import ShareDialog from '../Share/ShareDialog.jsx';
 import { studioTheme, baseKeymap, lineWrap, useDebounce } from './editorTheme.js';

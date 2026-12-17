@@ -11,7 +11,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
-import { Download, ChevronDown, ChevronUp } from 'lucide-react';
+import { Download, ChevronDown, ChevronUp } from '../../icons.jsx';
 
 const QUALITY_OPTIONS = [
   { value: 'draft',        label: 'Draft',        hint: '480p · fastest' },

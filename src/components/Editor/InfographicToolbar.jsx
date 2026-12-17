@@ -5,7 +5,7 @@
 import {
   Download, Undo2, Redo2, Trash2, Clipboard, Check, Loader,
   Map as MapIcon, BarChart2, Type as TypeIcon, Tag,
-} from 'lucide-react';
+} from '../../icons.jsx';
 
 const ADD_TYPES = [
   { type: 'map',    Icon: MapIcon,  label: 'Map' },

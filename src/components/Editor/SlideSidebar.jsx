@@ -5,7 +5,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Plus, Copy, Trash2 } from 'lucide-react';
+import { Plus, Copy, Trash2 } from '../../icons.jsx';
 
 const THUMB_W = 160;
 const THUMB_H = 90;

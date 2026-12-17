@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 
 export default function FileTabs() {

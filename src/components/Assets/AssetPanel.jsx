@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { X } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import ImagesTab    from './ImagesTab.jsx';
 import BrandTab     from './BrandTab.jsx';

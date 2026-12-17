@@ -14,7 +14,7 @@ import {
   Square, Circle, Type, Trash2, Play, Pause, SkipBack, Diamond, Save, ImageIcon, X, Download,
   Triangle as TriangleIcon, Minus, Bold, Italic, AlignLeft, AlignCenter, AlignRight,
   Copy, ChevronUp, ChevronDown, Lock, Unlock, Eye, EyeOff, Undo2, Redo2, HelpCircle
-} from 'lucide-react';
+} from '../../icons.jsx';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import useStore from '../../store/index.js';
 import { useDebounce } from './editorTheme.js';

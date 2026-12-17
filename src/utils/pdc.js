@@ -86,6 +86,7 @@ export function buildPostSpec({ question, result, shape, unit = '', kicker = '',
     source: creditLine(result.sources),
     note: caveat || '',
     sql: result.sql,
+    columns: { label: shape.label, value: shape.value },
     sources: (result.sources || []).map(s => ({ id: s.id, title: s.title, url: s.url, licence: s.licence, page: s.page })),
     queriedAt: new Date().toISOString().slice(0, 10),
   };

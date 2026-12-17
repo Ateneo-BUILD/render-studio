@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Link, Copy, Trash2, ExternalLink, Loader } from 'lucide-react';
+import { Link, Copy, Trash2, ExternalLink, Loader } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 
 export default function ShareDialog({ fileId, onClose }) {

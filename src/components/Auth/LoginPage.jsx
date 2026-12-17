@@ -1,4 +1,4 @@
-import { Layers } from 'lucide-react';
+import { Layers } from '../../icons.jsx';
 
 // Google "G" logo SVG — official brand asset colours
 function GoogleLogo() {

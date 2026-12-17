@@ -8,6 +8,7 @@
 
 import { useCallback } from 'react';
 import { POST_FORMATS, POST_THEMES } from '../Preview/PostCard.jsx';
+import PostChecks from '../Preview/PostChecks.jsx';
 
 // ── tiny helpers ─────────────────────────────────────────────────────────────
 
@@ -150,6 +151,7 @@ function PostFields({ spec, onChange }) {
   const set = (k, v) => onChange({ ...spec, [k]: v });
   return (
     <div className="cve-root">
+      <PostChecks spec={spec} svgSelector=".preview-body svg.rs-post" />
       <Field label="Chart Type">
         <select className="cve-input" value="post" onChange={e => set('type', e.target.value)}>
           <option value="post">post (social card)</option>

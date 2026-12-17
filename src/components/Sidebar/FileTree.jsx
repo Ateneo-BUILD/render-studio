@@ -4,7 +4,7 @@ import {
   Pencil as PencilIcon, Share2, Plus, Trash2, Play,
   File, BookOpen, Clapperboard, BarChart2, Layers, Image as ImageIcon, Presentation, Globe, Database,
   Folder, FolderOpen, ChevronRight, ChevronDown, RefreshCw,
-} from 'lucide-react';
+} from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ContextMenu from '../common/ContextMenu.jsx';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { shallow } from 'zustand/shallow';
-import { Image as ImageIcon, RefreshCcw, Sparkles } from 'lucide-react';
+import { Image as ImageIcon, RefreshCcw, Sparkles } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { generateImageAsset, getImageGenStatus, getProjectFileUrl } from '../../api.js';
 import {

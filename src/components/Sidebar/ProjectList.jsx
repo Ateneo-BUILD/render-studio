@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ChevronRight, Plus, Pencil, Trash2, FolderOpen, LayoutGrid } from 'lucide-react';
+import { ChevronRight, Plus, Pencil, Trash2, FolderOpen, LayoutGrid } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ContextMenu from '../common/ContextMenu.jsx';

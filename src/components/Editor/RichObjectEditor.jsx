@@ -9,7 +9,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Check, FolderOpen } from 'lucide-react';
+import { X, Check, FolderOpen } from '../../icons.jsx';
 import mermaid from 'mermaid';
 import QRCode from 'qrcode';
 import ChartPreview from '../Preview/ChartPreview.jsx';

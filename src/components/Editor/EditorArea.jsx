@@ -1,4 +1,4 @@
-import { Layers } from 'lucide-react';
+import { Layers } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import FileTabs from './FileTabs.jsx';
 import GalleryHome from './GalleryHome.jsx';

@@ -9,7 +9,7 @@
  */
 
 import { useState, useRef, useCallback } from 'react';
-import { ImageDown, Upload, X, Loader, Download, CheckCircle, AlertCircle } from 'lucide-react';
+import { ImageDown, Upload, X, Loader, Download, CheckCircle, AlertCircle } from '../../icons.jsx';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 

@@ -11,7 +11,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { Wind, Download, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Wind, Download, RefreshCw, AlertTriangle } from '../../icons.jsx';
 
 const LAT    = 14.5995;
 const LON    = 120.9842;

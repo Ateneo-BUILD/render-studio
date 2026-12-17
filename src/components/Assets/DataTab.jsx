@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { Upload, Trash2, Database, Sheet, RefreshCw, Plug, ChevronRight } from 'lucide-react';
+import { Upload, Trash2, Database, Sheet, RefreshCw, Plug, ChevronRight } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { parseCSV, createDatasource, parseDatasource } from '../../utils/datasource.js';
 import * as api from '../../api.js';

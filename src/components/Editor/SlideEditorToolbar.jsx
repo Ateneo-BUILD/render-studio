@@ -7,7 +7,7 @@ import {
   Type, Square, Circle, Triangle, Minus,
   GitBranch, BarChart2, QrCode, ImageIcon,
   Undo2, Redo2, Play, Grid3x3,
-} from 'lucide-react';
+} from '../../icons.jsx';
 import RichObjectEditor from './RichObjectEditor.jsx';
 import useStore from '../../store/index.js';
 import * as api from '../../api.js';
