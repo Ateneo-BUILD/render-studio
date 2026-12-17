@@ -12,6 +12,7 @@
 
 import { formatPostValue, POST_BAR_MAX_ROWS, resolveTheme, mapColorScale, racePeriods, raceRows, RACE_TOP } from '../components/Preview/PostCard.jsx';
 import { pdcQuery } from './pdc.js';
+import { presidentBands } from './presidents.js';
 
 const pass = (text) => ({ level: 'pass', text });
 const warn = (text) => ({ level: 'warn', text });
@@ -106,6 +107,16 @@ export function checkSpec(spec) {
     const sorted = [...xs].sort();
     if (xs.join('|') !== sorted.join('|')) checks.push(warn('Line points are not in time order.'));
   }
+  if (spec.bands === 'presidents') {
+    const ys = data.map(d => +d.label);
+    const yearly = spec.chart === 'line' && ys.every((v, i) => Number.isInteger(v) && (i === 0 || v === ys[i - 1] + 1));
+    if (!yearly) checks.push(fail('Administration bands need a line chart over consecutive whole years.'));
+    else {
+      checks.push(pass(`Administration bands come from official term dates (${presidentBands(ys[0], ys[ys.length - 1]).length} Presidents); handover years are split at 30 June.`));
+      if (!spec.shocks && !/lag|shock|crisis|pandemic|not cause/i.test(`${spec.note || ''} ${spec.answer || ''}`))
+        checks.push(warn('A chart by President can read as cause and effect. Turn on shock markers or say in the note that policies act with a lag and outside events matter.'));
+    }
+  }
   if (spec.chart === 'kpi' && data.length > 1) checks.push(warn(`One big number shows only the first row (${data[0].label}); ${data.length - 1} more rows are hidden.`));
 
   // value labels survive rounding
@@ -190,6 +201,17 @@ export function checkRendered(svg, spec) {
     const off = pts.filter(p => Math.abs(a.y + (p.v - a.v) * k - p.y) > 0.75);
     if (off.length) checks.push(fail(`Line points off scale: ${off.map(p => p.label).join(', ')}.`));
     else checks.push(pass(`${pts.length} line points sit exactly on the value scale.`));
+  }
+
+  // administration bands: each drawn band must match the term dates, in order, with no gaps
+  const drawnBands = [...svg.querySelectorAll('[data-band]')].map(el => ({ id: el.dataset.band, from: +el.dataset.from, to: +el.dataset.to }));
+  if (spec.bands === 'presidents' && drawnBands.length) {
+    const ys = (spec.data || []).map(d => +d.label);
+    const want = presidentBands(ys[0], ys[ys.length - 1]);
+    const bad = want.filter((b, i) => !drawnBands[i] || drawnBands[i].id !== b.id || Math.abs(drawnBands[i].from - b.from) > 0.002 || Math.abs(drawnBands[i].to - b.to) > 0.002);
+    const gaps = drawnBands.slice(1).filter((b, i) => Math.abs(b.from - drawnBands[i].to) > 0.002);
+    if (bad.length || gaps.length || drawnBands.length !== want.length) checks.push(fail(`Administration bands don't match the term dates: ${bad.map(b => b.label).join(', ') || 'gap between terms'}.`));
+    else checks.push(pass(`${drawnBands.length} administration bands drawn on the exact term dates, no gaps.`));
   }
 
   // map: every coloured shape must carry its row's colour; every row should land on a shape

@@ -24,6 +24,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import * as d3 from 'd3';
+import { presidentBands, SHOCKS } from '../../utils/presidents.js';
 
 export const POST_BAR_MAX_ROWS = 12;
 
@@ -229,7 +230,13 @@ function LineBody({ spec, t, x, y, w, h }) {
   const data = (spec.data || []).filter(d => d && d.value != null);
   if (data.length < 2) return <BarBody spec={spec} t={t} x={x} y={y} w={w} h={h} />;
   const left = 92, bottom = 44, right = 40;
-  const iw = w - left - right, ih = h - bottom - 12;
+  // optional administration bands ("bands": "presidents") need consecutive whole years as labels
+  const years = data.map(d => +d.label);
+  const yearly = years.every((v, i) => Number.isInteger(v) && (i === 0 || v === years[i - 1] + 1));
+  const bands = yearly && spec.bands === 'presidents' ? presidentBands(years[0], years[years.length - 1]) : [];
+  const shocks = yearly && spec.shocks ? (Array.isArray(spec.shocks) ? spec.shocks : SHOCKS).filter(s => s.year >= years[0] && s.year <= years[years.length - 1]) : [];
+  const top = bands.length ? 64 : 12;
+  const iw = w - left - right, ih = h - bottom - top;
   const vals = data.map(d => +d.value);
   const lo = d3.min(vals), hi = d3.max(vals);
   const pad = (hi - lo) * 0.15 || Math.abs(hi) * 0.1 || 1;
@@ -248,8 +255,32 @@ function LineBody({ spec, t, x, y, w, h }) {
   const p = spec._progress == null ? 1 : ease(spec._progress / 0.85);
   const clipId = `lc${Math.abs(hashStr(JSON.stringify(data.slice(0, 3))))}`;
   const showUpTo = iw * p + 0.5;
+  // a year's point stands for the middle of that year; dates map linearly between points
+  const step = data.length > 1 ? iw / (data.length - 1) : iw;
+  const xOfYear = (yf) => Math.max(0, Math.min(iw, (yf - 0.5 - years[0]) * step));
   return (
-    <g transform={`translate(${x + left},${y + 12})`}>
+    <g transform={`translate(${x + left},${y + top})`}>
+      {bands.map((b, i) => {
+        const x0 = xOfYear(b.from), x1 = xOfYear(b.to);
+        if (x1 - x0 < 1) return null;
+        const fits = b.label.length * 10.5 < x1 - x0 - 4;
+        return (
+          <g key={b.id} data-band={b.id} data-from={b.from.toFixed(3)} data-to={b.to.toFixed(3)}>
+            <rect x={x0} y={-52} width={x1 - x0} height={ih + 52} fill={i % 2 ? t.ink : t.accent} opacity={i % 2 ? 0.035 : 0.06} />
+            <line x1={x0} x2={x0} y1={-52} y2={ih} stroke={t.rule} strokeWidth={1.5} />
+            <text x={(x0 + x1) / 2} y={i % 2 && !fits ? -14 : -32} textAnchor="middle" fontFamily={t.sans} fontSize={fits ? 19 : 16} fontWeight={600} fill={t.muted}>{b.label}</text>
+          </g>
+        );
+      })}
+      {shocks.map(s => {
+        const sx0 = xOfYear(s.year + 0.5);
+        return (
+          <g key={s.year} data-shock={s.year}>
+            <line x1={sx0} x2={sx0} y1={0} y2={ih} stroke={t.faint} strokeWidth={1.5} strokeDasharray="4 6" />
+            <text transform={`translate(${sx0 - 6},${ih - 8}) rotate(-90)`} fontFamily={t.sans} fontSize={15} fill={t.faint}>{s.label}</text>
+          </g>
+        );
+      })}
       {p < 1 && <clipPath id={clipId}><rect x={-20} y={-60} width={showUpTo + 20} height={ih + 80} /></clipPath>}
       {ticks.map(v => (
         <g key={v}>
