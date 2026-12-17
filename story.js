@@ -14,7 +14,7 @@ import archiver from 'archiver';
 const MAX_FRAMES = 2400;
 
 /** Story uploads may be larger than the app's 10 MB default. Parsed only after the auth check. */
-const storyBodyParser = express.json({ limit: '200mb' });
+const storyBodyParser = express.json({ limit: '320mb' });
 
 function run(cmd, args, timeoutMs = 180000) {
   return new Promise((resolve, reject) => {
