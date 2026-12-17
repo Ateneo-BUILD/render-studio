@@ -94,6 +94,10 @@ export function checkSpec(spec) {
   });
   if (rough.length) checks.push(warn(`Rounding changes ${rough.length} value label(s) beyond normal rounding.`));
 
+  // a zero next to non-zero values is often missing data written as 0
+  const zeros = data.filter(d => +d.value === 0);
+  if (zeros.length && zeros.length < data.length) checks.push(warn(`${zeros.length} row(s) are exactly 0: ${zeros.slice(0, 4).map(d => d.label).join(', ')}${zeros.length > 4 ? '…' : ''}. Confirm 0 is real and not missing data before posting.`));
+
   const hl = spec.highlight || [];
   const missingHl = hl.filter(h => !labels.includes(h));
   if (missingHl.length) checks.push(warn(`Highlight names a label that isn't in the data: ${missingHl.join(', ')}.`));

@@ -125,7 +125,7 @@ export default function StylePicker({ spec, onChange }) {
           <select className="cve-input" value={st.head || 'serif'} onChange={e => setStyle('head', e.target.value)}>
             {Object.entries(STYLE_FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
           </select>
-          <input className="cve-input" value={st.credit || ''} placeholder="Credit line, e.g. PH Data Commons · BUILD, Ateneo de Manila"
+          <input className="cve-input" value={st.credit || ''} placeholder="Credit line, e.g. Ateneo BUILD · Ateneo de Manila University"
             onChange={e => setStyle('credit', e.target.value)} />
         </div>
       )}

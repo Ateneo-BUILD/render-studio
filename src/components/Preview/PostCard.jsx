@@ -18,7 +18,7 @@
  *   "sql": "SELECT …",                    // kept with the post; not drawn
  *   "format": "square" | "portrait" | "landscape",
  *   "theme": "paper" | "ink",
- *   "credit": "PH Data Commons · BUILD, Ateneo de Manila"
+ *   "credit": "Ateneo BUILD · Ateneo de Manila University"
  * }
  */
 
@@ -58,7 +58,7 @@ export const STYLE_PRESETS = [
   { id: 'ink', name: 'Ink', theme: 'ink' },
   { id: 'civic', name: 'Civic blue', theme: 'paper', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
   { id: 'newsprint', name: 'Newsprint', theme: 'paper', style: { bg: '#fbfaf7', ink: '#111111', muted: '#4d4d4d', accent: '#c8102e', head: 'georgia' } },
-  { id: 'build', name: 'BUILD', theme: 'paper', style: { bg: '#f6f4ef', ink: '#0b1f3a', muted: '#4b5568', accent: '#0b4ea2', head: 'serif', credit: 'BUILD · Ateneo de Manila' } },
+  { id: 'build', name: 'BUILD', theme: 'paper', style: { bg: '#f6f4ef', ink: '#0b1f3a', muted: '#4b5568', accent: '#0b4ea2', head: 'serif', credit: 'Ateneo BUILD · Ateneo de Manila University' } },
   { id: 'night', name: 'Night map', theme: 'ink', style: { bg: '#0d1b2a', ink: '#eef2f6', muted: '#a9b4c2', accent: '#5ec2b7', head: 'sans' } },
 ];
 
@@ -405,7 +405,7 @@ export default function PostCard({ spec }) {
   const chartH = footTop - 40 - chartTop;
 
   const Body = spec.chart === 'line' ? LineBody : spec.chart === 'kpi' ? KpiBody : spec.chart === 'map' ? MapBody : BarBody;
-  const credit = spec.credit || t.credit || 'PH Data Commons · BUILD, Ateneo de Manila';
+  const credit = spec.credit || t.credit || 'Ateneo BUILD · Ateneo de Manila University';
 
   return (
     <svg className="rs-post" viewBox={`0 0 ${W} ${H}`} width="100%" data-export-width={W} data-export-height={H}

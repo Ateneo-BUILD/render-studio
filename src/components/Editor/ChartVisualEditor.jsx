@@ -258,7 +258,7 @@ export function PostFields({ spec, onChange, inStory = false, svgSelector = '.pr
         <input className="cve-input" value={spec.note || ''} placeholder="What the numbers cover" onChange={e => set('note', e.target.value)} />
       </Field>
       <Field label="Credit">
-        <input className="cve-input" value={spec.credit || ''} placeholder="PH Data Commons · BUILD, Ateneo de Manila" onChange={e => set('credit', e.target.value)} />
+        <input className="cve-input" value={spec.credit || ''} placeholder="Ateneo BUILD · Ateneo de Manila University" onChange={e => set('credit', e.target.value)} />
       </Field>
       <div className="cve-section-label">Data</div>
       <DataTable data={spec.data || []} onChange={v => set('data', v)} fields={spec.chart === 'map' ? ['label', 'value', 'code'] : ['label', 'value']} />

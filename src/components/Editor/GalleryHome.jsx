@@ -69,7 +69,7 @@ export default function GalleryHome() {
       {/* Header */}
       <div className="gallery-header">
         <div>
-          <div className="gallery-eyebrow">BUILD · Ateneo de Manila</div>
+          <div className="gallery-eyebrow">Ateneo BUILD · Ateneo de Manila University</div>
           <h1 className="gallery-title">Render Studio</h1>
           <p className="gallery-tagline">Charts, posts, maps and explainers from public data. Start from a question, keep the source with every visual.</p>
         </div>

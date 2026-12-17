@@ -37,7 +37,7 @@ function TextCard({ spec }) {
   if (!L) return <div className="post-card-loading" style={{ aspectRatio: `${W} / ${H}` }} />;
   const lh = Math.round(L.big * 1.12);
   const kicker = (spec.kicker || (kind === 'close' ? 'Where the numbers come from' : '')).toUpperCase();
-  const credit = spec.credit || t.credit || 'PH Data Commons · BUILD, Ateneo de Manila';
+  const credit = spec.credit || t.credit || 'Ateneo BUILD · Ateneo de Manila University';
 
   let body;
   if (kind === 'close') {
