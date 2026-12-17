@@ -71,7 +71,9 @@ export function draftAnswer(data, chart, unit) {
     const a = data[0], b = data[data.length - 1];
     const pct = a.value ? Math.round(((b.value - a.value) / Math.abs(a.value)) * 100) : null;
     const dir = b.value > a.value ? 'rose' : b.value < a.value ? 'fell' : 'held';
-    return `From ${a.label} to ${b.label}, it ${dir} from ${f(a.value)} to ${f(b.value)}${pct != null && dir !== 'held' ? ` (${pct > 0 ? '+' : ''}${pct}%)` : ''}.`;
+    // a % change of a rate ("+26%" on 3.5% -> 4.4%) misleads, so rates get no change figure
+    const showPct = pct != null && dir !== 'held' && unit !== '%';
+    return `From ${a.label} to ${b.label}, it ${dir} from ${f(a.value)} to ${f(b.value)}${showPct ? ` (${pct > 0 ? '+' : ''}${pct}%)` : ''}.`;
   }
   const [top, second] = [...data].sort((x, y) => y.value - x.value);
   if (!second) return `${top.label}: ${f(top.value)}.`;
@@ -84,8 +86,9 @@ export function creditLine(sources = []) {
   return sources.map(s => s.credit || s.publisher).filter(Boolean).join('; ');
 }
 
-export function buildPostSpec({ question, result, shape, unit = '', kicker = '', caveat = '' }) {
-  const data = rowsToData(result, shape.label, shape.value, shape.chart === 'map' ? 2000 : 12);
+export function buildPostSpec({ question, result, shape, unit = '', kicker = '', caveat = '', post = null }) {
+  // a line over years can run long (e.g. 1986 to today); rankings stay short
+  const data = rowsToData(result, shape.label, shape.value, shape.chart === 'map' ? 2000 : shape.chart === 'line' ? 80 : 12);
   return {
     type: 'post',
     chart: shape.chart,
@@ -105,6 +108,8 @@ export function buildPostSpec({ question, result, shape, unit = '', kicker = '',
     sources: (result.sources || []).map(s => ({ id: s.id, title: s.title, url: s.url, licence: s.licence, page: s.page })),
     queriedAt: new Date().toISOString().slice(0, 10),
     ...(result.internal ? { internal: true } : {}),
+    // starter-specific drawing options, e.g. { bands: 'presidents', shocks: true }
+    ...(post || {}),
   };
 }
 

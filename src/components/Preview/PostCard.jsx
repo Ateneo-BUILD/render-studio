@@ -235,7 +235,7 @@ function LineBody({ spec, t, x, y, w, h }) {
   const yearly = years.every((v, i) => Number.isInteger(v) && (i === 0 || v === years[i - 1] + 1));
   const bands = yearly && spec.bands === 'presidents' ? presidentBands(years[0], years[years.length - 1]) : [];
   const shocks = yearly && spec.shocks ? (Array.isArray(spec.shocks) ? spec.shocks : SHOCKS).filter(s => s.year >= years[0] && s.year <= years[years.length - 1]) : [];
-  const top = bands.length ? 64 : 12;
+  const top = bands.length ? 68 : 12;
   const iw = w - left - right, ih = h - bottom - top;
   const vals = data.map(d => +d.value);
   const lo = d3.min(vals), hi = d3.max(vals);
@@ -260,27 +260,25 @@ function LineBody({ spec, t, x, y, w, h }) {
   const xOfYear = (yf) => Math.max(0, Math.min(iw, (yf - 0.5 - years[0]) * step));
   return (
     <g transform={`translate(${x + left},${y + top})`}>
-      {bands.map((b, i) => {
-        const x0 = xOfYear(b.from), x1 = xOfYear(b.to);
-        if (x1 - x0 < 1) return null;
-        const fits = b.label.length * 10.5 < x1 - x0 - 4;
-        return (
-          <g key={b.id} data-band={b.id} data-from={b.from.toFixed(3)} data-to={b.to.toFixed(3)}>
-            <rect x={x0} y={-52} width={x1 - x0} height={ih + 52} fill={i % 2 ? t.ink : t.accent} opacity={i % 2 ? 0.035 : 0.06} />
-            <line x1={x0} x2={x0} y1={-52} y2={ih} stroke={t.rule} strokeWidth={1.5} />
-            <text x={(x0 + x1) / 2} y={i % 2 && !fits ? -14 : -32} textAnchor="middle" fontFamily={t.sans} fontSize={fits ? 19 : 16} fontWeight={600} fill={t.muted}>{b.label}</text>
-          </g>
-        );
-      })}
-      {shocks.map(s => {
-        const sx0 = xOfYear(s.year + 0.5);
-        return (
-          <g key={s.year} data-shock={s.year}>
-            <line x1={sx0} x2={sx0} y1={0} y2={ih} stroke={t.faint} strokeWidth={1.5} strokeDasharray="4 6" />
-            <text transform={`translate(${sx0 - 6},${ih - 8}) rotate(-90)`} fontFamily={t.sans} fontSize={15} fill={t.faint}>{s.label}</text>
-          </g>
-        );
-      })}
+      {(() => {
+        // two label rows; a label drops to the second row only when it would touch its neighbour
+        const rowEnd = [-Infinity, -Infinity];
+        return bands.map((b, i) => {
+          const x0 = xOfYear(b.from), x1 = xOfYear(b.to);
+          if (x1 - x0 < 1) return null;
+          const fs = 18, lw = b.label.length * fs * 0.6;
+          const cx = Math.min(iw - lw / 2, Math.max(lw / 2, (x0 + x1) / 2));
+          const row = cx - lw / 2 > rowEnd[0] + 10 ? 0 : cx - lw / 2 > rowEnd[1] + 10 ? 1 : rowEnd[0] <= rowEnd[1] ? 0 : 1;
+          rowEnd[row] = cx + lw / 2;
+          return (
+            <g key={b.id} data-band={b.id} data-from={b.from.toFixed(3)} data-to={b.to.toFixed(3)}>
+              <rect x={x0} y={-56} width={x1 - x0} height={ih + 56} fill={i % 2 ? t.ink : t.accent} opacity={i % 2 ? 0.035 : 0.07} />
+              <line x1={x0} x2={x0} y1={-56} y2={ih} stroke={t.rule} strokeWidth={1.5} />
+              <text x={cx} y={row ? -12 : -34} textAnchor="middle" fontFamily={t.sans} fontSize={fs} fontWeight={600} fill={t.muted}>{b.label}</text>
+            </g>
+          );
+        });
+      })()}
       {p < 1 && <clipPath id={clipId}><rect x={-20} y={-60} width={showUpTo + 20} height={ih + 80} /></clipPath>}
       {ticks.map(v => (
         <g key={v}>
@@ -292,6 +290,16 @@ function LineBody({ spec, t, x, y, w, h }) {
         <text key={i} x={sx(String(d.label))} y={ih + 36} textAnchor="middle" fontFamily={t.sans} fontSize={21} fill={t.muted}>{shortLabel(d.label)}</text>
       ))}
       <path d={line(data)} fill="none" stroke={t.accent} strokeWidth={data.length > 40 ? 3.5 : 5} strokeLinejoin="round" strokeLinecap="round" clipPath={p < 1 ? `url(#${clipId})` : undefined} />
+      {shocks.map(s => {
+        const sx0 = xOfYear(s.year + 0.5);
+        return (
+          <g key={s.year} data-shock={s.year}>
+            <line x1={sx0} x2={sx0} y1={0} y2={ih} stroke={t.faint} strokeWidth={1.5} strokeDasharray="4 6" />
+            <text transform={`translate(${sx0 - 5},${ih - 8}) rotate(-90)`} fontFamily={t.sans} fontSize={15} fontWeight={600} fill={t.muted}
+              stroke={t.bg} strokeWidth={5} paintOrder="stroke" strokeLinejoin="round">{s.label}</text>
+          </g>
+        );
+      })}
       {data.map((d, i) => {
         const on = hl.has(String(d.label));
         const px = sx(String(d.label)), py = sy(+d.value);
@@ -302,7 +310,8 @@ function LineBody({ spec, t, x, y, w, h }) {
             <circle data-pt={d.label} data-value={d.value} cx={px} cy={py} r={on ? 9 : 5} fill={on ? t.accent : t.bg} stroke={t.accent} strokeWidth={3} />
             {on && (
               <text data-vlabel={d.label} data-value={d.value} x={px} y={py - 20} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}
-                fontFamily={t.sans} fontSize={24} fontWeight={700} fill={t.ink}>{formatPostValue(d.value, spec.unit)}</text>
+                fontFamily={t.sans} fontSize={24} fontWeight={700} fill={t.ink}
+                {...(bands.length || shocks.length ? { stroke: t.bg, strokeWidth: 6, paintOrder: 'stroke', strokeLinejoin: 'round' } : {})}>{formatPostValue(d.value, spec.unit)}</text>
             )}
           </g>
         );

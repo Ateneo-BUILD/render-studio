@@ -96,7 +96,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
 
   const unit = hint?.unit || '';
   const baseSpec = useMemo(() => {
-    const s = buildPostSpec({ question, result, shape: { label, value, chart }, unit, kicker, caveat: hint?.caveat });
+    const s = buildPostSpec({ question, result, shape: { label, value, chart }, unit, kicker, caveat: hint?.caveat, post: hint?.post });
     return result.internal ? { ...s, internal: true, kicker: s.kicker || 'Internal', credit: 'Ateneo BUILD · Internal, Ateneo only' } : s;
   }, [question, result, label, value, chart, unit, kicker, hint]);
   const [spec, setSpec] = useState(baseSpec);

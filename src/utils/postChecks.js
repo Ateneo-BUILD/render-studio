@@ -25,7 +25,7 @@ export function numbersIn(text = '') {
   const out = [];
   const re = /(₱|PHP\s?)?(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,]|st\b|nd\b|rd\b|th\b)\s?(K|M|B|T|thousand|million|billion|trillion)?\b\s?(%|percent\b)?/gi;
   // dates and clock times ("Dec 24", "Jan 2, 2026", "12/15", "06:00", "2025-12-29") are not data claims
-  const clean = String(text)
+  const clean = String(text).replace(/\u2212/g, '-')  // d3 writes negatives with a true minus sign
     .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}\b(,\s*\d{4})?/g, ' ')
     .replace(/\b\d{4}-\d{2}(-\d{2})?\b/g, ' ')
     .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ')

@@ -58,11 +58,10 @@ export function presidentBands(y0, y1) {
  * President does not read as simple cause and effect.
  */
 export const SHOCKS = [
-  { year: 1990, label: 'Luzon earthquake, Gulf oil shock' },
-  { year: 1991, label: 'Pinatubo eruption, power crisis' },
+  { year: 1991, label: 'Pinatubo, power crisis' },
   { year: 1997, label: 'Asian financial crisis' },
   { year: 2008, label: 'Global financial crisis' },
   { year: 2013, label: 'Typhoon Yolanda' },
-  { year: 2020, label: 'COVID-19 lockdowns' },
-  { year: 2022, label: 'Global food and oil price spike' },
+  { year: 2020, label: 'COVID-19' },
+  { year: 2022, label: 'Oil and food prices' },
 ];

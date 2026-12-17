@@ -125,6 +125,86 @@ WHERE variable = 'organisations' AND place_type = 'city'
 ORDER BY organisations DESC
 LIMIT 10`,
   },
+  {
+    id: 'econ-gdp-growth',
+    topic: 'Economy by President',
+    question: 'How fast did the economy grow under each President?',
+    chart: 'line', label: 'year', value: 'gdp_growth_pct', unit: '%',
+    caveat: 'Bands: terms, split at 30 June. Policies act with lags; dashed lines mark outside shocks.',
+    post: { source: 'PSA national accounts via World Bank WDI', bands: 'presidents', shocks: true, format: 'square', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
+    sql: `SELECT year, ROUND(value, 1) AS gdp_growth_pct
+FROM macro_annual
+WHERE indicator = 'gdp_growth_pct'
+ORDER BY year
+LIMIT 60`,
+  },
+  {
+    id: 'econ-inflation',
+    topic: 'Economy by President',
+    question: 'How fast did prices rise under each President?',
+    chart: 'line', label: 'year', value: 'inflation_pct', unit: '%',
+    caveat: 'Bands: terms, split at 30 June. Policies act with lags; dashed lines mark outside shocks.',
+    post: { source: 'PSA consumer price index (2018=100)', bands: 'presidents', shocks: true, format: 'square', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
+    sql: `SELECT year, ROUND(value, 1) AS inflation_pct
+FROM macro_annual
+WHERE indicator = 'inflation_pct'
+ORDER BY year
+LIMIT 60`,
+  },
+  {
+    id: 'econ-peso',
+    topic: 'Economy by President',
+    question: 'How many pesos did a US dollar cost under each President?',
+    chart: 'line', label: 'year', value: 'php_per_usd', unit: 'PHP',
+    caveat: 'Bands: terms, split at 30 June. Policies act with lags; dashed lines mark outside shocks. Higher means a weaker peso.',
+    post: { source: 'Bangko Sentral ng Pilipinas, annual average rate', bands: 'presidents', shocks: true, format: 'square', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
+    sql: `SELECT year, ROUND(value, 1) AS php_per_usd
+FROM macro_annual
+WHERE indicator = 'php_per_usd'
+ORDER BY year
+LIMIT 60`,
+  },
+  {
+    id: 'econ-unemployment',
+    topic: 'Economy by President',
+    question: 'How did unemployment move under each President since 2005?',
+    chart: 'line', label: 'year', value: 'unemployment_pct', unit: '%',
+    caveat: 'Bands: terms, split at 30 June. Policies act with lags; dashed lines mark outside shocks. PSA rates before 2005 are not comparable.',
+    post: { source: 'PSA Labor Force Survey', bands: 'presidents', shocks: true, format: 'square', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
+    sql: `SELECT year, ROUND(value, 1) AS unemployment_pct
+FROM macro_annual
+WHERE indicator = 'unemployment_pct'
+ORDER BY year
+LIMIT 60`,
+  },
+  {
+    id: 'econ-debt-gdp',
+    topic: 'Economy by President',
+    question: 'How did national government debt compare with the economy under each President?',
+    chart: 'line', label: 'year', value: 'ng_debt_pct_gdp', unit: '%',
+    caveat: 'Bands: terms, split at 30 June. Policies act with lags; dashed lines mark outside shocks. 1993 rise: old Central Bank debt taken over.',
+    post: { source: 'Bureau of the Treasury (via DBM to 2023; BTr releases 2024–25)', bands: 'presidents', shocks: true, format: 'square', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
+    sql: `SELECT year, ROUND(value, 1) AS ng_debt_pct_gdp
+FROM macro_annual
+WHERE indicator = 'ng_debt_pct_gdp'
+ORDER BY year
+LIMIT 60`,
+  },
+  {
+    id: 'econ-growth-avg',
+    topic: 'Economy by President',
+    question: 'Average GDP growth per President (full years in office)',
+    chart: 'bar', label: 'president', value: 'avg_gdp_growth_pct', unit: '%', keepOrder: true,
+    caveat: 'Full years in office only. Includes shocks no President controlled (1997-98, 2020); policies act with lags.',
+    post: { source: 'PSA via World Bank WDI; terms from Official Gazette', format: 'square', keepOrder: true, highlight: ['Benigno S. Aquino III', 'Rodrigo Roa Duterte'], style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
+    sql: `SELECT p.name AS president, ROUND(AVG(m.value), 1) AS avg_gdp_growth_pct, COUNT(*) AS full_years
+FROM macro_annual m
+JOIN president_term p ON p.id = m.president
+WHERE m.indicator = 'gdp_growth_pct' AND m.full_year = 1
+GROUP BY p.name, p.start_date
+ORDER BY p.start_date
+LIMIT 10`,
+  },
 ];
 
 export const PDC_STARTERS = ALL_STARTERS.filter(s => !HELD.has(s.id));

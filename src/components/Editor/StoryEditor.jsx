@@ -59,7 +59,7 @@ function FillFromData({ onPost, projectPosts, want }) {
       // a template's map slot draws a map when the answer has place codes
       if (want === 'map' && codeColumn(result)) h = { ...h, chart: 'map' };
       const shape = guessShape(result, h);
-      onPost(await withCoverage(buildPostSpec({ question, result, shape, unit: h.unit || '', kicker: kicker || '', caveat: h.caveat })));
+      onPost(await withCoverage(buildPostSpec({ question, result, shape, unit: h.unit || '', kicker: kicker || '', caveat: h.caveat, post: h.post })));
     } catch (e) { setErr(e.message); }
     finally { setBusy(''); }
   };
