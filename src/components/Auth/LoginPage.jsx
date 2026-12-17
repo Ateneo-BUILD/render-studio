@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Layers } from '../../icons.jsx';
 
 // Google "G" logo SVG — official brand asset colours
@@ -12,9 +13,36 @@ function GoogleLogo() {
   );
 }
 
+function LocalSignIn({ password }) {
+  const [name, setName] = useState('');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      const r = await fetch('/auth/local', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'render-studio' }, body: JSON.stringify({ name, password: pw }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `Sign-in failed (${r.status})`);
+      window.location.reload();
+    } catch (e2) { setErr(e2.message); setBusy(false); }
+  };
+  return (
+    <form className="login-local" onSubmit={submit}>
+      {err && <div className="login-error">{err}</div>}
+      <input className="cve-input" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} autoFocus />
+      {password && <input className="cve-input" type="password" placeholder="Server password" value={pw} onChange={e => setPw(e.target.value)} />}
+      <button className="dl-btn dl-btn-primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Signing in…' : 'Sign in'}</button>
+    </form>
+  );
+}
+
 export default function LoginPage() {
   const params = new URLSearchParams(window.location.search);
   const authError = params.get('auth_error');
+  const [mode, setMode] = useState(null);
+  useEffect(() => { fetch('/auth/mode', { credentials: 'include' }).then(r => r.json()).then(setMode).catch(() => setMode({ mode: 'google', domain: 'ateneo.edu' })); }, []);
+  const domain = mode?.domain && mode.domain !== '*' ? mode.domain : null;
 
   return (
     <div className="login-page">
@@ -25,12 +53,12 @@ export default function LoginPage() {
         </div>
 
         <p className="login-subtitle">
-          Your creative workspace. Projects stored in Google Drive.
+          {mode?.mode === 'local' ? 'Projects are stored on this server.' : 'Your creative workspace. Projects stored in your Google Drive.'}
         </p>
 
         {authError === 'domain' && (
           <div className="login-error">
-            Only Ateneo de Manila accounts (@ateneo.edu) can sign in.
+            {domain ? `Only @${domain} accounts can sign in here.` : 'This account cannot sign in here.'}
           </div>
         )}
         {authError === 'cancelled' && (
@@ -44,12 +72,16 @@ export default function LoginPage() {
           </div>
         )}
 
-        <a href="/auth/google" className="btn-google-signin">
-          <GoogleLogo />
-          Sign in with Google
-        </a>
-
-        <p className="login-note">Ateneo de Manila accounts only (@ateneo.edu)</p>
+        {mode?.mode === 'local' ? <LocalSignIn password={mode.password} /> : (
+          <>
+            <a href="/auth/google" className="btn-google-signin">
+              <GoogleLogo />
+              Sign in with Google
+            </a>
+            {domain && <p className="login-note">@{domain} accounts only</p>}
+          </>
+        )}
+        <p className="login-note"><a href="/privacy">Privacy</a> · Open source (AGPL-3.0)</p>
       </div>
     </div>
   );

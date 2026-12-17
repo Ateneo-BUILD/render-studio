@@ -360,6 +360,15 @@ export async function readFile(driveApi, folderId, filename) {
   return downloadFileById(driveApi, fileId);
 }
 
+/** Read a file's raw bytes from Drive (used by project export). */
+export async function readFileBuffer(driveApi, folderId, filename) {
+  const { manifest } = await readProjectManifest(driveApi, folderId);
+  if (!manifest) throw new Error('project not found');
+  const fileId = manifest.driveFileIds[filename];
+  if (!fileId) throw new Error(`file not found: ${filename}`);
+  return downloadFileByIdAsBuffer(driveApi, fileId);
+}
+
 /**
  * Create or update a text file in Drive. Registers the file in the manifest.
  * filename may include a subfolder path, e.g. "sketches/drawing.excalidraw".

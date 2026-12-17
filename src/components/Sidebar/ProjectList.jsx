@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ChevronRight, Plus, Pencil, Trash2, FolderOpen, LayoutGrid } from '../../icons.jsx';
+import { ChevronRight, Plus, Pencil, Trash2, FolderOpen, LayoutGrid, Download } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
 import ContextMenu from '../common/ContextMenu.jsx';
@@ -138,6 +138,11 @@ export default function ProjectList() {
                 setRenameName(p?.name ?? '');
                 setRenaming({ id: ctxMenu.projectId });
               },
+            },
+            {
+              label: 'Download as .zip',
+              icon: <Download size={13} />,
+              onClick: () => { window.location.href = `/api/projects/${encodeURIComponent(ctxMenu.projectId)}/export.zip`; },
             },
             { separator: true },
             {

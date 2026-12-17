@@ -36,3 +36,4 @@ maps/_cache/
 .env
 *.local.sh
 !.env.example
+data/

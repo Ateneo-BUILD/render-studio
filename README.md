@@ -25,14 +25,28 @@ Production build: `npm run build && node server.js`, or use the Dockerfile, whic
 
 All settings are environment variables. `.env.example` lists them. The app runs without any AI keys. Gemini and Anthropic keys only turn on the optional AI helpers.
 
-Today, sign-in and project storage use Google (OAuth plus the signed-in user's own Google Drive). The hosted copy only accepts `ateneo.edu` accounts. A self-host mode with local accounts and local file storage is planned.
+There are two modes.
+
+- **Self-host mode** (`RS_MODE=local`). No Google account needed. People sign in with a name, plus a shared server password if you set `RS_LOCAL_PASSWORD`. Projects are plain folders under `RS_DATA_DIR` (default `./data/projects`). Over plain http, also set `RS_COOKIE_SECURE=false`.
+- **Google mode** (default). Sign-in with Google, projects in each user's own Google Drive. `GOOGLE_ALLOWED_DOMAIN` limits sign-in to one Workspace domain (the hosted copy uses `ateneo.edu`; `*` allows any account).
+
+Quick self-host with Docker:
+
+```sh
+docker build -t render-studio .
+docker run -p 8080:8080 -e PORT=8080 -e RS_MODE=local -e RS_LOCAL_PASSWORD=choose-one \
+  -e SESSION_SECRET=$(openssl rand -hex 32) -e RS_COOKIE_SECURE=false \
+  -v $PWD/data:/app/data render-studio
+```
 
 ## Your data
 
-- Projects are stored in the signed-in user's own Google Drive folder named "Render Studio". You can download or delete them there at any time.
+- In Google mode, projects are stored in the signed-in user's own Google Drive folder named "Render Studio". In self-host mode they are folders on the server's disk.
+- Any project can be downloaded as a .zip from the project menu (right-click a project).
 - The server keeps a session cookie and nothing else about you. It does not run analytics or tracking.
 - Share links copy the shared file to the server's share table until you delete the link.
 - Questions sent to "Ask" go to the configured AI provider (Gemini by default) to draft SQL. Do not type personal data into them.
+- Each server shows these terms at `/privacy`. Set `PRIVACY_CONTACT` to name who runs it.
 
 ## Licence
 

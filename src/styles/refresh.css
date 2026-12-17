@@ -510,3 +510,7 @@ body { font-feature-settings: 'tnum' 0, 'kern' 1; -webkit-font-smoothing: antial
 .story-caption { position: static; transform: none; max-width: none; margin-top: 0; border-radius: 0 0 4px 4px; min-height: 2.7em; display: flex; align-items: center; justify-content: center; }
 .dl-privacy { font-size: 13px; line-height: 1.55; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-left: 4px solid var(--signal); border-radius: var(--r-md); padding: 12px 14px; margin: 4px 0 14px; }
 .dl-privacy a { color: var(--signal); }
+.login-local { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 4px; }
+.login-local .cve-input { padding: 10px 12px; font-size: 14px; }
+.login-local button { padding: 10px 12px; font-size: 14px; }
+.login-note a { color: var(--signal); }

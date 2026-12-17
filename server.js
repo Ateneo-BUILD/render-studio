@@ -29,7 +29,15 @@ import cookieSession from 'cookie-session';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { google } from 'googleapis';
-import * as drive from './driveStorage.js';
+import * as driveStore from './driveStorage.js';
+import * as localStore from './localStorage.js';
+
+// Self-host mode: RS_MODE=local keeps projects on this server's disk and signs people in
+// with a name (and RS_LOCAL_PASSWORD, if set). No Google account is needed.
+const LOCAL_MODE = process.env.RS_MODE === 'local';
+const drive = LOCAL_MODE ? localStore : driveStore;
+// Google sign-in: limit to one Workspace domain. Unset keeps the hosted default (ateneo.edu); '*' allows any account.
+const GOOGLE_DOMAIN = process.env.GOOGLE_ALLOWED_DOMAIN === undefined ? 'ateneo.edu' : process.env.GOOGLE_ALLOWED_DOMAIN;
 import { registerPdcRoutes } from './pdc.js';
 import { registerStoryRoutes } from './story.js';
 import { aqSeries } from './aqseries.js';
@@ -241,7 +249,7 @@ app.use(cookieSession({
   name: 'rs_session',
   secret: process.env.SESSION_SECRET || 'render-studio-dev-secret-change-in-prod',
   httpOnly: true,
-  secure: !isDev,
+  secure: !isDev && process.env.RS_COOKIE_SECURE !== 'false', // set RS_COOKIE_SECURE=false to self-host over plain http
   sameSite: 'lax',
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
 }));
@@ -296,6 +304,7 @@ app.use('/api/ai', aiLimiter);
 // ── Auth middleware helper ─────────────────────────────────────────────────
 function requireAuth(req, res, next) {
   if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  if (LOCAL_MODE) return req.session.user.local ? next() : res.status(401).json({ error: 'Not authenticated' });
   // Reject old sessions with unencrypted tokens — force re-login
   if (typeof req.session.tokens !== 'string') {
     req.session.user = null;
@@ -313,6 +322,7 @@ function requireAuth(req, res, next) {
 
 /** Get a Drive client from the current session, with auto token-refresh. */
 function getDrive(req) {
+  if (LOCAL_MODE) return localStore.makeClient(req.session.user.email);
   const encBlob = req.session.tokens;
   if (typeof encBlob !== 'string') {
     // Reject old unencrypted sessions — force re-login
@@ -345,7 +355,7 @@ app.get('/auth/google', (req, res) => {
       'https://www.googleapis.com/auth/drive',
       'https://www.googleapis.com/auth/spreadsheets.readonly',
     ],
-    hd: 'ateneo.edu', // restrict to Ateneo Google Workspace
+    ...(GOOGLE_DOMAIN && GOOGLE_DOMAIN !== '*' ? { hd: GOOGLE_DOMAIN } : {}), // restrict to one Workspace domain
     state,
   });
   res.redirect(url);
@@ -372,7 +382,7 @@ app.get('/auth/google/callback', async (req, res) => {
     const { data: userInfo } = await oauth2Api.userinfo.get();
 
     // Belt-and-suspenders domain check (hd param also enforces this at Google)
-    if (!userInfo.hd || userInfo.hd !== 'ateneo.edu') {
+    if (GOOGLE_DOMAIN && GOOGLE_DOMAIN !== '*' && userInfo.hd !== GOOGLE_DOMAIN) {
       return res.redirect('/?auth_error=domain');
     }
 
@@ -409,9 +419,54 @@ app.get('/auth/logout', (req, res) => {
   res.redirect('/');
 });
 
+// How this server signs people in, for the login page
+app.get('/auth/mode', (req, res) => {
+  res.json({ mode: LOCAL_MODE ? 'local' : 'google', password: Boolean(LOCAL_MODE && process.env.RS_LOCAL_PASSWORD), domain: LOCAL_MODE ? null : (GOOGLE_DOMAIN || '*') });
+});
+
+// Self-host sign-in: a display name, plus the server password when RS_LOCAL_PASSWORD is set
+const localLoginLimiter = rateLimit({ windowMs: 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in attempts. Wait a minute.' } });
+app.post('/auth/local', localLoginLimiter, (req, res) => {
+  if (!LOCAL_MODE) return res.status(404).json({ error: 'Local sign-in is off on this server.' });
+  if (!req.headers['x-requested-with']) return res.status(403).json({ error: 'Missing X-Requested-With header' });
+  const name = String(req.body?.name || '').trim().slice(0, 60);
+  if (!name) return res.status(400).json({ error: 'Enter a name.' });
+  const want = process.env.RS_LOCAL_PASSWORD || '';
+  if (want) {
+    const got = Buffer.from(String(req.body?.password || ''));
+    const exp = Buffer.from(want);
+    if (got.length !== exp.length || !crypto.timingSafeEqual(got, exp)) return res.status(401).json({ error: 'Wrong password.' });
+  }
+  const key = name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+  req.session.user = { email: `${key}@local`, name, local: true };
+  res.json(req.session.user);
+});
+
+// Privacy page (public). Kept short and true to what the code does.
+app.get('/privacy', (req, res) => {
+  const store = LOCAL_MODE ? 'in folders on this server\'s disk' : 'in a "Render Studio" folder in your own Google Drive';
+  res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Render Studio privacy</title>
+<style>body{font:16px/1.6 'Public Sans',system-ui,sans-serif;max-width:680px;margin:48px auto;padding:0 20px;color:#0e1a2b}h1{font-size:28px}h2{font-size:18px;margin-top:28px}a{color:#1f5aa6}</style>
+<h1>Render Studio privacy</h1>
+<p>Render Studio is open-source software (AGPL-3.0) from Ateneo BUILD, Ateneo de Manila University. This page describes this server.</p>
+<h2>What is stored</h2>
+<ul><li>Your projects are stored ${store}. You can download any project as a zip from the project menu, and delete it at any time.</li>
+<li>A signed session cookie keeps you signed in for up to 30 days. ${LOCAL_MODE ? 'It holds the name you signed in with.' : 'It holds your name, email, picture and encrypted Google access tokens.'}</li>
+<li>Share links copy the shared file to the server's share table until you delete the link.</li>
+<li>The server keeps no analytics and no tracking cookies.</li></ul>
+<h2>What is sent elsewhere</h2>
+<ul><li>Questions you send to "Ask" and AI helpers go to the AI provider this server is set up with${process.env.GEMINI_API_KEY ? ' (Google Gemini)' : ' (none is set up)'}. Do not type personal data into them.</li>
+<li>Data-library questions are run against PH Data Commons, which holds public, aggregate data.</li>
+<li>The editor loads some optional typefaces from fonts.bunny.net, a privacy-focused font service, which sees your IP address.</li></ul>
+<h2>Contact</h2>
+<p>${process.env.PRIVACY_CONTACT ? process.env.PRIVACY_CONTACT.replace(/[<>&]/g, '') : 'The person or group running this server.'}</p>
+<p><a href="/">Back to Render Studio</a></p>`);
+});
+
 // Current authenticated user info
 app.get('/auth/me', (req, res) => {
   if (!req.session?.user) return res.status(401).json({ error: 'Not authenticated' });
+  if (LOCAL_MODE) return req.session.user.local ? res.json(req.session.user) : res.status(401).json({ error: 'Not authenticated' });
   // Reject old sessions with unencrypted tokens
   if (typeof req.session.tokens !== 'string') {
     req.session.user = null;
@@ -1393,6 +1448,30 @@ app.get('/api/projects/:id/tree', async (req, res) => {
     const files = await drive.listFiles(driveApi, req.params.id);
     res.json(files);
   } catch (e) { res.status(404).json({ error: e.message }); }
+});
+
+// GET /api/projects/:id/export.zip — every file in the project plus project.json, for backup or moving servers
+app.get('/api/projects/:id/export.zip', async (req, res) => {
+  try {
+    const client = getDrive(req);
+    const manifest = await drive.getProjectManifest(client, req.params.id);
+    if (!manifest) return res.status(404).json({ error: 'project not found' });
+    const files = await drive.listFiles(client, req.params.id);
+    const archiver = (await import('archiver')).default;
+    const safe = String(manifest.name || 'project').replace(/[^\w.-]+/g, '-').slice(0, 60);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${safe}.zip"`);
+    const zip = archiver('zip', { zlib: { level: 6 } });
+    zip.on('error', (e) => { console.error('[export]', e.message); res.end(); });
+    zip.pipe(res);
+    const { driveFileIds: _ids, ...meta } = manifest;
+    zip.append(JSON.stringify(meta, null, 2), { name: 'project.json' });
+    for (const f of files) {
+      try { zip.append(await drive.readFileBuffer(client, req.params.id, f.name), { name: f.name }); }
+      catch (e) { zip.append(`Could not export ${f.name}: ${e.message}\n`, { name: `_export-errors/${f.name}.txt` }); }
+    }
+    await zip.finalize();
+  } catch (e) { if (!res.headersSent) res.status(500).json({ error: e.message }); }
 });
 
 // GET /api/projects/:id/scan-debug — raw Drive listing for diagnosing missing files
