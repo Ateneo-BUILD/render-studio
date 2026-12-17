@@ -11,10 +11,10 @@ import { spawn } from 'child_process';
 import express from 'express';
 import archiver from 'archiver';
 
-const MAX_FRAMES = 1200;
+const MAX_FRAMES = 2400;
 
 /** Story uploads may be larger than the app's 10 MB default. Parsed only after the auth check. */
-const storyBodyParser = express.json({ limit: '80mb' });
+const storyBodyParser = express.json({ limit: '200mb' });
 
 function run(cmd, args, timeoutMs = 180000) {
   return new Promise((resolve, reject) => {
@@ -40,7 +40,7 @@ export function registerStoryRoutes(app) {
   app.post('/api/story/carousel', storyBodyParser, async (req, res) => {
     try {
       const { name, frames = [], srt = '', ledger = '' } = req.body || {};
-      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 1200 frames' });
+      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 2400 frames' });
       const base = safeName(name, 'story');
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${base}-carousel.zip"`);
@@ -64,7 +64,7 @@ export function registerStoryRoutes(app) {
     let dir;
     try {
       const { name, frames = [], audio, width, height } = req.body || {};
-      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 1200 frames' });
+      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 2400 frames' });
       const W = Math.min(1920, Math.max(320, Math.round(+width || 1080))) & ~1;
       const H = Math.min(1920, Math.max(320, Math.round(+height || 1350))) & ~1;
       dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'story-'));

@@ -34,21 +34,30 @@ const POST_FONTS = [
   ['Public Sans', '/fonts/public-sans.woff2', '100 900'],
   ['IBM Plex Mono', '/fonts/ibm-plex-mono-400.woff2', '400'],
 ];
-let postFontCss = null;
-async function embeddedPostFontCss() {
-  if (postFontCss) return postFontCss;
-  const parts = await Promise.all(POST_FONTS.map(async ([family, url, weight]) => {
+let postFontParts = null;
+async function embeddedPostFontParts() {
+  if (postFontParts) return postFontParts;
+  postFontParts = await Promise.all(POST_FONTS.map(async ([family, url, weight]) => {
     const buf = await (await fetch(url)).arrayBuffer();
     let bin = '';
     const bytes = new Uint8Array(buf);
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${btoa(bin)}) format('woff2');font-weight:${weight};}`;
+    return [family, `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${btoa(bin)}) format('woff2');font-weight:${weight};}`];
   }));
-  postFontCss = parts.join('');
-  return postFontCss;
+  return postFontParts;
+}
+/** Only the fonts this SVG uses: video frames are drawn hundreds of times, and each embedded font costs a parse. */
+async function embeddedPostFontCss(svgEl) {
+  const parts = await embeddedPostFontParts();
+  if (!svgEl) return parts.map(p => p[1]).join('');
+  const used = new Set([...svgEl.querySelectorAll('[font-family]')].map(el => el.getAttribute('font-family')).join(',').split(',').map(f => f.trim().replace(/^['"]|['"]$/g, '')));
+  return parts.filter(([family]) => used.has(family)).map(p => p[1]).join('');
 }
 
-/** A post card clone with its native size and fonts inlined, ready to serialise. */
+/**
+ * Clone a post-card SVG at its native export size with the fonts embedded,
+ * so it draws the same in an <img> (where page fonts are not available).
+ */
 export async function preparePostSvg(svgEl) {
   const W = +svgEl.dataset.exportWidth, H = +svgEl.dataset.exportHeight;
   const clone = svgEl.cloneNode(true);
@@ -56,7 +65,7 @@ export async function preparePostSvg(svgEl) {
   clone.setAttribute('height', H);
   clone.removeAttribute('style');
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = await embeddedPostFontCss().catch(() => '');
+  style.textContent = await embeddedPostFontCss(svgEl).catch(() => '');
   clone.insertBefore(style, clone.firstChild);
   return { clone, W, H };
 }

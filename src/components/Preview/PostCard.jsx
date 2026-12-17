@@ -60,6 +60,7 @@ export const STYLE_PRESETS = [
   { id: 'civic', name: 'Civic blue', theme: 'paper', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
   { id: 'newsprint', name: 'Newsprint', theme: 'paper', style: { bg: '#fbfaf7', ink: '#111111', muted: '#4d4d4d', accent: '#c8102e', head: 'georgia' } },
   { id: 'build', name: 'BUILD', theme: 'paper', style: { bg: '#f6f4ef', ink: '#0b1f3a', muted: '#4b5568', accent: '#0b4ea2', head: 'serif', credit: 'Ateneo BUILD · Ateneo de Manila University' } },
+  { id: 'broadcast', name: 'Broadcast', theme: 'ink', style: { bg: '#0f1722', ink: '#f1f4f8', muted: '#a7b2c1', accent: '#3d8fd6', head: 'sans' } },
   { id: 'night', name: 'Night map', theme: 'ink', style: { bg: '#0d1b2a', ink: '#eef2f6', muted: '#a9b4c2', accent: '#5ec2b7', head: 'sans' } },
 ];
 
@@ -292,63 +293,86 @@ export function raceRows(spec, period) {
 }
 const raceShort = (l) => String(l).replace(/^Department of (the )?/i, '').replace(/^Budgetary Support to Government Corporations/, 'Support to GOCCs');
 
+const RACE_COLORS = ['#3d8fd6', '#e0a030', '#3fae8f', '#d9576b', '#8f79d6', '#6aac4f', '#d97a3c', '#3fb3c9', '#c9b13f', '#b8669f', '#7f93a8', '#5cc0b0', '#a3845c', '#5f7fd0'];
+
 function RaceBody({ spec, t, x, y, w, h }) {
   const periods = racePeriods(spec);
   if (!periods.length) return null;
   const r = spec._race || {};
   const from = String(r.from ?? spec.frame ?? periods[periods.length - 1]);
   const to = String(r.to ?? from);
-  const k = r.t == null ? 0 : ease(r.t);
+  const k = r.t == null ? 0 : Math.min(1, Math.max(0, r.t));
   const holding = from === to || k === 0;
   const A = raceRows(spec, from), B = raceRows(spec, to);
-  const rankA = new Map(A.map((d, i) => [d.label, i])), rankB = new Map(B.map((d, i) => [d.label, i]));
   const valA = new Map(A.map(d => [d.label, +d.value])), valB = new Map(B.map(d => [d.label, +d.value]));
-  const labels = [...new Set([...A.slice(0, RACE_TOP + 1), ...B.slice(0, RACE_TOP + 1)].map(d => d.label))];
+  // one fixed colour per name across the whole race, so a bar can be followed as it moves
+  const allLabels = [...new Set((spec.data || []).map(d => String(d.label)))].sort();
+  const colourOf = new Map(allLabels.map((l, i) => [l, RACE_COLORS[i % RACE_COLORS.length]]));
   const N = RACE_TOP;
-  const items = labels.map(l => {
-    const ra = rankA.has(l) ? Math.min(rankA.get(l), N) : N, rb = rankB.has(l) ? Math.min(rankB.get(l), N) : N;
-    const va = valA.get(l) ?? 0, vb = valB.get(l) ?? va;
-    return { label: l, pos: ra + (rb - ra) * k, value: holding ? va : va + (vb - va) * k, exact: holding ? valA.get(l) : null };
-  }).filter(d => d.pos < N);
+  // values move in a straight line and reach the next year at 80% of the move; the order is the
+  // real rank of the values at each moment, eased over a short window so a pass is one smooth swap
+  const TAU = 0.2;
+  const pool = [...new Set([...A.slice(0, N + 3), ...B.slice(0, N + 3)].map(d => d.label))];
+  const valuesAt = (kk) => {
+    const v = Math.min(1, Math.max(0, kk) / (1 - TAU));
+    return pool.map(l => { const va = valA.get(l) ?? 0, vb = valB.has(l) ? valB.get(l) : va; return va + (vb - va) * v; });
+  };
+  const rankOf = (vals) => {
+    const order = pool.map((l, i) => i).sort((a, b) => vals[b] - vals[a] || (pool[a] < pool[b] ? -1 : 1));
+    const r = new Array(pool.length); order.forEach((idx, rank) => { r[idx] = rank; }); return r;
+  };
+  const nowVals = holding ? pool.map(l => valA.get(l) ?? 0) : valuesAt(k);
+  let pos;
+  if (holding) pos = rankOf(nowVals);
+  else {
+    const S = 16; pos = new Array(pool.length).fill(0);
+    for (let q = 0; q < S; q++) { const rr = rankOf(valuesAt(k - TAU + (TAU * q) / (S - 1))); rr.forEach((v, i2) => { pos[i2] += v / S; }); }
+  }
+  const items = pool.map((l, i2) => ({ label: l, value: nowVals[i2], exact: holding ? valA.get(l) : null, pos: pos[i2] }))
+    .filter(d => (holding ? d.pos < N && d.exact != null : d.pos < N + 0.5));
+  const top = Math.max(...items.map(d => d.value), 1);
   const panelW = spec.periodNotes ? Math.min(300, w * 0.28) : 0;
   const chartW = w - panelW - (panelW ? 28 : 0);
   const band = h / N, barH = Math.min(40, band * 0.7);
   const labelW = Math.min(chartW * 0.36, 300);
   const valueW = 120;
-  const max = Math.max(...items.map(d => d.value), 1);
+  const max = top;
   const sx = (v) => (v / max) * (chartW - labelW - valueW);
   const hl = new Set(spec.highlight || []);
-  const leader = holding ? A[0]?.label : null;
+  const leader = items.reduce((a, b) => (b.value > (a?.value ?? -1) ? b : a), null)?.label;
   const showP = holding ? from : (k < 0.5 ? from : to);
+  const yearFade = holding ? 1 : Math.abs(k - 0.5) * 2;
   const note = spec.periodNotes?.[showP] || null;
+  const samePerson = (spec.periodNotes?.[from]?.name || '') === (spec.periodNotes?.[to]?.name || '');
+  const panelOpacity = holding || samePerson ? 1 : yearFade;
   const fontLabel = `400 22px ${SANS}`;
   return (
     <g transform={`translate(${x},${y})`}>
-      <text x={chartW - 8} y={h - 16} textAnchor="end" fontFamily={t.serif} fontSize={Math.min(150, h * 0.3)} fontWeight={600} fill={t.grid}
+      <text x={chartW - 8} y={h - 16} textAnchor="end" fontFamily={t.serif} fontSize={Math.min(150, h * 0.3)} fontWeight={600} fill={t.grid} opacity={0.35 + 0.65 * yearFade}
         data-race-period={showP}>{spec.periodPrefix || ''}{showP}</text>
       {items.sort((a, b) => b.pos - a.pos).map(d => {
         const cy = d.pos * band + band / 2;
-        const on = hl.has(d.label) || d.label === leader || (!holding && Math.round(d.pos) === 0);
+        const on = hl.has(d.label) || d.label === leader;
         const lines = wrap(raceShort(d.label), fontLabel, labelW - 14, 2);
-        const fade = Math.max(0, Math.min(1, (N - d.pos)));
+        const fade = Math.max(0, Math.min(1, (N - 0.5 - d.pos) * 2 + 1));
         return (
           <g key={d.label} opacity={fade}>
             {lines.map((ln, i) => (
               <text key={i} x={labelW - 12} y={cy + 7 + (i - (lines.length - 1) / 2) * 24} textAnchor="end" fontFamily={t.sans} fontSize={22}
                 fontWeight={on ? 700 : 400} fill={on ? t.ink : t.muted}>{ln}</text>
             ))}
-            <rect x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value))} height={barH} fill={on ? t.accent : t.bar}
+            <rect x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value))} height={barH} fill={colourOf.get(d.label)}
               {...(holding ? { 'data-bar': d.label, 'data-value': d.exact, 'data-period': from } : {})} />
-            {holding && d.exact != null && (
-              <text data-vlabel={d.label} data-value={d.exact} data-period={from} x={labelW + sx(d.value) + 10} y={cy + 8} fontFamily={t.sans} fontSize={22} fontWeight={700}
-                fill={on ? t.ink : t.muted} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPostValue(d.exact, spec.unit)}</text>
+            {(holding ? d.exact != null : true) && (
+              <text {...(holding ? { 'data-vlabel': d.label, 'data-value': d.exact, 'data-period': from } : {})} x={labelW + sx(d.value) + 10} y={cy + 8} fontFamily={t.sans} fontSize={22} fontWeight={700}
+                fill={on ? t.ink : t.muted} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPostValue(holding ? d.exact : d.value, spec.unit)}</text>
             )}
           </g>
         );
       })}
       <line x1={labelW} x2={labelW} y1={0} y2={h} stroke={t.ink} strokeWidth={1.5} />
       {panelW > 0 && note && (
-        <g transform={`translate(${w - panelW},0)`}>
+        <g transform={`translate(${w - panelW},0)`} opacity={panelOpacity}>
           {note.portrait && (
             <>
               <clipPath id={`pc-${showP}`}><rect width={panelW} height={panelW * 1.2} rx={4} /></clipPath>

@@ -65,7 +65,7 @@ async function sceneImage(svgEl, W, H, caption, type = 'image/png', band = false
       const mid = band ? H - bandH / 2 : H - H * 0.08;
       lines.forEach((l, j) => ctx.fillText(l, W / 2, mid + (j - (lines.length - 1) / 2) * lh));
     }
-    return cv.toDataURL(type, 0.9);
+    return cv.toDataURL(type, 0.85);
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -167,6 +167,7 @@ export default function StoryPreview({ content }) {
     try {
       const frames = [];
       const frameChecks = [];
+      const t0 = performance.now();
       const FPS = 15;
       const bandOn = burn && cues.length > 0;
       const captionAt = (tt) => (burn ? cues.find(c => tt >= c.start && tt < c.end)?.text || null : null);
@@ -177,8 +178,11 @@ export default function StoryPreview({ content }) {
         // race scenes: hold each period, then slide to the next; every held frame is checked
         if (sc.kind === 'post' && sc.post?.chart === 'race' && (sc.post?.data || []).length) {
           const periods = racePeriods(sc.post);
-          const TR = 0.8, trN = Math.round(TR * FPS);
-          const hold = Math.max(0.5, (timing[j].seconds - (periods.length - 1) * TR) / periods.length);
+          // races run at 30 fps: a short exact hold on each year, then values glide to the next year
+          const RFPS = 30;
+          const hold = Math.min(1.2, timing[j].seconds / periods.length / 2.5);
+          const TR = Math.max(0.6, (timing[j].seconds - periods.length * hold) / Math.max(1, periods.length - 1));
+          const trN = Math.round(TR * RFPS);
           for (let pi = 0; pi < periods.length; pi++) {
             setAnim({ j, frame: periods[pi] });
             await nextFrame();
@@ -199,10 +203,11 @@ export default function StoryPreview({ content }) {
               setAnim({ j, race: { from: periods[pi], to: periods[pi + 1], t: f / trN } });
               await nextFrame();
               const tr = document.querySelector('.story-anim-stage svg.rs-post');
-              frames.push({ image: await sceneImage(tr, W, H, captionAt(at), 'image/jpeg', bandOn), seconds: 1 / FPS });
-              at += 1 / FPS;
+              frames.push({ image: await sceneImage(tr, W, H, captionAt(at), 'image/jpeg', bandOn), seconds: TR / trN });
+              if (frames.length % 15 === 0) setMsg(`Drawing frame ${frames.length} (${Math.round((performance.now() - t0) / 1000)} s)…`);
+              at += TR / trN;
             }
-            frames.push({ image: frames[frames.length - 1].image, seconds: TR - (trN - 1) / FPS });
+            frames.push({ image: frames[frames.length - 1].image, seconds: TR / trN });
             at = timing[j].start + (pi + 1) * (hold + TR);
           }
           setAnim(null);
