@@ -31,6 +31,7 @@ import rateLimit from 'express-rate-limit';
 import { google } from 'googleapis';
 import * as drive from './driveStorage.js';
 import { registerPdcRoutes } from './pdc.js';
+import { registerStoryRoutes } from './story.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -228,7 +229,9 @@ function makeOAuthClient() {
 // ─── Express app ──────────────────────────────────────────────────────────
 const app = express();
 app.set('trust proxy', 1); // Required for Secure cookies behind ngrok/reverse proxy
-app.use(express.json({ limit: '10mb' }));
+// Story exports parse their own (larger) bodies after the auth check; see story.js.
+const jsonParser = express.json({ limit: '10mb' });
+app.use((req, res, next) => (req.path.startsWith('/api/story/') ? next() : jsonParser(req, res, next)));
 
 // ── Session middleware ─────────────────────────────────────────────────────
 // cookie-session stores the entire session in a signed browser cookie so
@@ -1311,6 +1314,9 @@ app.use('/api', requireAuth);
 
 // ─── PH Data Commons lookup (read-only, via the public pdc-query function) ─
 registerPdcRoutes(app);
+
+// ─── Story exports (carousel zip, MP4) ───────────────────────────────────
+registerStoryRoutes(app);
 
 // ─── API: Projects ────────────────────────────────────────────────────────
 

@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search, Play, FileText, Database, Wind, FolderOpen, Copy, Check, ExternalLink, Loader2, Plus, CornerDownLeft } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { PDC_STARTERS } from '../../utils/pdcStarters.js';
-import { pdcAsk, pdcQuery, pdcCatalog, guessShape, buildPostSpec, buildDatasource, slugify, rowsToData } from '../../utils/pdc.js';
+import { pdcAsk, pdcQuery, pdcCatalog, codeColumn, guessShape, buildPostSpec, buildDatasource, slugify, rowsToData } from '../../utils/pdc.js';
 import PostCard, { formatPostValue } from '../Preview/PostCard.jsx';
 import PostChecks from '../Preview/PostChecks.jsx';
 import AirQuality from '../Tools/AirQuality.jsx';
@@ -159,6 +159,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
                 <option value="bar">Ranked bars</option>
                 <option value="line">Line over time</option>
                 <option value="kpi">One big number</option>
+                {codeColumn(result) && <option value="map">Map of the Philippines</option>}
               </select>
             </label>
             <label>Labels

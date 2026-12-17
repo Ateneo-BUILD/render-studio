@@ -102,3 +102,11 @@ export const User           = make(P.UserCircle);
 export const Video          = make(P.VideoCamera);
 export const Wind           = make(P.Wind);
 export const X              = make(P.X, 'bold');
+
+// Story mode
+export const Flag           = make(P.FlagBanner);
+export const Images         = make(P.Images);
+export const Volume2        = make(P.SpeakerHigh);
+export const ListChecks     = make(P.ListChecks);
+export const History        = make(P.ClockCounterClockwise);
+export const BookStory      = make(P.FilmStrip);

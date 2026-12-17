@@ -8,6 +8,7 @@ import DataLibrary from '../Data/DataLibrary.jsx';
 import MarkdownEditor from './MarkdownEditor.jsx';
 import MermaidEditor from './MermaidEditor.jsx';
 import ManimEditor from './ManimEditor.jsx';
+import StoryEditor from './StoryEditor.jsx';
 import ChartEditor from './ChartEditor.jsx';
 import QrEditor from './QrEditor.jsx';
 import ExcalidrawEditor from './ExcalidrawEditor.jsx';
@@ -32,6 +33,7 @@ function EditorFor({ file }) {
   if (ext === 'mermaid')     return <MermaidEditor    fileId={file.id} />;
   if (ext === 'manim')       return <ManimEditor      fileId={file.id} />;
   if (ext === 'chart')       return <ChartEditor      fileId={file.id} />;
+  if (ext === 'story')       return <StoryEditor      fileId={file.id} />;
   if (ext === 'qr')          return <QrEditor         fileId={file.id} />;
   if (ext === 'excalidraw')  return <ExcalidrawEditor fileId={file.id} />;
   if (ext === 'drawio')      return <DrawioEditor      fileId={file.id} />;

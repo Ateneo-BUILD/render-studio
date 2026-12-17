@@ -69,11 +69,22 @@ LIMIT 10`,
     topic: 'Elections',
     question: 'In which provinces did women win the most local seats in 2025?',
     chart: 'bar', label: 'province', value: 'women_share_pct', unit: '%',
-    sql: `SELECT place_name AS province, ROUND(value, 1) AS women_share_pct
+    sql: `SELECT place_name AS province, ROUND(value, 1) AS women_share_pct, place AS code
 FROM v_obs
 WHERE variable = 'local_winners_women_share' AND period = '2025' AND place_type = 'province' AND place_name NOT LIKE '%(%'
 ORDER BY women_share_pct DESC
 LIMIT 10`,
+  },
+  {
+    id: 'women-local-seats-map',
+    topic: 'Elections',
+    question: 'Where did women win local seats in 2025? Share of mayor, vice mayor and councilor seats',
+    chart: 'map', label: 'place', value: 'women_share_pct', unit: '%',
+    sql: `SELECT place_name AS place, ROUND(value, 1) AS women_share_pct, place AS code
+FROM v_obs
+WHERE variable = 'local_winners_women_share' AND period = '2025' AND place_type = 'province'
+ORDER BY women_share_pct DESC
+LIMIT 200`,
   },
   {
     id: 'ncr-pm25',

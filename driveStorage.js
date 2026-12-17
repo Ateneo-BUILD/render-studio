@@ -501,7 +501,7 @@ export function guessMimeType(filename) {
     md: 'text/plain', txt: 'text/plain',
     json: 'application/json', notebook: 'application/json',
     mermaid: 'text/plain', mindmap: 'text/plain', reveal: 'text/plain',
-    timeline: 'application/json', chart: 'application/json',
+    timeline: 'application/json', chart: 'application/json', story: 'application/json',
     qr: 'text/plain', excalidraw: 'application/json', drawio: 'application/xml',
     manim: 'text/x-python', image: 'application/json',
   };

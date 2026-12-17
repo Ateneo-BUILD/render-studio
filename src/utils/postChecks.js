@@ -10,7 +10,7 @@
  * Each check returns { level: 'pass' | 'warn' | 'fail', text }.
  */
 
-import { formatPostValue, POST_BAR_MAX_ROWS } from '../components/Preview/PostCard.jsx';
+import { formatPostValue, POST_BAR_MAX_ROWS, resolveTheme, mapColorScale } from '../components/Preview/PostCard.jsx';
 import { pdcQuery } from './pdc.js';
 
 const pass = (text) => ({ level: 'pass', text });
@@ -22,7 +22,7 @@ const SUFFIX = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 /** Numbers written in a sentence: "₱98.0B", "1,364", "66%", "4.1 trillion". */
 export function numbersIn(text = '') {
   const out = [];
-  const re = /(₱|PHP\s?)?(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,]|st\b|nd\b|rd\b|th\b)\s?(K|M|B|T|thousand|million|billion|trillion)?\b\s?(%)?/gi;
+  const re = /(₱|PHP\s?)?(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,]|st\b|nd\b|rd\b|th\b)\s?(K|M|B|T|thousand|million|billion|trillion)?\b\s?(%|percent\b)?/gi;
   for (const m of String(text).matchAll(re)) {
     let v = parseFloat(m[2].replace(/,/g, ''));
     if (Number.isNaN(v)) continue;
@@ -40,6 +40,25 @@ function closeEnough(claim, actual) {
   // a claim written with d decimals at a given scale is right if it rounds the actual value
   const unit = claim.scale * Math.pow(10, -claim.decimals);
   return Math.abs(claim.value - actual) <= unit / 2 + 1e-9 * Math.abs(actual);
+}
+
+/**
+ * Numbers in a sentence that no chart value supports (directly, or as a ratio
+ * or % change between two values). Small bare integers ("3 regions") are skipped.
+ */
+export function unsupportedNumbers(text, data = []) {
+  const claims = numbersIn(text).filter(c => !(c.scale === 1 && !c.pct && Number.isInteger(c.value) && c.value < 10));
+  const vals = data.map(d => +d.value).filter(Number.isFinite);
+  const derived = [];
+  for (const a of vals) for (const b of vals) if (a !== b && b) {
+    derived.push(a / b);
+    derived.push(((a - b) / Math.abs(b)) * 100);
+  }
+  const unmatched = claims.filter(c => {
+    const pool = c.pct ? [...vals, ...derived] : vals;
+    return !pool.some(v => closeEnough(c, v) || closeEnough(c, Math.abs(v)));
+  }).filter(c => !(c.scale === 1 && derived.some(v => closeEnough(c, v))));
+  return { claims, unmatched };
 }
 
 // ── 1. Content ───────────────────────────────────────────────────────────────
@@ -80,19 +99,7 @@ export function checkSpec(spec) {
   if (missingHl.length) checks.push(warn(`Highlight names a label that isn't in the data: ${missingHl.join(', ')}.`));
 
   // every number in the answer sentence must come from the data (or be a ratio / % change of it)
-  const claims = numbersIn(spec.answer).filter(c => !(c.scale === 1 && !c.pct && Number.isInteger(c.value) && c.value < 10));
-  const vals = data.map(d => +d.value).filter(Number.isFinite);
-  const derived = [];
-  for (const a of vals) for (const b of vals) if (a !== b && b) {
-    derived.push(a / b);
-    derived.push(((a - b) / Math.abs(b)) * 100);
-  }
-  const unmatched = claims.filter(c => {
-    const pool = c.pct ? [...vals, ...derived] : vals;
-    return !pool.some(v => closeEnough(c, v) || closeEnough(c, Math.abs(v)));
-  });
-  const ratioOk = (c) => derived.some(v => closeEnough(c, v));
-  const reallyUnmatched = unmatched.filter(c => !(c.scale === 1 && ratioOk(c)));
+  const { claims, unmatched: reallyUnmatched } = unsupportedNumbers(spec.answer, data);
   if (!claims.length) checks.push(pass('The answer quotes no numbers, so nothing to cross-check.'));
   else if (reallyUnmatched.length) checks.push(fail(`The answer says ${reallyUnmatched.map(c => `“${c.raw}”`).join(', ')}, which doesn't match any value in the chart data.`));
   else checks.push(pass(`All ${claims.length} number(s) in the answer match the chart data.`));
@@ -139,6 +146,31 @@ export function checkRendered(svg, spec) {
     const off = pts.filter(p => Math.abs(a.y + (p.v - a.v) * k - p.y) > 0.75);
     if (off.length) checks.push(fail(`Line points off scale: ${off.map(p => p.label).join(', ')}.`));
     else checks.push(pass(`${pts.length} line points sit exactly on the value scale.`));
+  }
+
+  // map: every coloured shape must carry its row's colour; every row should land on a shape
+  const shapes = [...svg.querySelectorAll('[data-shape]')];
+  if (spec.chart === 'map') {
+    const t = resolveTheme(spec);
+    const rows = (spec.data || []).filter(d => d.code && d.value != null);
+    const color = mapColorScale(rows, t);
+    const byCode = new Map(rows.map(d => [String(d.code), +d.value]));
+    const filled = shapes.filter(el => el.dataset.code);
+    const wrongFill = filled.filter(el => {
+      const v = byCode.get(el.dataset.code);
+      return v == null || +el.dataset.value !== v || el.getAttribute('fill') !== color(v);
+    });
+    if (!shapes.length) checks.push(warn('The map is still loading.'));
+    else if (wrongFill.length) checks.push(fail(`${wrongFill.length} map area(s) are coloured differently from their value.`));
+    else checks.push(pass(`${filled.length} map areas coloured from their own row, on one 5-step scale.`));
+    const onMap = new Set(filled.map(el => el.dataset.code));
+    const off = rows.filter(d => !onMap.has(String(d.code)));
+    const cities = off.filter(d => /\(independent city\)/i.test(d.label));
+    const other = off.filter(d => !cities.includes(d));
+    if (shapes.length && other.length) checks.push(warn(`${other.length} row(s) have no area on this map: ${other.slice(0, 5).map(d => d.label).join(', ')}${other.length > 5 ? '…' : ''}.`));
+    if (shapes.length && cities.length) checks.push(warn(`${cities.length} independent cities are not drawn. Their area sits inside a province, so the province shows only its own value.`));
+    const noCode = (spec.data || []).filter(d => !d.code).length;
+    if (noCode) checks.push(fail(`${noCode} row(s) have no PSGC place code, so they can't be placed on the map.`));
   }
 
   // nothing cut off or running past the card

@@ -9,6 +9,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import * as api from '../api.js';
 import { serializeImageAsset } from '../utils/imageAssets.js';
+import { storyFromTemplate, STORY_TEMPLATES } from '../utils/story.js';
 
 function toPascalCase(str) {
   return (str || 'MyScene')
@@ -35,6 +36,7 @@ const FILE_TEMPLATES = {
   }, null, 2) + '\n',
   drawio:    ()     => `<mxfile><diagram></diagram></mxfile>`,
   manim:     (name) => `from manim import *\n\n\nclass ${toPascalCase(name.replace(/\.manim$/, '')) || 'MyScene'}(Scene):\n    def construct(self):\n        circle = Circle(color=BLUE)\n        self.play(Create(circle))\n\n        square = Square(color=GREEN)\n        self.play(Transform(circle, square))\n\n        text = Text("Hello, Manim!")\n        self.play(Write(text))\n        self.wait(1)\n`,
+  story:     (name) => JSON.stringify(storyFromTemplate(STORY_TEMPLATES[0], name.split('/').pop().replace(/\.story$/, '').replace(/[-_]+/g, ' ')), null, 2) + '\n',
   chart:     (name) => JSON.stringify({
     type: 'bar',
     title: name.replace(/\.chart$/, ''),
@@ -106,7 +108,7 @@ const FILE_TEMPLATES = {
   }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie', 'theatre']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'story', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie', 'theatre']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';

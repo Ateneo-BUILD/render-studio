@@ -29,7 +29,9 @@ export function guessShape(result, hint = {}) {
   const { columns = [], rows = [] } = result;
   const numericCols = columns.filter((_, i) => rows.length && rows.every(r => r[i] == null || isNum(r[i])));
   const textCols = columns.filter(c => !numericCols.includes(c));
-  let label = hint.label && columns.includes(hint.label) ? hint.label : (textCols[0] || columns[0]);
+  const cc = codeColumn(result);
+  const textish = textCols.filter(c => c !== cc);
+  let label = hint.label && columns.includes(hint.label) ? hint.label : (textish[0] || textCols[0] || columns[0]);
   // a year column is numeric but is still the x axis
   if (!textCols.length && columns.length > 1 && /year|period|congress/i.test(columns[0])) label = columns[0];
   let value = hint.value && columns.includes(hint.value) ? hint.value : numericCols.find(c => c !== label) || columns[1];
@@ -40,11 +42,22 @@ export function guessShape(result, hint = {}) {
   return { label, value, chart };
 }
 
+/** The column holding PSGC place codes (e.g. PH13801, PH0102801), if any. */
+export function codeColumn(result) {
+  const { columns = [], rows = [] } = result;
+  return columns.find((c, i) => rows.length && rows.every(r => r[i] == null || /^PH\d{2,10}$/.test(String(r[i])))) || null;
+}
+
 export function rowsToData(result, label, value, limit = 12) {
   const li = result.columns.indexOf(label);
   const vi = result.columns.indexOf(value);
-  return result.rows.slice(0, limit).map(r => ({ label: r[li] == null ? '' : String(r[li]), value: r[vi] == null ? null : +r[vi] }))
-    .filter(d => d.value != null && !Number.isNaN(d.value));
+  const cc = codeColumn(result);
+  const ci = cc ? result.columns.indexOf(cc) : -1;
+  return result.rows.slice(0, limit).map(r => ({
+    label: r[li] == null ? '' : String(r[li]),
+    value: r[vi] == null ? null : +r[vi],
+    ...(ci >= 0 && r[ci] ? { code: String(r[ci]) } : {}),
+  })).filter(d => d.value != null && !Number.isNaN(d.value));
 }
 
 /** A plain first-draft answer sentence. The writer edits it. */
@@ -70,7 +83,7 @@ export function creditLine(sources = []) {
 }
 
 export function buildPostSpec({ question, result, shape, unit = '', kicker = '', caveat = '' }) {
-  const data = rowsToData(result, shape.label, shape.value);
+  const data = rowsToData(result, shape.label, shape.value, shape.chart === 'map' ? 2000 : 12);
   return {
     type: 'post',
     chart: shape.chart,

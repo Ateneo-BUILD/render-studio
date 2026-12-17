@@ -3,7 +3,7 @@ import {
   FileText, GitBranch, Network, Clock, QrCode,
   Pencil as PencilIcon, Share2, Plus, Trash2, Play,
   File, BookOpen, Clapperboard, BarChart2, Layers, Image as ImageIcon, Presentation, Globe, Database,
-  Folder, FolderOpen, ChevronRight, ChevronDown, RefreshCw,
+  Folder, FolderOpen, ChevronRight, ChevronDown, RefreshCw, Film,
 } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import Dialog from '../common/Dialog.jsx';
@@ -22,6 +22,7 @@ const FILE_TYPE_ICONS = {
   qr:         () => <QrCode size={13} className="file-icon qr" />,
   manim:      () => <Clapperboard size={13} className="file-icon manim" />,
   chart:      () => <BarChart2 size={13} className="file-icon chart" />,
+  story:      () => <Film size={13} className="file-icon chart" />,
   notebook:   () => <Layers   size={13} className="file-icon notebook" />,
   image:      () => <ImageIcon size={13} className="file-icon image" />,
   rslides:    () => <Presentation size={13} className="file-icon rslides" />,
@@ -42,6 +43,7 @@ function fileIcon(type) {
 }
 
 const FILE_TYPES = [
+  { ext: 'story',      label: 'Story (explainer)' },
   { ext: 'infographic', label: 'Infographic' },
   { ext: 'rslides',    label: 'Slides' },
   { ext: 'chart',      label: 'Chart' },

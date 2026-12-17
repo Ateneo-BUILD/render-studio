@@ -6,6 +6,7 @@ import AssetPanel from '../Assets/AssetPanel.jsx';
 import EmbeddedInfographic from '../Editor/EmbeddedInfographic.jsx';
 import MermaidPreview from './MermaidPreview.jsx';
 import ManimPreview from './ManimPreview.jsx';
+import StoryPreview from './StoryPreview.jsx';
 import ChartPreview from './ChartPreview.jsx';
 import QrPreview from './QrPreview.jsx';
 import TimelinePreview from './TimelinePreview.jsx';
@@ -127,6 +128,7 @@ export default function PreviewPanel() {
   const isMermaid     = ext === 'mermaid';
   const isManim       = ext === 'manim';
   const isChart       = ext === 'chart';
+  const isStory       = ext === 'story';
   const isQr          = ext === 'qr';
   const isExcalidraw  = ext === 'excalidraw';
   const isDrawio      = ext === 'drawio';
@@ -151,6 +153,7 @@ export default function PreviewPanel() {
     : isMermaid    ? 'Diagram'
     : isManim      ? 'Animation'
     : isChart      ? 'Chart'
+    : isStory      ? 'Story'
     : isQr         ? 'QR Code'
     : isExcalidraw ? 'Canvas'
     : isDrawio     ? 'Diagram'
@@ -190,7 +193,7 @@ export default function PreviewPanel() {
         )}
 
         {/* Export menu — shown whenever a file is open */}
-        {activeFile && ext && (
+        {activeFile && ext && !isStory && (
           <ExportMenu
             ext={ext}
             content={content}
@@ -217,6 +220,9 @@ export default function PreviewPanel() {
 
         ) : isChart ? (
           <ChartPreview content={content} />
+
+        ) : isStory ? (
+          <StoryPreview content={content} />
 
         ) : isQr ? (
           <QrPreview content={content} />

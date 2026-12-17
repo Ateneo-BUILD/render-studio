@@ -6,11 +6,23 @@
  * which feeds back into the JSON source and preview.
  */
 
-import { useCallback } from 'react';
-import { POST_FORMATS, POST_THEMES } from '../Preview/PostCard.jsx';
+import { useCallback, useEffect, useState } from 'react';
+import { POST_FORMATS } from '../Preview/PostCard.jsx';
+import StylePicker, { loadLibrary, updateLibrary } from './StylePicker.jsx';
+import { POST_TEMPLATES, applyPostTemplate, postLayoutOf } from '../../utils/templates.js';
+import useStore from '../../store/index.js';
 import PostChecks from '../Preview/PostChecks.jsx';
 
 // ── tiny helpers ─────────────────────────────────────────────────────────────
+
+function Group({ label, children }) {
+  return (
+    <div className="cve-field">
+      <span className="cve-label">{label}</span>
+      {children}
+    </div>
+  );
+}
 
 function Field({ label, children }) {
   return (
@@ -147,11 +159,42 @@ function ZonesEditor({ zones, onChange }) {
 
 // ── Post (question → answer → chart → source) ────────────────────────────────
 
-function PostFields({ spec, onChange }) {
+function PostTemplateRow({ spec, onChange }) {
+  const projectId = useStore(s => s.activeProjectId);
+  const [saved, setSaved] = useState([]);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { let a = true; loadLibrary(projectId).then(l => a && setSaved(l.templates.filter(t => t.kind === 'post'))); return () => { a = false; }; }, [projectId]);
+  const all = [...POST_TEMPLATES, ...saved];
+  const pick = (id) => { const t = all.find(x => x.id === id); if (t) onChange(applyPostTemplate(spec, t.fields)); };
+  const save = async () => {
+    const name = `${spec.kicker || 'Post'} layout`;
+    const id = `post-${Date.now().toString(36)}`;
+    const lib = await updateLibrary(projectId, cur => ({ ...cur, templates: [...cur.templates, { id, kind: 'post', name, fields: postLayoutOf(spec) }] }));
+    setSaved(lib.templates.filter(t => t.kind === 'post'));
+    setMsg(`Saved as "${name}"`);
+    setTimeout(() => setMsg(''), 2500);
+  };
+  return (
+    <Group label="Template (layout and look only, data stays)">
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <select className="cve-input" value="" onChange={e => pick(e.target.value)}>
+          <option value="">Apply a template…</option>
+          <optgroup label="Built in">{POST_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+          {saved.length > 0 && <optgroup label="Saved in this project">{saved.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>}
+        </select>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={save} disabled={!projectId} style={{ whiteSpace: 'nowrap' }}>Save layout</button>
+      </div>
+      {msg && <div className="cve-hint">{msg}</div>}
+    </Group>
+  );
+}
+
+export function PostFields({ spec, onChange, inStory = false, svgSelector = '.preview-body svg.rs-post', checkAs }) {
   const set = (k, v) => onChange({ ...spec, [k]: v });
   return (
     <div className="cve-root">
-      <PostChecks spec={spec} svgSelector=".preview-body svg.rs-post" />
+      <PostChecks spec={checkAs || spec} svgSelector={svgSelector} />
+      {!inStory && <>
       <Field label="Chart Type">
         <select className="cve-input" value="post" onChange={e => set('type', e.target.value)}>
           <option value="post">post (social card)</option>
@@ -165,19 +208,30 @@ function PostFields({ spec, onChange }) {
             {Object.entries(POST_FORMATS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
           </select>
         </Field>
-        <Field label="Look">
-          <select className="cve-input" value={spec.theme || 'paper'} onChange={e => set('theme', e.target.value)}>
-            {Object.keys(POST_THEMES).map(k => <option key={k} value={k}>{k === 'paper' ? 'Paper (light)' : 'Ink (dark)'}</option>)}
-          </select>
-        </Field>
         <Field label="Chart">
           <select className="cve-input" value={spec.chart || 'bar'} onChange={e => set('chart', e.target.value)}>
             <option value="bar">Ranked bars</option>
             <option value="line">Line over time</option>
             <option value="kpi">One big number</option>
+            <option value="map">Map of the Philippines</option>
           </select>
         </Field>
       </div>
+      <Group label="Style">
+        <StylePicker spec={spec} onChange={onChange} />
+      </Group>
+      <PostTemplateRow spec={spec} onChange={onChange} />
+      </>}
+      {inStory && (
+        <Field label="Chart">
+          <select className="cve-input" value={spec.chart || 'bar'} onChange={e => set('chart', e.target.value)}>
+            <option value="bar">Ranked bars</option>
+            <option value="line">Line over time</option>
+            <option value="kpi">One big number</option>
+            <option value="map">Map of the Philippines</option>
+          </select>
+        </Field>
+      )}
       <Field label="Kicker">
         <input className="cve-input" value={spec.kicker || ''} placeholder="Topic, e.g. Public works" onChange={e => set('kicker', e.target.value)} />
       </Field>
@@ -207,7 +261,7 @@ function PostFields({ spec, onChange }) {
         <input className="cve-input" value={spec.credit || ''} placeholder="PH Data Commons · BUILD, Ateneo de Manila" onChange={e => set('credit', e.target.value)} />
       </Field>
       <div className="cve-section-label">Data</div>
-      <DataTable data={spec.data || []} onChange={v => set('data', v)} fields={['label', 'value']} />
+      <DataTable data={spec.data || []} onChange={v => set('data', v)} fields={spec.chart === 'map' ? ['label', 'value', 'code'] : ['label', 'value']} />
       {spec.sql && (
         <>
           <div className="cve-section-label">Query (kept with the post, not drawn)</div>

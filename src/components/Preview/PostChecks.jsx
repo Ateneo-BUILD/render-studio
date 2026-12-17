@@ -22,8 +22,9 @@ export default function PostChecks({ spec, svgSelector, allowSource = true }) {
       const svg = document.querySelector(svgSelector);
       setLocal([...checkSpec(spec), ...checkRendered(svg, spec)]);
     };
-    const t = setTimeout(run, 450);   // after the card has laid out with its fonts
-    return () => { alive = false; clearTimeout(t); };
+    const t = setTimeout(run, 450);    // after the card has laid out with its fonts
+    const t2 = setTimeout(run, 1600);  // again once a map has loaded its shapes
+    return () => { alive = false; clearTimeout(t); clearTimeout(t2); };
   }, [spec, svgSelector]);
   useEffect(() => { setSource(null); }, [spec.sql, JSON.stringify(spec.data)]);
 
