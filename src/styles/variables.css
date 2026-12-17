@@ -1,8 +1,8 @@
 /*
  * Render Studio — Design Tokens
  * Dec 2026 refresh: "civic ledger" look. Solid surfaces instead of translucent
- * washes, visible borders, Public Sans for UI, Source Serif 4 for headings,
- * one signal colour (vermilion in light, amber in dark) shared with post cards.
+ * washes, visible borders, Public Sans for UI, Public Sans headings too (serif dropped 17 Dec),
+ * one signal colour (blue; was vermilion/amber until 17 Dec) shared with post cards.
  * Earlier overhaul by Lena Vasquez, 2026-03-30
  *
  * Changes from original:
@@ -24,30 +24,30 @@
 
 :root {
   /* Signal colour. --blue / --cyan are kept as aliases for older component CSS */
-  --signal:      #e0913a;
-  --signal-ink:  #1b1308;           /* text on a signal fill */
-  --signal-soft: rgba(224, 145, 58, 0.14);
+  --signal:      #4c9be8;
+  --signal-ink:  #06121f;           /* text on a signal fill */
+  --signal-soft: rgba(76, 155, 232, 0.16);
   --blue:        var(--signal);
   --cyan:        var(--signal);
   --accent-grad: var(--signal);
 
-  /* ── Dark theme (default): warm graphite, solid layers ─────────────────── */
-  --color-bg:           #131416;
-  --color-topbar:       #1a1b1e;
-  --color-sidebar:      #17181b;
-  --color-sidebar-sect: #1c1d20;
-  --color-editor:       #111214;
-  --color-panel:        #17181b;
-  --color-surface:      #1f2024;
-  --color-surface-2:    #25272b;
-  --color-surface-3:    #2d2f34;
-  --color-border:       #2e3035;
-  --color-border-focus: #e0913a;
-  --color-text:         #ecebe6;
-  --color-muted:        #a9a7a0;
-  --color-dim:          #6f6e69;
-  --color-hover:        #222327;
-  --color-active:       rgba(224, 145, 58, 0.13);
+  /* ── Dark theme (default): navy slate, solid layers ─────────────────── */
+  --color-bg:           #0f1722;
+  --color-topbar:       #141e2b;
+  --color-sidebar:      #121b27;
+  --color-sidebar-sect: #172231;
+  --color-editor:       #0c131d;
+  --color-panel:        #121b27;
+  --color-surface:      #182333;
+  --color-surface-2:    #1e2a3b;
+  --color-surface-3:    #253246;
+  --color-border:       #263346;
+  --color-border-focus: #4c9be8;
+  --color-text:         #eef2f7;
+  --color-muted:        #a7b2c1;
+  --color-dim:          #6c7a8e;
+  --color-hover:        #1b2636;
+  --color-active:       rgba(76, 155, 232, 0.14);
   --color-active-bdr:   var(--signal);
   --color-danger:       #ef7a6a;
   --color-danger-soft:  rgba(239, 122, 106, 0.12);
@@ -55,21 +55,21 @@
   --color-warn:         #e8c05a;
 
   --color-tab-inactive: transparent;
-  --color-tab-active:   #1f2024;
-  --color-tab-active-t: #ecebe6;
+  --color-tab-active:   #182333;
+  --color-tab-active-t: #eef2f7;
 
   --scrollbar-track:        transparent;
-  --scrollbar-thumb:        #34363b;
-  --scrollbar-thumb-hover:  #484a50;
+  --scrollbar-thumb:        #2c3a50;
+  --scrollbar-thumb-hover:  #3b4c66;
 
-  --bg-1:      #111214;
-  --bg-2:      #17181b;
-  --bg-3:      #222327;
-  --border:    #2e3035;
-  --color-fg:  #ecebe6;
+  --bg-1:      #0c131d;
+  --bg-2:      #121b27;
+  --bg-3:      #1b2636;
+  --border:    #263346;
+  --color-fg:  #eef2f7;
 
   --shadow-1:  0 1px 0 rgba(0,0,0,0.35);
-  --shadow-2:  0 10px 30px rgba(0,0,0,0.45), 0 0 0 1px #2e3035;
+  --shadow-2:  0 10px 30px rgba(0,0,0,0.45), 0 0 0 1px #263346;
 
   /* ── Layout ────────────────────────────────────────────────────────────── */
   --topbar-h:  52px;
@@ -79,7 +79,7 @@
 
   /* ── Typography ────────────────────────────────────────────────────────── */
   --font-ui:      'Public Sans', system-ui, -apple-system, sans-serif;
-  --font-display: 'Source Serif 4', Georgia, serif;
+  --font-display: 'Public Sans', system-ui, -apple-system, sans-serif;
   --font-mono:    'IBM Plex Mono', 'JetBrains Mono', 'SF Mono', Consolas, monospace;
 
   /* ── Radius: tighter, less bubbly ──────────────────────────────────────── */
@@ -88,27 +88,27 @@
   --r-lg:  8px;
 }
 
-/* ── Light theme: paper ───────────────────────────────────────────────────── */
+/* ── Light theme: cool slate ───────────────────────────────────────────────────── */
 [data-theme="light"] {
-  --signal:      #b5381c;
+  --signal:      #1f5aa6;
   --signal-ink:  #ffffff;
-  --signal-soft: rgba(181, 56, 28, 0.09);
-  --color-bg:           #efece5;
-  --color-topbar:       #faf8f4;
-  --color-sidebar:      #f3f0e9;
-  --color-sidebar-sect: #ebe7de;
-  --color-editor:       #fcfbf8;
-  --color-panel:        #f6f4ef;
+  --signal-soft: rgba(31, 90, 166, 0.09);
+  --color-bg:           #eef1f5;
+  --color-topbar:       #ffffff;
+  --color-sidebar:      #f4f6f9;
+  --color-sidebar-sect: #e9edf2;
+  --color-editor:       #ffffff;
+  --color-panel:        #f7f9fb;
   --color-surface:      #ffffff;
-  --color-surface-2:    #f4f1ea;
-  --color-surface-3:    #e9e5dc;
-  --color-border:       #d9d4c8;
-  --color-border-focus: #b5381c;
-  --color-text:         #1a1b1e;
-  --color-muted:        #55575c;
-  --color-dim:          #8d8b85;
-  --color-hover:        #ebe7de;
-  --color-active:       rgba(181, 56, 28, 0.08);
+  --color-surface-2:    #f1f4f8;
+  --color-surface-3:    #e3e8ee;
+  --color-border:       #d3dae3;
+  --color-border-focus: #1f5aa6;
+  --color-text:         #0e1a2b;
+  --color-muted:        #4a5566;
+  --color-dim:          #8590a0;
+  --color-hover:        #e9edf2;
+  --color-active:       rgba(31, 90, 166, 0.08);
   --color-active-bdr:   var(--signal);
   --color-danger:       #b42318;
   --color-danger-soft:  rgba(180, 35, 24, 0.08);
@@ -116,18 +116,18 @@
   --color-warn:         #a76b00;
 
   --color-tab-inactive: transparent;
-  --color-tab-active:   #fcfbf8;
-  --color-tab-active-t: #1a1b1e;
+  --color-tab-active:   #ffffff;
+  --color-tab-active-t: #0e1a2b;
 
-  --scrollbar-thumb:       #cfc9bc;
-  --scrollbar-thumb-hover: #b3ac9e;
+  --scrollbar-thumb:       #c5cdd8;
+  --scrollbar-thumb-hover: #a9b4c2;
 
-  --bg-1:   #fcfbf8;
-  --bg-2:   #f3f0e9;
-  --bg-3:   #e9e5dc;
-  --border: #d9d4c8;
-  --color-fg: #1a1b1e;
+  --bg-1:   #ffffff;
+  --bg-2:   #f4f6f9;
+  --bg-3:   #e3e8ee;
+  --border: #d3dae3;
+  --color-fg: #0e1a2b;
 
-  --shadow-1:  0 1px 0 rgba(40,30,10,0.06);
-  --shadow-2:  0 10px 30px rgba(40,30,10,0.12), 0 0 0 1px #d9d4c8;
+  --shadow-1:  0 1px 0 rgba(10,25,45,0.06);
+  --shadow-2:  0 10px 30px rgba(10,25,45,0.12), 0 0 0 1px #d3dae3;
 }

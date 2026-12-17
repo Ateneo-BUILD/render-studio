@@ -35,8 +35,8 @@ export const POST_FORMATS = {
 };
 
 export const POST_THEMES = {
-  paper: { bg: '#f4f1ea', ink: '#16181d', muted: '#585b61', faint: '#8b8d91', rule: '#d6d0c3', bar: '#bdb6a8', accent: '#b5381c', grid: '#e3ded2', mapLow: '#efe3cf', mapNone: '#dcd6ca' },
-  ink:   { bg: '#121417', ink: '#f2efe8', muted: '#b3b0a8', faint: '#7d7b76', rule: '#33363c', bar: '#4b4f57', accent: '#f0b43c', grid: '#24272c', mapLow: '#3a3326', mapNone: '#2a2d33' },
+  paper: { bg: '#f5f7fa', ink: '#0e1a2b', muted: '#4a5566', faint: '#8590a0', rule: '#d3dae3', bar: '#b5bfcc', accent: '#1f5aa6', grid: '#e3e8ee', mapLow: '#dce7f4', mapNone: '#d3dae3' },
+  ink:   { bg: '#0f1722', ink: '#f1f4f8', muted: '#a7b2c1', faint: '#738096', rule: '#263346', bar: '#3a475a', accent: '#3d8fd6', grid: '#1b2635', mapLow: '#1d3550', mapNone: '#222d3c' },
 };
 
 export const SERIF = "'Source Serif 4', 'Source Serif Pro', Georgia, serif";
@@ -55,11 +55,11 @@ export const STYLE_FONTS = {
  * Posts and stories keep the chosen style inline (spec.style), so a file renders the same anywhere.
  */
 export const STYLE_PRESETS = [
-  { id: 'paper', name: 'Paper', theme: 'paper' },
-  { id: 'ink', name: 'Ink', theme: 'ink' },
+  { id: 'paper', name: 'Light', theme: 'paper' },
+  { id: 'ink', name: 'Dark', theme: 'ink' },
   { id: 'civic', name: 'Civic blue', theme: 'paper', style: { bg: '#ffffff', ink: '#0e1a2b', muted: '#4a5566', accent: '#1f5aa6', head: 'sans' } },
   { id: 'newsprint', name: 'Newsprint', theme: 'paper', style: { bg: '#fbfaf7', ink: '#111111', muted: '#4d4d4d', accent: '#c8102e', head: 'georgia' } },
-  { id: 'build', name: 'BUILD', theme: 'paper', style: { bg: '#f6f4ef', ink: '#0b1f3a', muted: '#4b5568', accent: '#0b4ea2', head: 'serif', credit: 'Ateneo BUILD · Ateneo de Manila University' } },
+  { id: 'build', name: 'BUILD', theme: 'paper', style: { bg: '#f5f7fa', ink: '#0b1f3a', muted: '#4b5568', accent: '#0b4ea2', head: 'sans', credit: 'Ateneo BUILD · Ateneo de Manila University' } },
   { id: 'broadcast', name: 'Broadcast', theme: 'ink', style: { bg: '#0f1722', ink: '#f1f4f8', muted: '#a7b2c1', accent: '#3d8fd6', head: 'sans' } },
   { id: 'night', name: 'Night map', theme: 'ink', style: { bg: '#0d1b2a', ink: '#eef2f6', muted: '#a9b4c2', accent: '#5ec2b7', head: 'sans' } },
 ];
@@ -83,7 +83,7 @@ export function resolveTheme(spec = {}) {
     t.mapNone = mix(t.bg, t.ink, 0.13);
   }
   if (hexish(st.accent) || hexish(st.bg)) t.mapLow = mix(t.bg, t.accent, 0.12);
-  t.serif = (STYLE_FONTS[st.head] || STYLE_FONTS.serif).head;
+  t.serif = (STYLE_FONTS[st.head] || STYLE_FONTS.sans).head;
   t.sans = SANS;
   t.mono = MONO;
   t.credit = st.credit || '';
