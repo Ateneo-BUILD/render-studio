@@ -40,24 +40,27 @@ const TABLE_DATASETS = {
   place: ['census-2020'], v_city: ['census-2020'], v_province: ['census-2020'], place_alias: ['census-2020'],
 };
 
-async function pdcSql(sql) {
+// PH Data Commons is an Ateneo internal pilot (17 Dec 2026): pdc-query needs the signed-in user's
+// Google access token, the same check as the Ateneo-only tier.
+async function pdcSql(sql, token) {
+  if (!token) throw Object.assign(new Error('PH Data Commons is an Ateneo internal pilot. Sign in with an ateneo.edu account.'), { status: 403 });
   const r = await fetch(PDC_QUERY_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ sql }),
     signal: AbortSignal.timeout(20_000),
   });
   const data = await r.json().catch(() => ({ ok: false, error: `PH Data Commons answered HTTP ${r.status}` }));
-  if (!r.ok || !data.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status === 429 ? 429 : 400 });
+  if (!r.ok || !data.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status === 401 ? 403 : r.status === 429 ? 429 : 400 });
   return data;
 }
 
 let catalogCache = null;
-async function getCatalog() {
+async function getCatalog(token) {
   if (catalogCache && Date.now() - catalogCache.at < 10 * 60_000) return catalogCache.data;
   const [vars, sets] = await Promise.all([
-    pdcSql('SELECT id, name, unit, description, dataset, level, periods FROM variable ORDER BY dataset, id LIMIT 500'),
-    pdcSql('SELECT id, title, publisher, intermediary, licence, source_url, source_commit, catalog_page, note FROM dataset ORDER BY id LIMIT 200'),
+    pdcSql('SELECT id, name, unit, description, dataset, level, periods FROM variable ORDER BY dataset, id LIMIT 500', token),
+    pdcSql('SELECT id, title, publisher, intermediary, licence, source_url, source_commit, catalog_page, note FROM dataset ORDER BY id LIMIT 200', token),
   ]);
   const toObjs = (d) => d.rows.map(r => Object.fromEntries(d.columns.map((c, i) => [c, r[i]])));
   const data = { variables: toObjs(vars), datasets: toObjs(sets), site: PDC_SITE_URL };
@@ -160,6 +163,11 @@ async function privateCall(token, method, body) {
 }
 
 export function registerPdcRoutes(app, { accessToken } = {}) {
+  const ateneo = (req) => /@ateneo\.edu$/i.test(req.session?.user?.email || '');
+  const userToken = async (req) => {
+    if (!ateneo(req) || !accessToken) throw Object.assign(new Error('PH Data Commons is an Ateneo internal pilot. Sign in with an ateneo.edu account.'), { status: 403 });
+    return accessToken(req);
+  };
   app.get('/api/pdc/private/catalog', async (req, res) => {
     try {
       if (!/@ateneo\.edu$/i.test(req.session?.user?.email || '')) return res.status(403).json({ error: 'Ateneo accounts only.' });
@@ -177,14 +185,15 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
   });
 
   app.get('/api/pdc/catalog', async (req, res) => {
-    try { res.json(await getCatalog()); }
-    catch (e) { res.status(502).json({ error: `PH Data Commons is not reachable: ${e.message}` }); }
+    try { res.json(await getCatalog(await userToken(req))); }
+    catch (e) { res.status(e.status === 403 ? 403 : 502).json({ error: e.status === 403 ? e.message : `PH Data Commons is not reachable: ${e.message}` }); }
   });
 
   app.post('/api/pdc/query', async (req, res) => {
     const sql = String(req.body?.sql || '');
     try {
-      const [out, catalog] = await Promise.all([pdcSql(sql), getCatalog().catch(() => ({ variables: [], datasets: [] }))]);
+      const token = await userToken(req);
+      const [out, catalog] = await Promise.all([pdcSql(sql, token), getCatalog(token).catch(() => ({ variables: [], datasets: [] }))]);
       res.json({ ...out, sql, sources: sourcesFor(sql, catalog), site: PDC_SITE_URL });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
@@ -193,15 +202,16 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
     const question = String(req.body?.question || '').trim().slice(0, 500);
     if (!question) return res.status(400).json({ error: 'Type a question.' });
     try {
-      const catalog = await getCatalog();
+      const token = await userToken(req);
+      const catalog = await getCatalog(token);
       let plan = await geminiJson(askPrompt(question, catalog));
       if (!plan.sql) return res.status(422).json({ error: plan.caveat || 'PH Data Commons has no data for that question yet.' });
       let out;
-      try { out = await pdcSql(plan.sql); }
+      try { out = await pdcSql(plan.sql, token); }
       catch (e) {
         plan = await geminiJson(askPrompt(question, catalog, { sql: plan.sql, error: e.message }));
         if (!plan.sql) throw e;
-        out = await pdcSql(plan.sql);
+        out = await pdcSql(plan.sql, token);
       }
       res.json({ ...out, question, sql: plan.sql, plan, sources: sourcesFor(plan.sql, catalog), site: PDC_SITE_URL });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }

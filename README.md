@@ -2,7 +2,7 @@
 
 Render Studio turns public data into posts and videos that check their own numbers. It is built by [Ateneo BUILD](https://www.ateneo.edu/) at Ateneo de Manila University, and it is the front end for [PH Data Commons](https://jobenilagan.com/ph-data-commons), a query layer over public Philippine data.
 
-- **Data library.** Ask PH Data Commons a question. You get the chart, the rows, the exact SQL and the original sources.
+- **Data library.** Ask PH Data Commons a question. You get the chart, the rows, the exact SQL and the original sources. PH Data Commons is an Ateneo internal pilot for now, so its queries need a signed-in ateneo.edu account. Self-hosted copies can still make posts from data you paste or upload.
 - **Posts.** One click turns an answer into a social card (square, portrait, landscape or video size).
 - **Accuracy checks.** Every post reads its drawn chart back and compares it with the data. It also checks the numbers in the text and can re-run the saved query.
 - **Stories.** Posts become scenes in a video. Scenes are timed from the narration, a claim ledger checks that every number said aloud is on screen, and a version log records each change. MP4 export checks every frame before saving.
