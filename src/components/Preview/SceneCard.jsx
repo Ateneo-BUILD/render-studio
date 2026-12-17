@@ -29,9 +29,23 @@ function TextCard({ spec }) {
     const titleText = kind === 'close' ? (spec.title || 'Sources') : (spec.title || '');
     const title = wrap(titleText, `600 ${big}px ${t.serif}`, textW, kind === 'title' ? 4 : 5);
     const body = wrap(spec.body || '', `400 ${wide ? 34 : 32}px ${t.sans}`, textW * 0.92, 5);
-    const srcs = kind === 'close' ? (spec.sourcesList || []).slice(0, 8).map(s => wrap(s.name, `400 26px ${t.sans}`, textW, 2)) : [];
     const disc = kind === 'close' ? wrap(spec.disclosure || '', `400 24px ${t.sans}`, textW, 6) : [];
-    return { big, title, body, srcs, disc };
+    // Every credit is drawn. Shrink the type, then split into two columns, until the list fits above the disclosure.
+    let srcs = [], sfs = 26, cols = 1;
+    if (kind === 'close') {
+      const list = spec.sourcesList || [];
+      const avail = (H - P - 60 - disc.length * 34 - 40) - (P + 110 + (title.length - 1) * Math.round(big * 1.12) + 80) + 26;
+      const fit = (fs, c) => {
+        const colW = c === 1 ? textW - 28 : (textW - 60) / 2 - 28;
+        const items = list.map(x => wrap(x.name, `400 ${fs}px ${t.sans}`, colW, 3));
+        const hOf = (arr) => arr.reduce((a, ls) => a + ls.length * fs * 1.3 + fs * 0.7, 0);
+        const per = Math.ceil(items.length / c);
+        const hMax = Math.max(...Array.from({ length: c }, (_, k) => hOf(items.slice(k * per, (k + 1) * per))), 0);
+        return { items, ok: hMax <= avail };
+      };
+      outer: for (const c of [1, 2]) for (let fs = 26; fs >= 15; fs -= 1) { const r = fit(fs, c); srcs = r.items; sfs = fs; cols = c; if (r.ok) break outer; }
+    }
+    return { big, title, body, srcs, disc, sfs, cols };
   }, [fontsReady, kind, spec.title, spec.body, spec.disclosure, JSON.stringify(spec.sourcesList), W, P, wide, t.serif]);
 
   if (!L) return <div className="post-card-loading" style={{ aspectRatio: `${W} / ${H}` }} />;
@@ -41,18 +55,22 @@ function TextCard({ spec }) {
 
   let body;
   if (kind === 'close') {
-    let y = P + 110 + (L.title.length - 1) * lh + 80;
+    const y0 = P + 110 + (L.title.length - 1) * lh + 80;
+    const fs = L.sfs, per = Math.ceil(L.srcs.length / L.cols), colW = L.cols === 1 ? W - P * 2 : (W - P * 2 - 60) / 2;
+    let y = y0;
     body = (
       <>
         {L.title.map((ln, i) => <text key={`t${i}`} x={P} y={P + 110 + i * lh} fontFamily={t.serif} fontSize={L.big} fontWeight={600} fill={t.ink}>{ln}</text>)}
         {L.srcs.map((lines, i) => {
+          if (i % per === 0) y = y0;
+          const x = P + Math.floor(i / per) * (colW + 60);
           const g = (
-            <g key={`s${i}`}>
-              <rect x={P} y={y + 4 - 18} width={10} height={10} fill={t.accent} />
-              {lines.map((ln, j) => <text key={j} x={P + 28} y={y + j * 34} fontFamily={t.sans} fontSize={26} fill={t.ink}>{ln}</text>)}
+            <g key={`s${i}`} data-credit={i}>
+              <rect x={x} y={y - fs * 0.62} width={fs * 0.38} height={fs * 0.38} fill={t.accent} />
+              {lines.map((ln, j) => <text key={j} x={x + 28} y={y + j * fs * 1.3} fontFamily={t.sans} fontSize={fs} fill={t.ink}>{ln}</text>)}
             </g>
           );
-          y += lines.length * 34 + 18;
+          y += lines.length * fs * 1.3 + fs * 0.7;
           return g;
         })}
         <line x1={P} x2={W - P} y1={H - P - 60 - L.disc.length * 34 - 6} y2={H - P - 60 - L.disc.length * 34 - 6} stroke={t.rule} strokeWidth={1.5} />
