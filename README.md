@@ -58,4 +58,7 @@ Bundled third-party material is listed in [NOTICE.md](NOTICE.md).
 
 ## Contributing
 
+Contributors follow the [Code of Conduct](CODE_OF_CONDUCT.md). The hosted service follows the [Content policy](CONTENT_POLICY.md).
+
+
 Issues and pull requests are welcome. Please keep the accuracy checks passing. Charts carry `data-bar`, `data-vlabel` and `data-pt` attributes that the checks read back, so keep them when you change a chart.

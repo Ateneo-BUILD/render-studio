@@ -458,6 +458,8 @@ app.get('/privacy', (req, res) => {
 <ul><li>Questions you send to "Ask" and AI helpers go to the AI provider this server is set up with${process.env.GEMINI_API_KEY ? ' (Google Gemini)' : ' (none is set up)'}. Do not type personal data into them.</li>
 <li>Data-library questions are run against PH Data Commons, which holds public, aggregate data.</li>
 <li>The editor loads some optional typefaces from fonts.bunny.net, a privacy-focused font service, which sees your IP address.</li></ul>
+<h2>Reporting content</h2>
+<p>Report illegal or harmful content on a share link to the contact below. The hosted service follows the <a href="https://github.com/Ateneo-BUILD/render-studio/blob/main/CONTENT_POLICY.md">content policy</a>.</p>
 <h2>Contact</h2>
 <p>${process.env.PRIVACY_CONTACT ? process.env.PRIVACY_CONTACT.replace(/[<>&]/g, '') : 'The person or group running this server.'}</p>
 <p><a href="/">Back to Render Studio</a></p>`);
