@@ -31,6 +31,7 @@ export const POST_FORMATS = {
   square:    { w: 1080, h: 1080, label: 'Square 1080 × 1080' },
   portrait:  { w: 1080, h: 1350, label: 'Portrait 1080 × 1350' },
   landscape: { w: 1200, h: 675,  label: 'Landscape 1200 × 675' },
+  video:     { w: 1920, h: 1080, label: 'Video 1920 × 1080' },
 };
 
 export const POST_THEMES = {
@@ -129,6 +130,8 @@ function textWidth(text, font) {
   return measureCtx.measureText(text).width;
 }
 
+function hashStr(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return h; }
+
 export function wrap(text, font, maxW, maxLines = 4) {
   const words = String(text || '').split(/\s+/).filter(Boolean);
   const lines = [];
@@ -166,6 +169,25 @@ export function useFontsReady() {
 
 // ── Chart bodies ─────────────────────────────────────────────────────────────
 
+// ── Animation (video export only) ───────────────────────────────────────────
+// spec._progress runs 0 → 1 while a scene animates in. Numbers appear only once
+// their mark has reached its true size, so no frame ever shows a wrong value.
+const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+const stagger = (p, i, n, spread = 0.45) => (p == null ? 1 : ease((p - (n > 1 ? (i / (n - 1)) * spread : 0)) / (1 - spread)));
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Axis labels: ISO dates read as "Dec 18", ISO months as "Dec 2025". The data keeps the ISO value. */
+export function shortLabel(v) {
+  const s = String(v);
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return `${MONTHS[+m[2] - 1]} ${+m[3]}`;
+  m = /^(\d{4})-(\d{2})$/.exec(s);
+  if (m) return `${MONTHS[+m[2] - 1]} ${m[1]}`;
+  m = /^(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/.exec(s);
+  if (m) return `${MONTHS[+m[1] - 1]} ${+m[2]}, ${+m[3]}:${m[4]}`;
+  return s;
+}
+
 function BarBody({ spec, t, x, y, w, h }) {
   const data = (spec.data || []).filter(d => d && d.value != null).slice(0, POST_BAR_MAX_ROWS);
   if (!data.length) return null;
@@ -183,6 +205,7 @@ function BarBody({ spec, t, x, y, w, h }) {
       {rows.map((d, i) => {
         const cy = i * band + band / 2;
         const on = hl.has(d.label);
+        const k = stagger(spec._progress, i, rows.length);
         const lines = wrap(String(d.label), fontLabel, labelW - 14, 2);
         return (
           <g key={i}>
@@ -190,9 +213,9 @@ function BarBody({ spec, t, x, y, w, h }) {
               <text key={k} x={labelW - 12} y={cy + 8 + (k - (lines.length - 1) / 2) * 26} textAnchor="end"
                 fontFamily={t.sans} fontSize={24} fontWeight={on ? 700 : 400} fill={on ? t.ink : t.muted}>{ln}</text>
             ))}
-            <rect data-bar={d.label} data-value={d.value} x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value))} height={barH} fill={on ? t.accent : t.bar} />
-            <text data-vlabel={d.label} data-value={d.value} x={labelW + sx(d.value) + 12} y={cy + 8} fontFamily={t.sans} fontSize={24} fontWeight={700}
-              fill={on ? t.ink : t.muted} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPostValue(d.value, spec.unit)}</text>
+            <rect data-bar={d.label} data-value={d.value} x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value) * k)} height={barH} fill={on ? t.accent : t.bar} />
+            {k >= 1 && <text data-vlabel={d.label} data-value={d.value} x={labelW + sx(d.value) + 12} y={cy + 8} fontFamily={t.sans} fontSize={24} fontWeight={700}
+              fill={on ? t.ink : t.muted} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPostValue(d.value, spec.unit)}</text>}
           </g>
         );
       })}
@@ -215,22 +238,33 @@ function LineBody({ spec, t, x, y, w, h }) {
   const line = d3.line().x(d => sx(String(d.label))).y(d => sy(+d.value));
   const ticks = sy.ticks(4);
   const hl = new Set(spec.highlight?.length ? spec.highlight : [String(data[data.length - 1].label), String(data[0].label)]);
-  const every = Math.ceil(data.length / 8);
+  // as many x labels as fit the width, never overlapping
+  const labW = Math.max(...data.map(d => String(shortLabel(d.label)).length)) * 11.5 + 28;
+  const maxN = Math.max(2, Math.min(8, Math.floor(iw / labW)));
+  const every = Math.max(1, Math.ceil((data.length - 1) / (maxN - 1)));
+  const lastGap = (data.length - 1) % every;
+  const showX = (i) => i % every === 0 || (i === data.length - 1 && lastGap * (iw / (data.length - 1)) >= labW);
+  const p = spec._progress == null ? 1 : ease(spec._progress / 0.85);
+  const clipId = `lc${Math.abs(hashStr(JSON.stringify(data.slice(0, 3))))}`;
+  const showUpTo = iw * p + 0.5;
   return (
     <g transform={`translate(${x + left},${y + 12})`}>
+      {p < 1 && <clipPath id={clipId}><rect x={-20} y={-60} width={showUpTo + 20} height={ih + 80} /></clipPath>}
       {ticks.map(v => (
         <g key={v}>
           <line x1={0} x2={iw} y1={sy(v)} y2={sy(v)} stroke={t.grid} strokeWidth={1.5} />
           <text x={-16} y={sy(v) + 7} textAnchor="end" fontFamily={t.sans} fontSize={20} fill={t.faint}>{formatPostValue(v, spec.unit, { axis: true })}</text>
         </g>
       ))}
-      {data.map((d, i) => (i % every === 0 || i === data.length - 1) && (
-        <text key={i} x={sx(String(d.label))} y={ih + 36} textAnchor="middle" fontFamily={t.sans} fontSize={21} fill={t.muted}>{d.label}</text>
+      {data.map((d, i) => showX(i) && (
+        <text key={i} x={sx(String(d.label))} y={ih + 36} textAnchor="middle" fontFamily={t.sans} fontSize={21} fill={t.muted}>{shortLabel(d.label)}</text>
       ))}
-      <path d={line(data)} fill="none" stroke={t.accent} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={line(data)} fill="none" stroke={t.accent} strokeWidth={data.length > 40 ? 3.5 : 5} strokeLinejoin="round" strokeLinecap="round" clipPath={p < 1 ? `url(#${clipId})` : undefined} />
       {data.map((d, i) => {
         const on = hl.has(String(d.label));
         const px = sx(String(d.label)), py = sy(+d.value);
+        if (px > showUpTo) return null;
+        if (data.length > 40 && !on) return null;
         return (
           <g key={i}>
             <circle data-pt={d.label} data-value={d.value} cx={px} cy={py} r={on ? 9 : 5} fill={on ? t.accent : t.bg} stroke={t.accent} strokeWidth={3} />
@@ -245,12 +279,107 @@ function LineBody({ spec, t, x, y, w, h }) {
   );
 }
 
+// ── Bar chart race (one ranking per period, animated between periods) ───────
+
+export const RACE_TOP = 10;
+/** Periods in order, and the rows of one period. Data rows carry { label, value, period }. */
+export function racePeriods(spec) {
+  return [...new Set((spec.data || []).map(d => String(d.period)))].sort();
+}
+export function raceRows(spec, period) {
+  return (spec.data || []).filter(d => String(d.period) === String(period) && d.value != null)
+    .sort((a, b) => b.value - a.value);
+}
+const raceShort = (l) => String(l).replace(/^Department of (the )?/i, '').replace(/^Budgetary Support to Government Corporations/, 'Support to GOCCs');
+
+function RaceBody({ spec, t, x, y, w, h }) {
+  const periods = racePeriods(spec);
+  if (!periods.length) return null;
+  const r = spec._race || {};
+  const from = String(r.from ?? spec.frame ?? periods[periods.length - 1]);
+  const to = String(r.to ?? from);
+  const k = r.t == null ? 0 : ease(r.t);
+  const holding = from === to || k === 0;
+  const A = raceRows(spec, from), B = raceRows(spec, to);
+  const rankA = new Map(A.map((d, i) => [d.label, i])), rankB = new Map(B.map((d, i) => [d.label, i]));
+  const valA = new Map(A.map(d => [d.label, +d.value])), valB = new Map(B.map(d => [d.label, +d.value]));
+  const labels = [...new Set([...A.slice(0, RACE_TOP + 1), ...B.slice(0, RACE_TOP + 1)].map(d => d.label))];
+  const N = RACE_TOP;
+  const items = labels.map(l => {
+    const ra = rankA.has(l) ? Math.min(rankA.get(l), N) : N, rb = rankB.has(l) ? Math.min(rankB.get(l), N) : N;
+    const va = valA.get(l) ?? 0, vb = valB.get(l) ?? va;
+    return { label: l, pos: ra + (rb - ra) * k, value: holding ? va : va + (vb - va) * k, exact: holding ? valA.get(l) : null };
+  }).filter(d => d.pos < N);
+  const panelW = spec.periodNotes ? Math.min(300, w * 0.28) : 0;
+  const chartW = w - panelW - (panelW ? 28 : 0);
+  const band = h / N, barH = Math.min(40, band * 0.7);
+  const labelW = Math.min(chartW * 0.36, 300);
+  const valueW = 120;
+  const max = Math.max(...items.map(d => d.value), 1);
+  const sx = (v) => (v / max) * (chartW - labelW - valueW);
+  const hl = new Set(spec.highlight || []);
+  const leader = holding ? A[0]?.label : null;
+  const showP = holding ? from : (k < 0.5 ? from : to);
+  const note = spec.periodNotes?.[showP] || null;
+  const fontLabel = `400 22px ${SANS}`;
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text x={chartW - 8} y={h - 16} textAnchor="end" fontFamily={t.serif} fontSize={Math.min(150, h * 0.3)} fontWeight={600} fill={t.grid}
+        data-race-period={showP}>{spec.periodPrefix || ''}{showP}</text>
+      {items.sort((a, b) => b.pos - a.pos).map(d => {
+        const cy = d.pos * band + band / 2;
+        const on = hl.has(d.label) || d.label === leader || (!holding && Math.round(d.pos) === 0);
+        const lines = wrap(raceShort(d.label), fontLabel, labelW - 14, 2);
+        const fade = Math.max(0, Math.min(1, (N - d.pos)));
+        return (
+          <g key={d.label} opacity={fade}>
+            {lines.map((ln, i) => (
+              <text key={i} x={labelW - 12} y={cy + 7 + (i - (lines.length - 1) / 2) * 24} textAnchor="end" fontFamily={t.sans} fontSize={22}
+                fontWeight={on ? 700 : 400} fill={on ? t.ink : t.muted}>{ln}</text>
+            ))}
+            <rect x={labelW} y={cy - barH / 2} width={Math.max(2, sx(d.value))} height={barH} fill={on ? t.accent : t.bar}
+              {...(holding ? { 'data-bar': d.label, 'data-value': d.exact, 'data-period': from } : {})} />
+            {holding && d.exact != null && (
+              <text data-vlabel={d.label} data-value={d.exact} data-period={from} x={labelW + sx(d.value) + 10} y={cy + 8} fontFamily={t.sans} fontSize={22} fontWeight={700}
+                fill={on ? t.ink : t.muted} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPostValue(d.exact, spec.unit)}</text>
+            )}
+          </g>
+        );
+      })}
+      <line x1={labelW} x2={labelW} y1={0} y2={h} stroke={t.ink} strokeWidth={1.5} />
+      {panelW > 0 && note && (
+        <g transform={`translate(${w - panelW},0)`}>
+          {note.portrait && (
+            <>
+              <clipPath id={`pc-${showP}`}><rect width={panelW} height={panelW * 1.2} rx={4} /></clipPath>
+              <image href={note.portrait} width={panelW} height={panelW * 1.2} preserveAspectRatio="xMidYMin slice" clipPath={`url(#pc-${showP})`} />
+            </>
+          )}
+          {(() => {
+            const top = note.portrait ? panelW * 1.2 + 34 : 30;
+            const nameL = wrap(note.name || '', `600 26px ${t.serif}`, panelW, 2);
+            return (
+              <>
+                <text x={0} y={top} fontFamily={t.sans} fontSize={15} fontWeight={700} letterSpacing="1.6" fill={t.accent}>{(note.role || 'PRESIDENT').toUpperCase()}</text>
+                {nameL.map((ln, i) => <text key={i} x={0} y={top + 32 + i * 30} fontFamily={t.serif} fontSize={26} fontWeight={600} fill={t.ink}>{ln}</text>)}
+                {note.note && <text x={0} y={top + 32 + nameL.length * 30 + 4} fontFamily={t.sans} fontSize={17} fill={t.muted}>{note.note}</text>}
+                {note.term && <text x={0} y={top + 32 + nameL.length * 30 + 28} fontFamily={t.sans} fontSize={17} fill={t.faint}>{note.term}</text>}
+                {note.credit && wrap(note.credit, `400 14px ${t.sans}`, panelW, 4).map((ln, i) => <text key={`c${i}`} x={0} y={top + 32 + nameL.length * 30 + 56 + i * 18} fontFamily={t.sans} fontSize={14} fill={t.faint}>{ln}</text>)}
+              </>
+            );
+          })()}
+        </g>
+      )}
+    </g>
+  );
+}
+
 function KpiBody({ spec, t, x, y, w, h }) {
   const d = (spec.data || [])[0] || { value: spec.value, label: spec.valueLabel };
   const big = formatPostValue(d?.value, spec.unit);
   const size = Math.min(220, h * 0.55, (w / Math.max(3, big.length)) * 1.7);
   return (
-    <g transform={`translate(${x},${y})`}>
+    <g transform={`translate(${x},${y})`} opacity={spec._progress == null ? 1 : ease(spec._progress / 0.6)}>
       <text data-vlabel={d?.label || 'value'} data-value={d?.value} x={0} y={h * 0.5 + size * 0.32} fontFamily={t.serif} fontSize={size} fontWeight={600} fill={t.accent}
         style={{ fontVariantNumeric: 'lining-nums' }}>{big}</text>
       {d?.label && (
@@ -307,8 +436,14 @@ function MapBody({ spec, t, x, y, w, h }) {
   const data = (spec.data || []).filter(d => d && d.value != null && d.code);
   const look = mapLookup(data);
   const color = mapColorScale(data, t);
-  const mapH = h, mapW = mapH * geo.width / geo.height;
+  // Metro Manila only: draw the 17 cities large instead of the whole country
+  const ncrOnly = spec.mapFocus === 'ncr' || (spec.mapFocus !== 'ph' && data.length > 0 && data.every(d => /^PH138/.test(String(d.code))));
+  // video: areas fill in from lowest to highest value
+  const order = new Map([...data].sort((a, b) => a.value - b.value).map((d, i) => [d, i]));
+  const reveal = (d) => (d ? stagger(spec._progress, order.get(d) ?? 0, data.length, 0.6) : (spec._progress == null ? 1 : ease(spec._progress / 0.3)));
+  const mapH = h, mapW = ncrOnly ? Math.min(w * 0.6, mapH * geo.ncr.width / geo.ncr.height) : mapH * geo.width / geo.height;
   const sc = mapH / geo.height;
+  const ncrSc = Math.min(mapW / geo.ncr.width, mapH / geo.ncr.height);
   const sideX = mapW + 28, sideW = w - sideX;
   const ncrCodes = data.some(d => /^PH138\d{4}$/.test(d.code) || /^PH138\d\d$/.test(d.code));
   const insetW = Math.min(sideW, 230), insetSc = insetW / geo.ncr.width, insetH = geo.ncr.height * insetSc;
@@ -316,14 +451,24 @@ function MapBody({ spec, t, x, y, w, h }) {
   const top = [...data].sort((a, b) => b.value - a.value).slice(0, 3);
   return (
     <g transform={`translate(${x},${y})`}>
+      {ncrOnly ? (
+        <g transform={`translate(${(mapW - geo.ncr.width * ncrSc) / 2},0) scale(${ncrSc})`}>
+          {geo.ncr.cities.map(c => {
+            const d = look(c.code);
+            return <path key={c.code} d={c.d} fill={d ? color(+d.value) : t.mapNone} fillOpacity={reveal(d)} stroke={t.bg} strokeWidth={2 / ncrSc}
+              data-shape={c.code} data-code={d?.code ?? ''} data-value={d ? d.value : ''} />;
+          })}
+        </g>
+      ) : (
       <g transform={`scale(${sc})`}>
         {geo.provinces.map(p => {
           const d = look(p.code);
           const fill = d ? color(+d.value) : t.mapNone;
-          return <path key={p.code} d={p.d} fill={fill} stroke={t.bg} strokeWidth={1.2 / sc * 0.8}
+          return <path key={p.code} d={p.d} fill={fill} fillOpacity={reveal(d)} stroke={t.bg} strokeWidth={1.2 / sc * 0.8}
             data-shape={p.code} data-code={d?.code ?? ''} data-value={d ? d.value : ''} />;
         })}
       </g>
+      )}
       {/* legend */}
       <g transform={`translate(${sideX},0)`}>
         {bins.map(([a, b], i) => (
@@ -349,7 +494,7 @@ function MapBody({ spec, t, x, y, w, h }) {
             ))}
           </g>
         )}
-        {ncrCodes && h - (bins.length * 34 + 180) > insetH * 0.6 && (
+        {ncrCodes && !ncrOnly && h - (bins.length * 34 + 180) > insetH * 0.6 && (
           <g transform={`translate(0,${h - insetH})`}>
             <text y={-10} fontFamily={t.sans} fontSize={18} fontWeight={700} letterSpacing="1.5" fill={t.faint}>METRO MANILA</text>
             <g transform={`scale(${insetSc})`}>
@@ -373,8 +518,8 @@ export default function PostCard({ spec }) {
   const fmt = POST_FORMATS[spec.format] || POST_FORMATS.square;
   const t = resolveTheme(spec);
   const W = fmt.w, H = fmt.h;
-  const P = W >= 1200 ? 64 : 72;
-  const wide = spec.format === 'landscape';
+  const P = W >= 1900 ? 88 : W >= 1200 ? 64 : 72;
+  const wide = (spec.format === 'landscape' || spec.format === 'video') && spec.chart !== 'race';
 
   const layout = useMemo(() => {
     if (!fontsReady) return null;
@@ -383,7 +528,7 @@ export default function PostCard({ spec }) {
     const answerFont = `400 ${wide ? 24 : 28}px ${t.sans}`;
     const textW = wide ? W * 0.42 - P : W - P * 2;
     const title = wrap(spec.title || 'Ask a question', titleFont, textW, wide ? 5 : 3);
-    const answer = wrap(spec.answer || '', answerFont, textW, wide ? 5 : 3);
+    const answer = wrap(spec.answer || '', answerFont, textW, wide ? 5 : spec.chart === 'race' ? 2 : 3);
     const footFont = `400 19px ${t.sans}`;
     const source = wrap(spec.source ? `Source: ${spec.source}` : 'Source: add the dataset credit', footFont, W - P * 2 - 260, 2);
     const note = spec.note ? wrap(spec.note, footFont, W - P * 2 - 260, 2) : [];
@@ -404,7 +549,7 @@ export default function PostCard({ spec }) {
   const chartW = wide ? W - chartX - P : W - P * 2;
   const chartH = footTop - 40 - chartTop;
 
-  const Body = spec.chart === 'line' ? LineBody : spec.chart === 'kpi' ? KpiBody : spec.chart === 'map' ? MapBody : BarBody;
+  const Body = spec.chart === 'race' ? RaceBody : spec.chart === 'line' ? LineBody : spec.chart === 'kpi' ? KpiBody : spec.chart === 'map' ? MapBody : BarBody;
   const credit = spec.credit || t.credit || 'Ateneo BUILD · Ateneo de Manila University';
 
   return (
@@ -417,6 +562,13 @@ export default function PostCard({ spec }) {
       <text x={P} y={kickerY + 18} fontFamily={t.sans} fontSize={21} fontWeight={700} letterSpacing="2.4" fill={t.accent}>
         {(spec.kicker || 'PH Data Commons').toUpperCase()}
       </text>
+
+      {spec.internal && (
+        <g>
+          <rect x={W - P - 290} y={kickerY - 8} width={290} height={36} rx={4} fill={t.ink} />
+          <text x={W - P - 145} y={kickerY + 17} textAnchor="middle" fontFamily={t.sans} fontSize={18} fontWeight={700} letterSpacing="2" fill={t.bg}>INTERNAL · ATENEO ONLY</text>
+        </g>
+      )}
 
       {/* Question */}
       {title.map((ln, i) => (

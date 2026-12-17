@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import useStore from '../../store/index.js';
 import SceneCard, { sceneSize } from './SceneCard.jsx';
 import { preparePostSvg, svgToString, downloadBlob, downloadText } from '../../utils/export.js';
-import { recheckAgainstSource, summarize } from '../../utils/postChecks.js';
+import { recheckAgainstSource, summarize, checkRendered } from '../../utils/postChecks.js';
+import { racePeriods } from './PostCard.jsx';
 import {
   parseStory, sceneSpec, storyTiming, captionCues, toSrt, buildLedger, ledgerMarkdown, checkStory,
 } from '../../utils/story.js';
@@ -96,6 +97,7 @@ export default function StoryPreview({ content }) {
   const [burn, setBurn] = useState(true);
   const [audio, setAudio] = useState(null);
   const [sourceChecks, setSourceChecks] = useState({});
+  const [anim, setAnim] = useState(null); // { j, p } while rendering animated frames
 
   const timing = useMemo(() => (story ? storyTiming(story) : []), [story]);
   const total = timing.length ? timing[timing.length - 1].end : 0;
@@ -164,23 +166,76 @@ export default function StoryPreview({ content }) {
     setBusy('mp4'); setMsg('');
     try {
       const frames = [];
+      const frameChecks = [];
+      const FPS = 15;
+      const bandOn = burn && cues.length > 0;
+      const captionAt = (tt) => (burn ? cues.find(c => tt >= c.start && tt < c.end)?.text || null : null);
+      const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
       for (let j = 0; j < scenes.length; j++) {
-        const svg = stageSvg(j);
-        const own = cues.filter(c => c.scene === j);
-        if (burn && own.length) {
-          // a scene with narration gets one frame per caption line; any gap keeps the scene clean
-          let at = timing[j].start;
-          for (const c of own) {
-            if (c.start - at > 0.05) frames.push({ image: await sceneImage(svg, W, H, null, 'image/jpeg', true), seconds: c.start - at });
-            frames.push({ image: await sceneImage(svg, W, H, c.text, 'image/jpeg', true), seconds: c.end - c.start });
-            at = c.end;
+        const sc = scenes[j];
+        let at = timing[j].start;
+        // race scenes: hold each period, then slide to the next; every held frame is checked
+        if (sc.kind === 'post' && sc.post?.chart === 'race' && (sc.post?.data || []).length) {
+          const periods = racePeriods(sc.post);
+          const TR = 0.8, trN = Math.round(TR * FPS);
+          const hold = Math.max(0.5, (timing[j].seconds - (periods.length - 1) * TR) / periods.length);
+          for (let pi = 0; pi < periods.length; pi++) {
+            setAnim({ j, frame: periods[pi] });
+            await nextFrame();
+            const el = document.querySelector('.story-anim-stage svg.rs-post');
+            for (const c of checkRendered(el, sc.post)) frameChecks.push({ scene: j + 1, period: periods[pi], ...c });
+            const end = at + hold;
+            const cuts = [at, ...cues.filter(c => c.scene === j).flatMap(c => [c.start, c.end]).filter(x => x > at + 0.05 && x < end - 0.05), end]
+              .sort((a, b) => a - b).filter((x, i, arr) => i === 0 || x - arr[i - 1] > 0.05);
+            const img = {};
+            for (let k = 0; k < cuts.length - 1; k++) {
+              const cap = captionAt((cuts[k] + cuts[k + 1]) / 2);
+              img[cap] ??= await sceneImage(el, W, H, cap, 'image/jpeg', bandOn);
+              frames.push({ image: img[cap], seconds: cuts[k + 1] - cuts[k] });
+            }
+            at = end;
+            if (pi === periods.length - 1) break;
+            for (let f = 1; f < trN; f++) {
+              setAnim({ j, race: { from: periods[pi], to: periods[pi + 1], t: f / trN } });
+              await nextFrame();
+              const tr = document.querySelector('.story-anim-stage svg.rs-post');
+              frames.push({ image: await sceneImage(tr, W, H, captionAt(at), 'image/jpeg', bandOn), seconds: 1 / FPS });
+              at += 1 / FPS;
+            }
+            frames.push({ image: frames[frames.length - 1].image, seconds: TR - (trN - 1) / FPS });
+            at = timing[j].start + (pi + 1) * (hold + TR);
           }
-          if (timing[j].end - at > 0.05) frames.push({ image: await sceneImage(svg, W, H, null, 'image/jpeg', true), seconds: timing[j].end - at });
-        } else frames.push({ image: await sceneImage(svg, W, H, null, 'image/jpeg', burn && cues.length > 0), seconds: timing[j].seconds });
+          setAnim(null);
+          continue;
+        }
+        // data scenes animate in: bars grow, lines draw, map areas fill, numbers appear once final
+        if (sc.kind === 'post' && sc.animate !== false && (sc.post?.data || []).length) {
+          const animSecs = Math.min(1.8, timing[j].seconds * 0.5);
+          const n = Math.max(2, Math.round(animSecs * FPS));
+          for (let f = 0; f < n; f++) {
+            setAnim({ j, p: f / (n - 1) });
+            await nextFrame();
+            const el = document.querySelector('.story-anim-stage svg.rs-post');
+            frames.push({ image: await sceneImage(el, W, H, captionAt(at), 'image/jpeg', bandOn), seconds: 1 / FPS });
+            at += 1 / FPS;
+          }
+          setAnim(null);
+        }
+        // the rest of the scene: one frame per caption change
+        const svg = stageSvg(j);
+        const cuts = [at, ...cues.filter(c => c.scene === j).flatMap(c => [c.start, c.end]).filter(x => x > at + 0.05 && x < timing[j].end - 0.05), timing[j].end]
+          .sort((a, b) => a - b).filter((x, i, arr) => i === 0 || x - arr[i - 1] > 0.05);
+        for (let k = 0; k < cuts.length - 1; k++) {
+          frames.push({ image: await sceneImage(svg, W, H, captionAt((cuts[k] + cuts[k + 1]) / 2), 'image/jpeg', bandOn), seconds: cuts[k + 1] - cuts[k] });
+        }
       }
+      window.__rsVideoChecks = frameChecks;
+      const bad = frameChecks.filter(c => c.level === 'fail');
+      if (bad.length) throw new Error(`accuracy check failed on ${bad.length} frame check(s): ${bad.map(c => `${c.period}: ${c.text}`).slice(0, 3).join(' ')}`);
       downloadBlob(await postJson('/api/story/mp4', { name, frames, width: W, height: H, audio: audio?.data }), `${name}.mp4`);
-      setMsg(`Video saved: ${Math.round(total)} s${audio ? ' with your narration' : ''}${burn ? ', captions burned in' : ''}.`);
-    } catch (e) { setMsg(`Video failed: ${e.message}`); }
+      if (frameChecks.length) downloadText(frameChecks.map(c => `${c.level.toUpperCase()}\tscene ${c.scene}\t${c.period}\t${c.text}`).join('\n') + '\n', `${name}-frame-checks.txt`);
+      setMsg(`Video saved: ${Math.round(total)} s${audio ? ' with your narration' : ''}${burn ? ', captions burned in' : ''}.${frameChecks.length ? ` ${frameChecks.filter(c => c.level === 'pass').length} of ${frameChecks.length} frame checks passed, none failed.` : ''}`);
+    } catch (e) { setAnim(null); setMsg(`Video failed: ${e.message}`); }
     finally { setBusy(''); }
   };
 
@@ -314,6 +369,12 @@ export default function StoryPreview({ content }) {
       )}
       {msg && <div className="story-msg">{msg}</div>}
 
+      {/* The scene being animated, drawn off screen, one frame at a time */}
+      {anim && scenes[anim.j] && (
+        <div className="story-stage story-anim-stage" aria-hidden="true">
+          <SceneCard scene={scenes[anim.j]} spec={{ ...sceneSpec(scenes[anim.j], story), ...(anim.p != null ? { _progress: anim.p } : {}), ...(anim.frame ? { frame: anim.frame } : {}), ...(anim.race ? { _race: anim.race } : {}) }} />
+        </div>
+      )}
       {/* Every scene, drawn off screen, for export */}
       <div className="story-stage" aria-hidden="true">
         {scenes.map((sc, j) => <div key={sc.id} data-scene={j}><SceneCard scene={sc} spec={sceneSpec(sc, story)} /></div>)}

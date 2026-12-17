@@ -80,7 +80,8 @@ export function storyTiming(story) {
 export function sceneSpec(scene, story) {
   const look = { format: story.format || 'portrait', theme: story.theme || 'paper', ...(story.style ? { style: story.style } : {}) };
   if (scene.kind === 'post') return { ...(scene.post || {}), type: 'post', ...look };
-  return { ...scene, ...look, disclosure: story.disclosure, storyTitle: story.title, sourcesList: storySources(story) };
+  const sourcesList = (story.credits || []).length ? story.credits.map(c => (typeof c === 'string' ? { name: c, url: '' } : c)) : storySources(story);
+  return { ...scene, ...look, disclosure: story.disclosure, storyTitle: story.title, sourcesList, footer: scene.kind === 'close' ? '' : (story.footer || '') };
 }
 
 /** Every source credited by any post scene, once. */
@@ -201,7 +202,7 @@ export function checkStory(story) {
   if (!close || close.kind !== 'close') out.push({ level: 'warn', text: 'The story should end on a close scene with sources and the AI disclosure.' });
   else if (!String(story.disclosure || '').trim()) out.push({ level: 'warn', text: 'The close scene has no disclosure line.' });
   else out.push({ level: 'pass', text: 'Ends with sources and the disclosure.' });
-  const noSql = posts.filter(s => !s.post?.sql && (s.post?.data || []).length);
+  const noSql = posts.filter(s => !s.post?.sql && !s.post?.displayOnly && (s.post?.data || []).length);
   if (noSql.length) out.push({ level: 'warn', text: `${noSql.length} data scene(s) have no saved query, so they can't be re-checked.` });
   const total = storyTiming(story).reduce((a, r) => a + r.seconds, 0);
   out.push({ level: 'pass', text: `Runs ${Math.round(total)} s across ${scenes.length} scenes.` });

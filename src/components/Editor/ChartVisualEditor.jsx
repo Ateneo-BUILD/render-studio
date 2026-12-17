@@ -214,6 +214,7 @@ export function PostFields({ spec, onChange, inStory = false, svgSelector = '.pr
             <option value="line">Line over time</option>
             <option value="kpi">One big number</option>
             <option value="map">Map of the Philippines</option>
+            {(spec.data || []).some(d => d.period != null) && <option value="race">Bar race over time</option>}
           </select>
         </Field>
       </div>
@@ -229,6 +230,7 @@ export function PostFields({ spec, onChange, inStory = false, svgSelector = '.pr
             <option value="line">Line over time</option>
             <option value="kpi">One big number</option>
             <option value="map">Map of the Philippines</option>
+            {(spec.data || []).some(d => d.period != null) && <option value="race">Bar race over time</option>}
           </select>
         </Field>
       )}

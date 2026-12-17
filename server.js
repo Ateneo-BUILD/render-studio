@@ -32,6 +32,7 @@ import { google } from 'googleapis';
 import * as drive from './driveStorage.js';
 import { registerPdcRoutes } from './pdc.js';
 import { registerStoryRoutes } from './story.js';
+import { aqSeries } from './aqseries.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -1313,10 +1314,36 @@ sys.stdout.buffer.write(buf.getvalue())
 app.use('/api', requireAuth);
 
 // ─── PH Data Commons lookup (read-only, via the public pdc-query function) ─
-registerPdcRoutes(app);
+registerPdcRoutes(app, {
+  // The signed-in user's Google access token (refreshed when expired), for the
+  // Ateneo-only PH Data Commons tier. Never sent to the browser.
+  accessToken: async (req) => {
+    const tokens = typeof req.session.tokens === 'string' ? decryptTokens(req.session.tokens) : null;
+    if (!tokens) throw new Error('Sign in again to use Ateneo-only data.');
+    const auth = new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, process.env.OAUTH_REDIRECT_URI);
+    auth.setCredentials(tokens);
+    auth.on('tokens', (t) => { req.session.tokens = encryptTokens({ ...tokens, ...t }); });
+    const { token } = await auth.getAccessToken();
+    if (!token) throw new Error('Sign in again to use Ateneo-only data.');
+    return token;
+  },
+});
 
 // ─── Story exports (carousel zip, MP4) ───────────────────────────────────
 registerStoryRoutes(app);
+
+// Air-sensor summaries for posts and stories (Clarity via BMM; display only, no raw rows)
+app.get('/api/aqi/series', async (req, res) => {
+  try {
+    const days = Math.min(30, Math.max(1, parseInt(req.query.days || '3', 10)));
+    const [near, hist] = await Promise.all([
+      fetch('https://bmm-api.jbilagan.workers.dev/aqi/nearest?lat=14.5995&lon=121.0244&nearby=120', { signal: AbortSignal.timeout(20000) }).then(r => r.json()),
+      fetch(`https://bmm-api.jbilagan.workers.dev/aqi/history-range-all?days=${days}`, { signal: AbortSignal.timeout(30000) }).then(r => r.json()),
+    ]);
+    const nearby = [near.nearest, ...(near.nearby || [])].filter(Boolean);
+    res.json(aqSeries(nearby, hist));
+  } catch (e) { res.status(502).json({ error: `Air sensors are not reachable: ${e.message}` }); }
+});
 
 // ─── API: Projects ────────────────────────────────────────────────────────
 
@@ -1466,12 +1493,23 @@ app.delete('/api/projects/:id/files/:filename', async (req, res) => {
 // ─── Share API ────────────────────────────────────────────────────────────
 
 // POST /api/projects/:id/share  — create or refresh a public snapshot link
+
+/** Posts and stories built from Ateneo-only data must not get a public link. */
+function isInternalContent(content) {
+  try {
+    const j = typeof content === 'string' ? JSON.parse(content) : content;
+    if (j?.internal) return true;
+    if (j?.type === 'story') return (j.scenes || []).some(sc => sc?.post?.internal);
+  } catch { /* not JSON: not a post */ }
+  return false;
+}
 app.post('/api/projects/:id/share', requireAuth, async (req, res) => {
   try {
     const { filename } = req.body;
     if (!filename) return res.status(400).json({ error: 'filename required' });
     const driveApi = getDrive(req);
     const content  = await drive.readFile(driveApi, req.params.id, filename);
+    if (isInternalContent(content?.content ?? content)) return res.status(403).json({ error: 'This uses Ateneo-only data, so it cannot get a public link.' });
     const fileType = filename.split('.').pop().toLowerCase();
     const title    = filename.replace(/\.[^.]+$/, '');
 
@@ -1773,6 +1811,7 @@ app.post('/api/projects/:id/share', async (req, res) => {
   try {
     const driveApi = getDrive(req);
     const { content } = await drive.readFile(driveApi, req.params.id, filename);
+    if (isInternalContent(content)) return res.status(403).json({ error: 'This uses Ateneo-only data, so it cannot get a public link.' });
     const fileType = filename.split('.').pop() ?? 'txt';
     const title    = filename.replace(/\.[^.]+$/, '');
 

@@ -11,10 +11,18 @@
  *   GET  /api/pdc/catalog          variables, datasets and tables (cached 10 min)
  *   POST /api/pdc/query  { sql }   rows + sources
  *   POST /api/pdc/ask    { question } sql + rows + sources + suggested chart
+ *   GET  /api/pdc/private/catalog       Ateneo-only datasets (signed-in @ateneo.edu users)
+ *   POST /api/pdc/private/query { sql } Ateneo-only rows, tier "private"
+ *
+ * The private tier is called server to server with the signed-in user's own Google
+ * access token; the function checks the token with Google (verified @ateneo.edu,
+ * this app's client ID) before it runs anything. Answers are marked internal.
  */
 
 const PDC_QUERY_URL = process.env.PDC_QUERY_URL
   || 'https://sdezvgwldlojltmbawil.supabase.co/functions/v1/pdc-query';
+const PDC_PRIVATE_URL = process.env.PDC_PRIVATE_URL
+  || 'https://sdezvgwldlojltmbawil.supabase.co/functions/v1/pdc-private-query';
 const PDC_SITE_URL = 'https://jobenilagan.com/phdatacommons-site/';
 const GEMINI_MODELS = (process.env.PDC_GEMINI_MODELS || 'gemini-flash-latest,gemini-2.5-flash,gemini-2.0-flash').split(',');
 
@@ -136,7 +144,38 @@ Answer with JSON only:
 If the data cannot answer, return {"sql": "", "caveat": "why"}.`;
 }
 
-export function registerPdcRoutes(app) {
+async function privateCall(token, method, body) {
+  const r = await fetch(PDC_PRIVATE_URL, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20_000),
+  });
+  const data = await r.json().catch(() => ({ ok: false, error: `Ateneo-only data answered HTTP ${r.status}` }));
+  if (!r.ok || data.ok === false) {
+    const msg = r.status === 401 ? 'Ateneo-only data needs a signed-in, verified @ateneo.edu account.' : (data.error || `HTTP ${r.status}`);
+    throw Object.assign(new Error(msg), { status: r.status === 401 ? 403 : r.status === 429 ? 429 : 400 });
+  }
+  return data;
+}
+
+export function registerPdcRoutes(app, { accessToken } = {}) {
+  app.get('/api/pdc/private/catalog', async (req, res) => {
+    try {
+      if (!/@ateneo\.edu$/i.test(req.session?.user?.email || '')) return res.status(403).json({ error: 'Ateneo accounts only.' });
+      res.json({ ...(await privateCall(await accessToken(req), 'GET')), tier: 'private' });
+    } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
+  });
+
+  app.post('/api/pdc/private/query', async (req, res) => {
+    const sql = String(req.body?.sql || '');
+    try {
+      if (!/@ateneo\.edu$/i.test(req.session?.user?.email || '')) return res.status(403).json({ error: 'Ateneo accounts only.' });
+      const out = await privateCall(await accessToken(req), 'POST', { sql });
+      res.json({ ...out, sql, tier: 'private', internal: true, sources: [{ id: 'ateneo-internal', title: 'Ateneo internal data (aggregates only)', credit: 'Ateneo internal data, aggregates only' }] });
+    } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
+  });
+
   app.get('/api/pdc/catalog', async (req, res) => {
     try { res.json(await getCatalog()); }
     catch (e) { res.status(502).json({ error: `PH Data Commons is not reachable: ${e.message}` }); }

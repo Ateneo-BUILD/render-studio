@@ -4,7 +4,7 @@
  * chart: how the answer is drawn by default (bar = ranking, line = over time, kpi = one number).
  */
 // Held: 2025 women-share values are being corrected at the source layer (sex unknown for 25% of winners).
-const HELD = new Set(['women-local-seats', 'women-local-seats-map']);
+const HELD = new Set([]); // women-share starters released after layer pg-4465b675 (17 Dec 2026)
 
 const ALL_STARTERS = [
   {

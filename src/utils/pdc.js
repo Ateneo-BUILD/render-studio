@@ -20,6 +20,8 @@ async function call(method, url, body) {
 export const pdcCatalog = () => call('GET', '/api/pdc/catalog');
 export const pdcQuery   = (sql) => call('POST', '/api/pdc/query', { sql });
 export const pdcAsk     = (question) => call('POST', '/api/pdc/ask', { question });
+export const pdcPrivateCatalog = () => call('GET', '/api/pdc/private/catalog');
+export const pdcPrivateQuery   = (sql) => call('POST', '/api/pdc/private/query', { sql });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const looksLikeTime = (v) => /^(\d{4})([-\s]?(Q[1-4]|\d{2}))?(-\d{2})?$/.test(String(v));
@@ -102,6 +104,7 @@ export function buildPostSpec({ question, result, shape, unit = '', kicker = '',
     columns: { label: shape.label, value: shape.value },
     sources: (result.sources || []).map(s => ({ id: s.id, title: s.title, url: s.url, licence: s.licence, page: s.page })),
     queriedAt: new Date().toISOString().slice(0, 10),
+    ...(result.internal ? { internal: true } : {}),
   };
 }
 
@@ -120,4 +123,42 @@ export function buildDatasource(name, result) {
 
 export function slugify(s, max = 48) {
   return String(s || 'post').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, max).replace(/-$/, '') || 'post';
+}
+
+// ── Coverage (how complete a figure is) ─────────────────────────────────────
+// Some indicators have a companion that says how much of the underlying records
+// were usable. When a post draws one, the card states that coverage in its note,
+// and the accuracy panel warns about places below the threshold.
+export const COVERAGE = {
+  local_winners_women_share: {
+    variable: 'local_winners_sex_known',
+    threshold: 80,
+    text: (med, min) => `Sex is recorded for a median ${med}% of winners per place (lowest ${min}%).`,
+  },
+};
+
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** Adds spec.coverage and a coverage sentence to the note, when the drawn indicator has a coverage companion. */
+export async function withCoverage(spec) {
+  const sql = String(spec.sql || '');
+  const v = /variable\s*=\s*'([a-z0-9_]+)'/i.exec(sql)?.[1];
+  const cov = v && COVERAGE[v];
+  if (!cov) return spec;
+  const period = /period\s*=\s*'([0-9A-Za-z-]+)'/i.exec(sql)?.[1];
+  const codes = (spec.data || []).map(d => d.code).filter(c => /^PH\d+$/.test(String(c || '')));
+  try {
+    const where = [`variable = '${cov.variable}'`, period ? `period = '${period}'` : null, codes.length ? `place IN (${codes.map(c => `'${c}'`).join(',')})` : null].filter(Boolean).join(' AND ');
+    const r = await pdcQuery(`SELECT place, value FROM v_obs WHERE ${where} LIMIT 5000`);
+    const vals = r.rows.map(x => +x[1]).filter(Number.isFinite);
+    if (!vals.length) return { ...spec, coverage: { variable: cov.variable, missing: true, threshold: cov.threshold } };
+    const pct = vals.map(x => (x <= 1 ? x * 100 : x));
+    const med = Math.round(median(pct)), min = Math.round(Math.min(...pct));
+    const low = pct.filter(x => x < cov.threshold).length;
+    const sentence = cov.text(med, min);
+    const note = spec.note && !spec.note.includes(sentence) ? `${spec.note} ${sentence}` : (spec.note || sentence);
+    return { ...spec, note, coverage: { variable: cov.variable, median: med, min, low, threshold: cov.threshold, sql: `SELECT place, value FROM v_obs WHERE ${where}` } };
+  } catch {
+    return { ...spec, coverage: { variable: cov.variable, missing: true, threshold: cov.threshold } };
+  }
 }

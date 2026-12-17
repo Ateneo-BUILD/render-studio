@@ -10,7 +10,7 @@
  * Each check returns { level: 'pass' | 'warn' | 'fail', text }.
  */
 
-import { formatPostValue, POST_BAR_MAX_ROWS, resolveTheme, mapColorScale } from '../components/Preview/PostCard.jsx';
+import { formatPostValue, POST_BAR_MAX_ROWS, resolveTheme, mapColorScale, racePeriods, raceRows, RACE_TOP } from '../components/Preview/PostCard.jsx';
 import { pdcQuery } from './pdc.js';
 
 const pass = (text) => ({ level: 'pass', text });
@@ -23,7 +23,13 @@ const SUFFIX = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 export function numbersIn(text = '') {
   const out = [];
   const re = /(₱|PHP\s?)?(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,]|st\b|nd\b|rd\b|th\b)\s?(K|M|B|T|thousand|million|billion|trillion)?\b\s?(%|percent\b)?/gi;
-  for (const m of String(text).matchAll(re)) {
+  // dates and clock times ("Dec 24", "Jan 2, 2026", "12/15", "06:00", "2025-12-29") are not data claims
+  const clean = String(text)
+    .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}\b(,\s*\d{4})?/g, ' ')
+    .replace(/\b\d{4}-\d{2}(-\d{2})?\b/g, ' ')
+    .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}\b/g, ' ');
+  for (const m of clean.matchAll(re)) {
     let v = parseFloat(m[2].replace(/,/g, ''));
     if (Number.isNaN(v)) continue;
     const suf = (m[3] || '').toLowerCase();
@@ -71,7 +77,22 @@ export function checkSpec(spec) {
   else if (bad.length) checks.push(fail(`${bad.length} row(s) have no number: ${bad.map(d => d.label || '(blank)').join(', ')}.`));
   else checks.push(pass(`${data.length} data rows, all numeric.`));
 
-  const labels = data.map(d => String(d.label));
+  if (spec.chart === 'race') {
+    const periods = racePeriods(spec);
+    const noPeriod = data.filter(d => d.period == null || d.period === '');
+    if (noPeriod.length) checks.push(fail(`${noPeriod.length} row(s) have no period, so the race can't place them.`));
+    const thin = periods.filter(p => raceRows(spec, p).length < RACE_TOP);
+    if (thin.length) checks.push(warn(`Fewer than ${RACE_TOP} rows in: ${thin.join(', ')}.`));
+    else checks.push(pass(`${periods.length} periods (${periods[0]}–${periods[periods.length - 1]}), each with at least ${RACE_TOP} rows.`));
+    const keys = data.map(d => `${d.period}|${d.label}`);
+    const dk = keys.filter((x, i) => keys.indexOf(x) !== i);
+    if (dk.length) checks.push(fail(`Same label twice in one period: ${[...new Set(dk)].slice(0, 3).join(', ')}.`));
+    if (data.some(d => +d.value < 0)) checks.push(fail('Bars start at zero and cannot show negative values.'));
+    const missingNotes = spec.periodNotes ? periods.filter(p => !spec.periodNotes[p]) : [];
+    if (missingNotes.length) checks.push(warn(`No side note for: ${missingNotes.join(', ')}.`));
+  }
+
+  const labels = spec.chart === 'race' ? [] : data.map(d => String(d.label));
   const dupes = labels.filter((l, i) => labels.indexOf(l) !== i);
   if (dupes.length) checks.push(warn(`Repeated labels: ${[...new Set(dupes)].join(', ')}. Readers can't tell those bars apart.`));
   if (labels.some(l => !l.trim())) checks.push(warn('Some rows have a blank label.'));
@@ -108,10 +129,18 @@ export function checkSpec(spec) {
   else if (reallyUnmatched.length) checks.push(fail(`The answer says ${reallyUnmatched.map(c => `“${c.raw}”`).join(', ')}, which doesn't match any value in the chart data.`));
   else checks.push(pass(`All ${claims.length} number(s) in the answer match the chart data.`));
 
+  // coverage: how complete the drawn figure is
+  if (spec.coverage?.missing) checks.push(warn(`This indicator has a completeness measure (${spec.coverage.variable}) that PH Data Commons could not return. State the coverage in the note before posting.`));
+  else if (spec.coverage) {
+    if (spec.coverage.low) checks.push(warn(`${spec.coverage.low} place(s) fall below ${spec.coverage.threshold}% coverage (lowest ${spec.coverage.min}%). Treat their values with care.`));
+    else checks.push(pass(`Coverage is at least ${spec.coverage.threshold}% everywhere (median ${spec.coverage.median}%).`));
+  }
+  if (spec.displayOnly) checks.push(pass('Live sensor data: shown as drawn summaries only, never as raw rows.'));
+
   if (!String(spec.source || '').trim()) checks.push(fail('No source line. Every post needs one.'));
   else checks.push(pass('Source line present.'));
   if (spec.sql) checks.push(pass('The query is saved with the post, so it can be re-checked.'));
-  else checks.push(warn('No query is saved with this post, so its numbers cannot be re-checked against the source.'));
+  else if (!spec.displayOnly) checks.push(warn('No query is saved with this post, so its numbers cannot be re-checked against the source.'));
   return checks;
 }
 
@@ -119,6 +148,17 @@ export function checkSpec(spec) {
 
 export function checkRendered(svg, spec) {
   if (!svg) return [warn('The post has not been drawn yet.')];
+  if (spec.chart === 'race') {
+    // check the period on screen as a plain ranked bar chart of that period's top rows
+    const period = svg.querySelector('[data-race-period]')?.getAttribute('data-race-period');
+    const rows = raceRows(spec, period).slice(0, RACE_TOP);
+    const out = checkRendered(svg, { ...spec, chart: 'bar', data: rows, keepOrder: false, _racePeriod: period });
+    const drawnOrder = [...svg.querySelectorAll('[data-bar]')].sort((a, b) => +a.getAttribute('y') - +b.getAttribute('y')).map(el => el.dataset.bar);
+    const want = rows.map(d => d.label);
+    if (drawnOrder.length && drawnOrder.join('|') !== want.join('|')) out.push(fail(`${period}: bars are not in rank order.`));
+    else if (drawnOrder.length) out.push(pass(`${period}: ${drawnOrder.length} bars in rank order.`));
+    return out;
+  }
   const checks = [];
   const W = +svg.dataset.exportWidth;
 
@@ -201,20 +241,23 @@ export async function recheckAgainstSource(spec) {
   const li = cols.indexOf(spec.columns?.label ?? cols[0]);
   const vi = cols.indexOf(spec.columns?.value ?? cols.find((c, i) => i !== li && typeof result.rows[0]?.[i] === 'number'));
   if (li < 0 || vi < 0) return [warn('Could not tell which columns the post used. Re-make the post from the Data library.')];
-  const fresh = new Map(result.rows.map(r => [String(r[li]), r[vi] == null ? null : +r[vi]]));
+  const pi = spec.columns?.period ? cols.indexOf(spec.columns.period) : -1;
+  const key = (label, period) => (pi >= 0 ? `${period}|${label}` : String(label));
+  const fresh = new Map(result.rows.map(r => [key(r[li], r[pi]), r[vi] == null ? null : +r[vi]]));
   const changed = [], missing = [];
   for (const d of spec.data || []) {
-    if (!fresh.has(String(d.label))) { missing.push(d.label); continue; }
-    const v = fresh.get(String(d.label));
+    const kk = key(d.label, d.period);
+    if (!fresh.has(kk)) { missing.push(pi >= 0 ? `${d.label} (${d.period})` : d.label); continue; }
+    const v = fresh.get(kk);
     const tol = 1e-9 * Math.max(1, Math.abs(v));
-    if (v == null || Math.abs(v - +d.value) > tol) changed.push(`${d.label}: post ${formatPostValue(d.value, spec.unit)}, source ${formatPostValue(v, spec.unit)}`);
+    if (v == null || Math.abs(v - +d.value) > tol) changed.push(`${d.label}${pi >= 0 ? ` (${d.period})` : ''}: post ${formatPostValue(d.value, spec.unit)}, source ${formatPostValue(v, spec.unit)}`);
   }
   const checks = [];
   if (!changed.length && !missing.length) checks.push(pass(`Re-ran the query: all ${(spec.data || []).length} numbers match PH Data Commons today.`));
   if (changed.length) checks.push(fail(`Differs from the source now: ${changed.join('; ')}.`));
   if (missing.length) checks.push(fail(`Not in today's query result: ${missing.join(', ')}.`));
   const order = result.rows.slice(0, (spec.data || []).length).map(r => String(r[li]));
-  if ((spec.chart || 'bar') === 'bar' && !spec.keepOrder) {
+  if ((spec.chart || 'bar') === 'bar' && !spec.keepOrder && !(spec.columns && spec.columns.period)) {
     const extra = order.filter(l => !(spec.data || []).some(d => String(d.label) === l));
     if (extra.length) checks.push(warn(`The source now also ranks ${extra.join(', ')} in the top ${order.length}.`));
   }

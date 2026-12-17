@@ -10,10 +10,10 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Play, FileText, Database, Wind, FolderOpen, Copy, Check, ExternalLink, Loader2, Plus, CornerDownLeft } from '../../icons.jsx';
+import { Search, Play, FileText, Database, Wind, FolderOpen, Copy, Check, ExternalLink, Loader2, Plus, CornerDownLeft, Lock } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { PDC_STARTERS } from '../../utils/pdcStarters.js';
-import { pdcAsk, pdcQuery, pdcCatalog, codeColumn, guessShape, buildPostSpec, buildDatasource, slugify, rowsToData } from '../../utils/pdc.js';
+import { pdcAsk, pdcQuery, pdcCatalog, codeColumn, guessShape, buildPostSpec, buildDatasource, slugify, rowsToData, withCoverage, pdcPrivateCatalog, pdcPrivateQuery } from '../../utils/pdc.js';
 import PostCard, { formatPostValue } from '../Preview/PostCard.jsx';
 import PostChecks from '../Preview/PostChecks.jsx';
 import AirQuality from '../Tools/AirQuality.jsx';
@@ -23,6 +23,7 @@ const SECTIONS = [
   { id: 'pdc',   group: 'PH Data Commons', label: 'Ask and explore', icon: Search },
   { id: 'vars',  group: 'PH Data Commons', label: 'Indicators',      icon: Database },
   { id: 'sql',   group: 'PH Data Commons', label: 'SQL',             icon: FileText },
+  { id: 'private', group: 'Ateneo internal', label: 'Ateneo-only data', icon: Lock },
   { id: 'air',   group: 'Live feeds',      label: 'Metro Manila air (Clarity sensors)', icon: Wind },
   { id: 'files', group: 'Your data',       label: 'Files, Sheets and APIs', icon: FolderOpen },
 ];
@@ -94,9 +95,17 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
   useEffect(() => { setLabel(shape.label); setValue(shape.value); setChart(shape.chart); }, [shape]);
 
   const unit = hint?.unit || '';
-  const spec = useMemo(() => buildPostSpec({
-    question, result, shape: { label, value, chart }, unit, kicker, caveat: hint?.caveat,
-  }), [question, result, label, value, chart, unit, kicker, hint]);
+  const baseSpec = useMemo(() => {
+    const s = buildPostSpec({ question, result, shape: { label, value, chart }, unit, kicker, caveat: hint?.caveat });
+    return result.internal ? { ...s, internal: true, kicker: s.kicker || 'Internal', credit: 'Ateneo BUILD · Internal, Ateneo only' } : s;
+  }, [question, result, label, value, chart, unit, kicker, hint]);
+  const [spec, setSpec] = useState(baseSpec);
+  useEffect(() => {
+    let alive = true;
+    setSpec(baseSpec);
+    if (!result.internal) withCoverage(baseSpec).then(s => alive && setSpec(s));
+    return () => { alive = false; };
+  }, [baseSpec, result.internal]);
 
   const uniqueName = (base, ext) => {
     let n = `${base}.${ext}`, i = 2;
@@ -338,6 +347,51 @@ function SqlView({ sql, setSql, setState, go }) {
   );
 }
 
+// ── Ateneo-only tier ────────────────────────────────────────────────────────
+
+function PrivateView({ setState, go }) {
+  const [cat, setCat] = useState(null);
+  const [err, setErr] = useState('');
+  const [sql, setSql] = useState('SELECT * FROM private_dataset LIMIT 50');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pdcPrivateCatalog().then(setCat).catch(e => setErr(e.message)); }, []);
+  const run = async () => {
+    setBusy(true); setErr('');
+    try {
+      const result = await pdcPrivateQuery(sql);
+      setState({ loading: '', error: '', result, question: 'Ateneo-only query', hint: {}, kicker: 'Internal' });
+      go('pdc');
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const tables = cat?.tables || cat?.datasets || cat?.rows || [];
+  return (
+    <div className="dl-main-inner">
+      <h1 className="dl-h1">Ateneo-only data</h1>
+      <div className="dl-privacy">
+        <b>Privacy notice.</b> This view shows aggregate figures from Ateneo internal sources (ITE and JGSOM). No group smaller than 5 is shown,
+        and nothing here identifies a person. Only signed-in, verified @ateneo.edu accounts can run these queries; each one runs with your own Google sign-in.
+        Posts made here are marked <b>Internal, Ateneo only</b> and cannot be shared by public link. Keep them inside the university.
+        Data controller: Ateneo de Manila University, through its University Data Protection Office
+        (<a href="mailto:info.udpo@ateneo.edu">info.udpo@ateneo.edu</a>). Project contact: Joben Ilagan, Ateneo BUILD.
+      </div>
+      {err && <div className="dl-error">{err}</div>}
+      {!cat && !err && <div className="dl-loading"><Loader2 size={15} className="spin" /> Checking your Ateneo access…</div>}
+      {cat && (
+        <div className="dl-muted">Tables: private_dataset, survey_item, survey_answer, jgsom_enrollment, jgsom_program_flow, ite_requests_summary, plus every public PH Data Commons table.
+          {Array.isArray(tables) && tables.length > 0 && <> {tables.length} internal datasets listed.</>}</div>
+      )}
+      <textarea className="dl-sql-input" spellCheck={false} value={sql} onChange={e => setSql(e.target.value)}
+        onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') run(); }} />
+      <div className="dl-row">
+        <button className="dl-btn dl-btn-primary" onClick={run} disabled={busy || !sql.trim()}>
+          {busy ? <Loader2 size={14} className="spin" /> : <Play size={14} />} Run
+        </button>
+        <span className="dl-muted">Read-only, 60 queries a minute</span>
+      </div>
+    </div>
+  );
+}
+
 // ── Shell ───────────────────────────────────────────────────────────────────
 
 export default function DataLibrary() {
@@ -364,6 +418,7 @@ export default function DataLibrary() {
         {section === 'pdc'   && <AskView state={state} setState={setState} onOpenSql={(s) => { setSql(s); setSection('sql'); }} />}
         {section === 'vars'  && <VariablesView setState={setState} go={setSection} />}
         {section === 'sql'   && <SqlView sql={sql} setSql={setSql} setState={setState} go={setSection} />}
+        {section === 'private' && <PrivateView setState={setState} go={setSection} />}
         {section === 'air'   && <div className="dl-embed"><AirQuality /></div>}
         {section === 'files' && (
           <div className="dl-main-inner">

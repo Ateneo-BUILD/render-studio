@@ -10,12 +10,13 @@ import EditorToolbar from './EditorToolbar.jsx';
 import StylePicker, { loadLibrary, updateLibrary } from './StylePicker.jsx';
 import { PostFields } from './ChartVisualEditor.jsx';
 import { PDC_STARTERS } from '../../utils/pdcStarters.js';
-import { pdcAsk, pdcQuery, guessShape, buildPostSpec, codeColumn } from '../../utils/pdc.js';
+import { pdcAsk, pdcQuery, guessShape, buildPostSpec, codeColumn, withCoverage } from '../../utils/pdc.js';
 import {
   parseStory, newId, sceneSeconds, sceneSpec, words, storyFromTemplate, storyTiming,
   STORY_FORMATS, STORY_TEMPLATES, DEFAULT_DISCLOSURE,
 } from '../../utils/story.js';
 import { storyPlanOf } from '../../utils/templates.js';
+import { aqSeries, aqPostSpec, AQ_VIEWS } from '../../utils/aq.js';
 import { ChevronUp, ChevronDown, Trash2, Plus, Loader2, Search, Type, BarChart2, FileText, Flag, Copy } from '../../icons.jsx';
 
 const KIND = {
@@ -58,7 +59,7 @@ function FillFromData({ onPost, projectPosts, want }) {
       // a template's map slot draws a map when the answer has place codes
       if (want === 'map' && codeColumn(result)) h = { ...h, chart: 'map' };
       const shape = guessShape(result, h);
-      onPost(buildPostSpec({ question, result, shape, unit: h.unit || '', kicker: kicker || '', caveat: h.caveat }));
+      onPost(await withCoverage(buildPostSpec({ question, result, shape, unit: h.unit || '', kicker: kicker || '', caveat: h.caveat })));
     } catch (e) { setErr(e.message); }
     finally { setBusy(''); }
   };
@@ -81,13 +82,18 @@ function FillFromData({ onPost, projectPosts, want }) {
           onKeyDown={e => e.key === 'Enter' && q.trim() && run(q.trim(), () => pdcAsk(q.trim()))} />
         <button className="btn btn-primary btn-sm" disabled={!q.trim() || !!busy} onClick={() => run(q.trim(), () => pdcAsk(q.trim()))}>Ask</button>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
         <select className="cve-input" value="" disabled={!!busy}
           onChange={e => { const s = PDC_STARTERS.find(x => x.id === e.target.value); if (s) run(s.question, () => pdcQuery(s.sql), s, s.topic); }}>
           <option value="">Or pick a tested question…</option>
           {[...new Set(PDC_STARTERS.map(s => s.topic))].map(t => (
             <optgroup key={t} label={t}>{PDC_STARTERS.filter(s => s.topic === t).map(s => <option key={s.id} value={s.id}>{s.question}</option>)}</optgroup>
           ))}
+        </select>
+        <select className="cve-input" value="" disabled={!!busy}
+          onChange={async e => { const v = e.target.value; if (!v) return; setBusy('air sensors'); setErr(''); try { onPost(aqPostSpec(await aqSeries(3), v)); } catch (x) { setErr(x.message); } finally { setBusy(''); } }}>
+          <option value="">Or live air sensors (last 3 days)…</option>
+          {AQ_VIEWS.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
         </select>
         {projectPosts.length > 0 && (
           <select className="cve-input" value="" disabled={!!busy} onChange={e => fromFile(e.target.value)}>
@@ -296,6 +302,7 @@ export default function StoryEditor({ fileId }) {
 
             {scene.kind === 'post' && (
               <>
+                <label className="story-check"><input type="checkbox" checked={scene.animate !== false} onChange={e => setScene({ animate: e.target.checked })} /> Animate in the video (bars grow, lines draw, map fills; numbers appear only at their final value)</label>
                 {scene.hint && !(scene.post?.data || []).length && <div className="story-hint">Template slot: {scene.hint}</div>}
                 <Field label={(scene.post?.data || []).length ? 'Replace the data' : 'Fill this scene with data'}>
                   <FillFromData projectPosts={projectPosts} want={(scene.post?.data || []).length ? null : scene.post?.chart}

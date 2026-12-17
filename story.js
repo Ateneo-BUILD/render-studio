@@ -11,7 +11,7 @@ import { spawn } from 'child_process';
 import express from 'express';
 import archiver from 'archiver';
 
-const MAX_FRAMES = 120;
+const MAX_FRAMES = 1200;
 
 /** Story uploads may be larger than the app's 10 MB default. Parsed only after the auth check. */
 const storyBodyParser = express.json({ limit: '80mb' });
@@ -40,7 +40,7 @@ export function registerStoryRoutes(app) {
   app.post('/api/story/carousel', storyBodyParser, async (req, res) => {
     try {
       const { name, frames = [], srt = '', ledger = '' } = req.body || {};
-      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 120 frames' });
+      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 1200 frames' });
       const base = safeName(name, 'story');
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${base}-carousel.zip"`);
@@ -64,7 +64,7 @@ export function registerStoryRoutes(app) {
     let dir;
     try {
       const { name, frames = [], audio, width, height } = req.body || {};
-      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 120 frames' });
+      if (!Array.isArray(frames) || !frames.length || frames.length > MAX_FRAMES) return res.status(400).json({ error: 'Send 1 to 1200 frames' });
       const W = Math.min(1920, Math.max(320, Math.round(+width || 1080))) & ~1;
       const H = Math.min(1920, Math.max(320, Math.round(+height || 1350))) & ~1;
       dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'story-'));
@@ -72,7 +72,7 @@ export function registerStoryRoutes(app) {
       let total = 0;
       for (let i = 0; i < frames.length; i++) {
         const { ext, buf } = decodeImage(frames[i].image);
-        const secs = Math.min(60, Math.max(0.3, +frames[i].seconds || 4));
+        const secs = Math.min(60, Math.max(1 / 30, +frames[i].seconds || 4));
         const f = path.join(dir, `f${String(i).padStart(3, '0')}.${ext}`);
         await fsp.writeFile(f, buf);
         list.push(`file '${f}'\nduration ${secs.toFixed(3)}`);

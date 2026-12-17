@@ -46,7 +46,7 @@ RUN python3 -m venv /opt/manim \
 WORKDIR /app
 COPY --from=frontend /app/node_modules ./node_modules
 COPY --from=frontend /app/dist ./dist
-COPY package.json server.js driveStorage.js pdc.js story.js pptx_extractor.py ./
+COPY package.json server.js driveStorage.js pdc.js story.js aqseries.js pptx_extractor.py ./
 COPY maps/ ./maps/
 
 ENV NODE_ENV=production

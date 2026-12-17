@@ -82,6 +82,7 @@ function TextCard({ spec }) {
       <rect x={0} y={0} width={W} height={kind === 'title' ? 18 : 10} fill={t.accent} />
       {kicker && <text x={P} y={P + 24} fontFamily={t.sans} fontSize={24} fontWeight={700} letterSpacing="2.6" fill={t.accent}>{kicker}</text>}
       {body}
+      {spec.footer && <text x={P} y={H - P - 34} fontFamily={t.sans} fontSize={19} fill={t.muted}>{spec.footer}</text>}
       <text x={W - P} y={H - P + 10} textAnchor="end" fontFamily={t.sans} fontSize={21} fontWeight={700} fill={t.ink}>{credit.split('·')[0].trim()}</text>
       {credit.includes('·') && <text x={P} y={H - P + 10} fontFamily={t.sans} fontSize={19} fill={t.faint}>{credit.split('·').slice(1).join('·').trim()}</text>}
     </svg>
@@ -91,7 +92,8 @@ function TextCard({ spec }) {
 export default function SceneCard({ scene, spec }) {
   if (scene.kind === 'post') {
     // landscape stories use the post's landscape layout
-    const s = spec.format === 'landscape' ? { ...spec, format: 'landscape' } : spec;
+    // landscape stories: races draw on the full 1920 × 1080 video card, other posts on the landscape layout
+    const s = spec.format === 'landscape' ? { ...spec, format: spec.chart === 'race' ? 'video' : 'landscape' } : spec;
     return <PostCard spec={s} />;
   }
   return <TextCard spec={spec} />;
