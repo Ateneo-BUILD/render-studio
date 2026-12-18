@@ -169,7 +169,7 @@ auth AS (SELECT value, as_of, approx, source_kind, source_org FROM philsys_stat 
 rp AS (SELECT COUNT(*) AS n, SUM(CASE WHEN rp_type = 'Private Financial Institution' THEN 1 ELSE 0 END) AS pfi, MAX(snapshot_date) AS snap
   FROM everify_rp WHERE external AND snapshot_date = (SELECT MAX(snapshot_date) FROM everify_rp)),
 net AS (SELECT value, year FROM macro_annual WHERE indicator = 'internet_users_pct' ORDER BY year DESC LIMIT 1),
-phone AS (SELECT value, year FROM macro_annual WHERE indicator = 'smartphone_own_pct' ORDER BY year DESC LIMIT 1)
+phone AS (SELECT value, year FROM macro_annual WHERE indicator = 'findex_smartphone_main_pct' ORDER BY year DESC LIMIT 1)
 SELECT 1 AS k, 'people counted in the 2024 census' AS label, pop.p AS value, '' AS unit,
   'PSA, 2024 Census of Population, as of 1 Jul 2024' AS note, CAST(NULL AS double precision) AS share FROM pop
 UNION ALL
@@ -185,10 +185,10 @@ SELECT 4, 'relying parties approved for eVerify, ' || CAST(rp.pfi AS text) || ' 
   'eVerify registry, snapshot ' || CAST(rp.snap AS text) || ', PSA units excluded', CAST(NULL AS double precision) FROM rp
 UNION ALL
 SELECT 5, 'of people used the internet in ' || CAST(net.year AS text), net.value, '%',
-  'ITU estimate via World Bank (IT.NET.USER.ZS)', net.value / 100 FROM net
+  'ITU via World Bank (IT.NET.USER.ZS)', net.value / 100 FROM net
 UNION ALL
-SELECT 6, 'of adults (15+) own a smartphone', phone.value, '%',
-  'World Bank Global Findex ' || CAST(phone.year AS text), phone.value / 100 FROM phone
+SELECT 6, 'of adults (15+) say their main phone is a smartphone', phone.value, '%',
+  'World Bank Global Findex 2025 report, ' || CAST(phone.year AS text) || ' survey', phone.value / 100 FROM phone
 ORDER BY k`,
   },
 ];
