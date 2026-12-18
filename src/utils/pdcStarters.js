@@ -125,6 +125,36 @@ WHERE variable = 'organisations' AND place_type = 'city'
 ORDER BY organisations DESC
 LIMIT 10`,
   },
+  {
+    id: 'pogo-chinese-arrivals',
+    topic: 'POGO era',
+    question: 'How many Chinese visitors arrived each year, 2015 to 2025?',
+    chart: 'line', label: 'year', value: 'chinese_arrivals', unit: 'visitors',
+    sql: `SELECT year, value AS chinese_arrivals
+FROM pogo_panel
+WHERE series = 'cn_arrivals'
+ORDER BY year`,
+  },
+  {
+    id: 'pogo-condo-vacancy',
+    topic: 'POGO era',
+    question: 'How did Metro Manila condo vacancy change after the POGO ban?',
+    chart: 'line', label: 'year', value: 'condo_vacancy_pct', unit: '%',
+    sql: `SELECT year, value AS condo_vacancy_pct
+FROM pogo_panel
+WHERE series = 'condo_vacancy_pct'
+ORDER BY year`,
+  },
+  {
+    id: 'pogo-condo-sales',
+    topic: 'POGO era',
+    question: 'How many pre-selling condo units sold in Metro Manila each year?',
+    chart: 'bar', label: 'year', value: 'condo_units_sold', unit: 'units',
+    sql: `SELECT year, value AS condo_units_sold
+FROM pogo_panel
+WHERE series = 'condo_takeup_units'
+ORDER BY year`,
+  },
 ];
 
 export const PDC_STARTERS = ALL_STARTERS.filter(s => !HELD.has(s.id));
