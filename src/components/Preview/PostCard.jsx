@@ -6,7 +6,9 @@
  *
  * {
  *   "type": "post",
- *   "chart": "bar" | "line" | "kpi",
+ *   "chart": "bar" | "line" | "kpi" | "tiles",
+ *   // tiles: a grid of headline numbers. Each row may carry its own "unit", a "note"
+ *   // (as-of date and source, drawn small) and a "share" (0-1, drawn as a meter).
  *   "kicker": "Public works",
  *   "title": "Which regions received the most flood-control money since 2018?",
  *   "answer": "Central Luzon received ₱98.0B, almost twice NCR.",
@@ -118,6 +120,7 @@ export function formatPostValue(v, unit = '', { axis = false } = {}) {
   const u = String(unit || '').trim();
   if (/^(php|₱|peso|pesos)$/i.test(u)) return `₱${tidy(n)}`;
   if (u === '%') return `${tidy(n)}%`;
+  if (/^year$/i.test(u)) return String(Math.round(n));
   if (!u || /^(count|organisations|projects|bills|lgus|people|tests|findings|candidates|votes)$/i.test(u)) return tidy(n);
   return `${tidy(n)} ${u}`;
 }
@@ -414,6 +417,66 @@ function KpiBody({ spec, t, x, y, w, h }) {
 }
 
 
+// ── Tiles (headline numbers, each with its own unit, note and optional meter) ─
+
+export const POST_TILES_MAX = 6;
+
+function TilesBody({ spec, t, x, y, w, h }) {
+  const rows = (spec.data || []).filter(d => d && d.value != null).slice(0, POST_TILES_MAX);
+  const n = rows.length;
+  if (!n) return null;
+  const cols = spec.tileCols || (n <= 3 ? n : n === 4 ? 2 : w >= 1150 ? 3 : 2);
+  const nr = Math.ceil(n / cols);
+  const gap = 18;
+  const tw = (w - gap * (cols - 1)) / cols, th = (h - gap * (nr - 1)) / nr;
+  const pad = Math.min(28, tw * 0.08);
+  const hl = new Set(spec.highlight || []);
+  const dark = d3.hsl(t.bg).l < 0.5;
+  return (
+    <g transform={`translate(${x},${y})`}>
+      {rows.map((d, i) => {
+        const cx = (i % cols) * (tw + gap), cy = Math.floor(i / cols) * (th + gap);
+        const on = hl.has(String(d.label));
+        const unit = d.unit ?? spec.unit;
+        const big = formatPostValue(d.value, unit, { axis: true });
+        const vSize = Math.max(30, Math.min(th * 0.3, 84, ((tw - pad * 2) / Math.max(4, big.length)) * 1.75));
+        const capSize = Math.max(17, Math.min(23, th * 0.085));
+        const noteSize = Math.max(14, capSize - 5);
+        const meter = d.share != null && Number.isFinite(+d.share);
+        const vy = pad + vSize * 0.82;
+        const capTop = vy + (meter ? 30 : 18);
+        const room = th - capTop - pad - (d.note ? noteSize * 2.5 : 0);
+        const cap = wrap(d.label, `400 ${capSize}px ${t.sans}`, tw - pad * 2, Math.max(1, Math.floor(room / (capSize * 1.3))));
+        const note = d.note ? wrap(d.note, `400 ${noteSize}px ${t.sans}`, tw - pad * 2, 2) : [];
+        const fill = on ? (dark ? t.accent : t.ink) : mix(t.bg, t.ink, dark ? 0.08 : 0.05);
+        const fg = on ? (dark ? t.ink : t.bg) : t.ink;
+        const sub = on ? mix(fill, fg, 0.85) : t.muted, faint = on ? mix(fill, fg, 0.66) : t.faint;
+        const p = stagger(spec._progress, i, n);
+        return (
+          <g key={i} transform={`translate(${cx},${cy})`} opacity={p} data-tile={d.label}>
+            <rect width={tw} height={th} rx={14} fill={fill} />
+            <text data-vlabel={d.label} data-value={d.value} data-unit={unit ?? ''} data-axis="1" x={pad} y={vy} fontFamily={t.serif} fontSize={vSize} fontWeight={600}
+              fill={on ? fg : t.accent} style={{ fontVariantNumeric: 'lining-nums' }}>{big}</text>
+            {meter && (
+              <g transform={`translate(${pad},${vy + 12})`}>
+                <rect width={tw - pad * 2} height={8} rx={4} fill={on ? mix(fill, fg, 0.3) : t.rule} />
+                <rect data-share={d.label} data-value={+d.share} width={Math.max(0, Math.min(1, +d.share)) * (tw - pad * 2)} height={8} rx={4} fill={on ? fg : t.accent} />
+              </g>
+            )}
+            {cap.map((ln, k) => (
+              <text key={k} x={pad} y={capTop + capSize + k * capSize * 1.3} fontFamily={t.sans} fontSize={capSize} fill={sub}>{ln}</text>
+            ))}
+            {note.map((ln, k) => (
+              <text key={'n' + k} x={pad} y={th - pad - (note.length - 1 - k) * noteSize * 1.3} fontFamily={t.sans} fontSize={noteSize} fill={faint}>{ln}</text>
+            ))}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+
 // ── PH map (PSGC-keyed provinces, NCR cities inset) ─────────────────────────
 
 let phMapPromise = null;
@@ -543,7 +606,7 @@ export default function PostCard({ spec }) {
   const t = resolveTheme(spec);
   const W = fmt.w, H = fmt.h;
   const P = W >= 1900 ? 88 : W >= 1200 ? 64 : 72;
-  const wide = (spec.format === 'landscape' || spec.format === 'video') && spec.chart !== 'race';
+  const wide = (spec.format === 'landscape' || spec.format === 'video') && spec.chart !== 'race' && spec.chart !== 'tiles';
 
   const layout = useMemo(() => {
     if (!fontsReady) return null;
@@ -568,12 +631,12 @@ export default function PostCard({ spec }) {
   const answerY = titleY + (title.length - 1) * lh + (answer.length ? 58 : 0);
   const footLines = source.length + note.length;
   const footTop = H - P - 24 - footLines * 26;
-  const chartTop = wide ? P + 40 : answerY + (answer.length - 1) * 38 + 56;
+  const chartTop = wide ? P + 40 : answer.length ? answerY + (answer.length - 1) * 38 + 56 : titleY + (title.length - 1) * lh + titleSize * 0.35 + 44;
   const chartX = wide ? W * 0.42 + 24 : P;
   const chartW = wide ? W - chartX - P : W - P * 2;
   const chartH = footTop - 40 - chartTop;
 
-  const Body = spec.chart === 'race' ? RaceBody : spec.chart === 'line' ? LineBody : spec.chart === 'kpi' ? KpiBody : spec.chart === 'map' ? MapBody : BarBody;
+  const Body = spec.chart === 'race' ? RaceBody : spec.chart === 'line' ? LineBody : spec.chart === 'kpi' ? KpiBody : spec.chart === 'tiles' ? TilesBody : spec.chart === 'map' ? MapBody : BarBody;
   const credit = spec.credit || t.credit || 'Ateneo BUILD · Ateneo de Manila University';
 
   return (

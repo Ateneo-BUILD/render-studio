@@ -155,6 +155,42 @@ FROM pogo_panel
 WHERE series = 'condo_takeup_units'
 ORDER BY year`,
   },
+  {
+    id: 'philsys-in-numbers',
+    topic: 'National ID',
+    question: 'The Philippines and its national ID in numbers',
+    chart: 'tiles', label: 'label', value: 'value', unit: '', format: 'video', kicker: 'Overview of the Philippines',
+    highlightRows: [1],
+    source: 'PH Data Commons: PSA (census, PhilSys releases), eVerify registry, World Bank (ITU, Global Findex)',
+    caveat: 'Authentications count transactions, so one person can be counted many times.',
+    sql: `WITH pop AS (SELECT SUM(population) AS p FROM popcen2024_town),
+reg AS (SELECT value, as_of, source_kind, source_org FROM philsys_stat WHERE metric = 'registered' ORDER BY as_of DESC LIMIT 1),
+auth AS (SELECT value, as_of, approx, source_kind, source_org FROM philsys_stat WHERE metric = 'authentications' AND sector = 'all' ORDER BY as_of DESC LIMIT 1),
+rp AS (SELECT COUNT(*) AS n, SUM(CASE WHEN rp_type = 'Private Financial Institution' THEN 1 ELSE 0 END) AS pfi, MAX(snapshot_date) AS snap
+  FROM everify_rp WHERE external AND snapshot_date = (SELECT MAX(snapshot_date) FROM everify_rp)),
+net AS (SELECT value, year FROM macro_annual WHERE indicator = 'internet_users_pct' ORDER BY year DESC LIMIT 1),
+phone AS (SELECT value, year FROM macro_annual WHERE indicator = 'smartphone_own_pct' ORDER BY year DESC LIMIT 1)
+SELECT 1 AS k, 'people counted in the 2024 census' AS label, pop.p AS value, '' AS unit,
+  'PSA, 2024 Census of Population, as of 1 Jul 2024' AS note, CAST(NULL AS double precision) AS share FROM pop
+UNION ALL
+SELECT 2, 'people registered with the national ID, ' || CAST(ROUND(CAST(100 * reg.value / pop.p AS numeric), 0) AS text) || '% of the 2024 census count', reg.value, '',
+  'As of ' || CAST(reg.as_of AS text) || ', ' || CASE WHEN reg.source_kind = 'primary' THEN 'PSA' ELSE CASE WHEN reg.source_org LIKE 'BusinessWorld%' THEN 'PSA via BusinessWorld' ELSE 'PSA via Biometric Update' END END,
+  reg.value / pop.p FROM reg, pop
+UNION ALL
+SELECT 3, 'national ID authentications (transactions, not people)', auth.value, '',
+  'As of ' || CAST(auth.as_of AS text) || ', ' || CASE WHEN auth.source_kind = 'primary' THEN 'PSA' ELSE CASE WHEN auth.source_org LIKE 'BusinessWorld%' THEN 'PSA via BusinessWorld' ELSE 'PSA via Biometric Update' END END,
+  CAST(NULL AS double precision) FROM auth
+UNION ALL
+SELECT 4, 'relying parties approved for eVerify, ' || CAST(rp.pfi AS text) || ' of them private financial institutions', rp.n, '',
+  'eVerify registry, snapshot ' || CAST(rp.snap AS text) || ', PSA units excluded', CAST(NULL AS double precision) FROM rp
+UNION ALL
+SELECT 5, 'of people used the internet in ' || CAST(net.year AS text), net.value, '%',
+  'ITU estimate via World Bank (IT.NET.USER.ZS)', net.value / 100 FROM net
+UNION ALL
+SELECT 6, 'of adults (15+) own a smartphone', phone.value, '%',
+  'World Bank Global Findex ' || CAST(phone.year AS text), phone.value / 100 FROM phone
+ORDER BY k`,
+  },
 ];
 
 export const PDC_STARTERS = ALL_STARTERS.filter(s => !HELD.has(s.id));

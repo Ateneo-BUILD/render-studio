@@ -11,6 +11,7 @@ export const POST_TEMPLATES = [
   { id: 'ranking', name: 'Ranking, square', fields: { format: 'square', chart: 'bar', keepOrder: undefined } },
   { id: 'trend', name: 'Trend, portrait', fields: { format: 'portrait', chart: 'line', keepOrder: true } },
   { id: 'big-number', name: 'Big number, square', fields: { format: 'square', chart: 'kpi', keepOrder: true } },
+  { id: 'tiles', name: 'Headline numbers, slide 16:9', fields: { format: 'video', chart: 'tiles', keepOrder: true } },
   { id: 'map', name: 'Map, portrait', fields: { format: 'portrait', chart: 'map', keepOrder: true } },
   { id: 'wide', name: 'Ranking, wide (link preview)', fields: { format: 'landscape', chart: 'bar', keepOrder: undefined } },
 ];

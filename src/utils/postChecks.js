@@ -10,7 +10,7 @@
  * Each check returns { level: 'pass' | 'warn' | 'fail', text }.
  */
 
-import { formatPostValue, POST_BAR_MAX_ROWS, resolveTheme, mapColorScale, racePeriods, raceRows, RACE_TOP } from '../components/Preview/PostCard.jsx';
+import { formatPostValue, POST_BAR_MAX_ROWS, POST_TILES_MAX, resolveTheme, mapColorScale, racePeriods, raceRows, RACE_TOP } from '../components/Preview/PostCard.jsx';
 import { pdcQuery } from './pdc.js';
 
 const pass = (text) => ({ level: 'pass', text });
@@ -106,11 +106,19 @@ export function checkSpec(spec) {
     const sorted = [...xs].sort();
     if (xs.join('|') !== sorted.join('|')) checks.push(warn('Line points are not in time order.'));
   }
+  if (spec.chart === 'tiles') {
+    if (data.length > POST_TILES_MAX) checks.push(warn(`Tiles show the first ${POST_TILES_MAX} of ${data.length} rows.`));
+    const noNote = data.filter(d => !String(d.note || '').trim());
+    if (noNote.length) checks.push(warn(`${noNote.length} tile(s) have no as-of date or source note: ${noNote.map(d => d.label).join(', ')}.`));
+    else checks.push(pass(`Every tile carries its own as-of date and source.`));
+    const badShare = data.filter(d => d.share != null && !(+d.share >= 0 && +d.share <= 1));
+    if (badShare.length) checks.push(fail(`Meter share must be between 0 and 1: ${badShare.map(d => d.label).join(', ')}.`));
+  }
   if (spec.chart === 'kpi' && data.length > 1) checks.push(warn(`One big number shows only the first row (${data[0].label}); ${data.length - 1} more rows are hidden.`));
 
   // value labels survive rounding
   const rough = data.filter(d => {
-    const shown = numbersIn(formatPostValue(d.value, spec.unit))[0];
+    const shown = numbersIn(formatPostValue(d.value, d.unit ?? spec.unit))[0];
     return shown && !closeEnough(shown, +d.value);
   });
   if (rough.length) checks.push(warn(`Rounding changes ${rough.length} value label(s) beyond normal rounding.`));
@@ -164,7 +172,7 @@ export function checkRendered(svg, spec) {
 
   // value labels read back from the SVG
   const labels = [...svg.querySelectorAll('[data-vlabel]')];
-  const wrongText = labels.filter(el => el.textContent !== formatPostValue(+el.dataset.value, spec.unit));
+  const wrongText = labels.filter(el => el.textContent !== formatPostValue(+el.dataset.value, el.dataset.unit ?? spec.unit, { axis: el.dataset.axis === '1' }));
   const dataVals = new Map((spec.data || []).map(d => [String(d.label), +d.value]));
   const wrongValue = labels.filter(el => dataVals.has(el.dataset.vlabel) && dataVals.get(el.dataset.vlabel) !== +el.dataset.value);
   if (wrongText.length || wrongValue.length) checks.push(fail(`${wrongText.length + wrongValue.length} drawn value label(s) differ from the data.`));
@@ -180,6 +188,14 @@ export function checkRendered(svg, spec) {
     else checks.push(pass(`${bars.length} bars start at zero and are drawn to scale.`));
     const expectRows = Math.min((spec.data || []).filter(d => d.value != null).length, POST_BAR_MAX_ROWS);
     if (bars.length !== expectRows) checks.push(fail(`Drew ${bars.length} bars for ${expectRows} rows.`));
+  }
+
+  // tile meters: fill width must equal share × track width
+  const meters = [...svg.querySelectorAll('[data-share]')].map(el => ({ label: el.dataset.share, v: +el.dataset.value, w: +el.getAttribute('width'), track: +el.previousElementSibling?.getAttribute('width') }));
+  if (meters.length) {
+    const off = meters.filter(m => !(m.track > 0) || Math.abs(m.w - Math.min(1, Math.max(0, m.v)) * m.track) > 0.75);
+    if (off.length) checks.push(fail(`Meter length is off for: ${off.map(m => m.label).join(', ')}.`));
+    else checks.push(pass(`${meters.length} meter(s) drawn to scale.`));
   }
 
   // line: every point's height must sit on one linear scale

@@ -55,10 +55,13 @@ export function rowsToData(result, label, value, limit = 12) {
   const vi = result.columns.indexOf(value);
   const cc = codeColumn(result);
   const ci = cc ? result.columns.indexOf(cc) : -1;
+  // optional per-row extras used by tiles: unit, note (as-of date and source), share (0-1 meter)
+  const extra = ['unit', 'note', 'share'].map(k => [k, result.columns.indexOf(k)]).filter(([k, i]) => i >= 0 && result.columns[i] !== label && result.columns[i] !== value);
   return result.rows.slice(0, limit).map(r => ({
     label: r[li] == null ? '' : String(r[li]),
     value: r[vi] == null ? null : +r[vi],
     ...(ci >= 0 && r[ci] ? { code: String(r[ci]) } : {}),
+    ...Object.fromEntries(extra.filter(([, i]) => r[i] != null && r[i] !== '').map(([k, i]) => [k, k === 'share' ? +r[i] : String(r[i])])),
   })).filter(d => d.value != null && !Number.isNaN(d.value));
 }
 
@@ -66,6 +69,7 @@ export function rowsToData(result, label, value, limit = 12) {
 export function draftAnswer(data, chart, unit) {
   if (!data.length) return '';
   const f = (v) => formatPostValue(v, unit);
+  if (chart === 'tiles') return '';
   if (chart === 'kpi') return `${data[0].label ? `${data[0].label}: ` : ''}${f(data[0].value)}.`;
   if (chart === 'line') {
     const a = data[0], b = data[data.length - 1];

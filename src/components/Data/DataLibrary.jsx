@@ -96,7 +96,14 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
 
   const unit = hint?.unit || '';
   const baseSpec = useMemo(() => {
-    const s = buildPostSpec({ question, result, shape: { label, value, chart }, unit, kicker, caveat: hint?.caveat });
+    const s0 = buildPostSpec({ question, result, shape: { label, value, chart }, unit, kicker: kicker || hint?.kicker, caveat: hint?.caveat });
+    // starter extras: size, a highlighted row (by position), a fixed source line for tables outside the catalog
+    const s = {
+      ...s0,
+      ...(hint?.format ? { format: hint.format } : {}),
+      ...(hint?.highlightRows ? { highlight: hint.highlightRows.map(i => s0.data[i]?.label).filter(Boolean) } : {}),
+      ...(hint?.source && !s0.source ? { source: hint.source } : {}),
+    };
     return result.internal ? { ...s, internal: true, kicker: s.kicker || 'Internal', credit: 'Ateneo BUILD · Internal, Ateneo only' } : s;
   }, [question, result, label, value, chart, unit, kicker, hint]);
   const [spec, setSpec] = useState(baseSpec);
@@ -168,6 +175,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
                 <option value="bar">Ranked bars</option>
                 <option value="line">Line over time</option>
                 <option value="kpi">One big number</option>
+                <option value="tiles">Headline numbers (tiles)</option>
                 {codeColumn(result) && <option value="map">Map of the Philippines</option>}
               </select>
             </label>
