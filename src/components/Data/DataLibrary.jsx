@@ -61,14 +61,18 @@ function ResultTable({ result }) {
   );
 }
 
-function Sources({ sources = [], site }) {
+function Sources({ sources = [], site, cite }) {
+  if (!sources.length && cite?.works?.length) {
+    // tables outside the catalog (computed tables, newer loads): list the inputs the citation names
+    sources = cite.works.map((w, i) => ({ id: `w${i}`, title: w.work, publisher: w.publisher, licence: w.id || '', url: w.url }));
+  }
   if (!sources.length) return <div className="dl-muted">No dataset matched this query. Add the credit line by hand.</div>;
   return (
     <ul className="dl-sources">
       {sources.map(s => (
         <li key={s.id}>
           <div className="dl-source-title">{s.title}</div>
-          <div className="dl-source-meta">{s.publisher}{s.intermediary ? ` · via ${s.intermediary}` : ''} · {s.licence}</div>
+          <div className="dl-source-meta">{s.publisher}{s.intermediary ? ` · via ${s.intermediary}` : ''}{s.licence ? ` · ${s.licence}` : ''}</div>
           <div className="dl-source-links">
             {s.url && <a href={s.url} target="_blank" rel="noreferrer">Original source <ExternalLink size={11} /></a>}
             {s.page && <a href={s.page} target="_blank" rel="noreferrer">Catalog page <ExternalLink size={11} /></a>}
@@ -164,7 +168,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
       <HowToCite cite={result.cite} compact />
 
       <div className="dl-tabs">
-        {[['post', 'Post preview'], ['table', 'Table'], ['sql', 'SQL'], ['sources', `Sources (${result.sources?.length || 0})`]].map(([k, l]) => (
+        {[['post', 'Post preview'], ['table', 'Table'], ['sql', 'SQL'], ['sources', `Sources (${result.sources?.length || result.cite?.works?.length || 0})`]].map(([k, l]) => (
           <button key={k} className={`dl-tab${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -200,7 +204,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
           <button className="dl-btn" onClick={() => onOpenSql(result.sql)}>Edit in SQL view</button>
         </div>
       )}
-      {tab === 'sources' && <><HowToCite cite={result.cite} /><Sources sources={result.sources} site={result.site} /></>}
+      {tab === 'sources' && <><HowToCite cite={result.cite} /><Sources sources={result.sources} site={result.site} cite={result.cite} /></>}
     </section>
   );
 }

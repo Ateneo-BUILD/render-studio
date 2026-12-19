@@ -197,6 +197,7 @@ export function citationFor(sql, catalog = { datasets: [], variables: [] }, when
       ? 'PH Data Commons computed these figures. Cite PH Data Commons and the sources it built them from.'
       : 'PH Data Commons passes these figures through unchanged. Cite the original publisher; adding "accessed via PH Data Commons" is good practice.',
     text: text.replace(/\.\./g, '.').trim(), short, tables: used, date,
+    works: works.map(w => ({ ...w })),
     paper: computed ? { ...PDC_PAPER } : null,
   };
 }
