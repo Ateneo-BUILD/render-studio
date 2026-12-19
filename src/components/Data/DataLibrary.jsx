@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search, Play, FileText, Database, Wind, FolderOpen, Copy, Check, ExternalLink, Loader2, Plus, CornerDownLeft, Lock } from '../../icons.jsx';
 import useStore from '../../store/index.js';
 import { PDC_STARTERS } from '../../utils/pdcStarters.js';
+import HowToCite from './HowToCite.jsx';
 import { pdcAsk, pdcQuery, pdcCatalog, codeColumn, guessShape, buildPostSpec, buildDatasource, slugify, rowsToData, withCoverage, pdcPrivateCatalog, pdcPrivateQuery } from '../../utils/pdc.js';
 import PostCard, { formatPostValue } from '../Preview/PostCard.jsx';
 import PostChecks from '../Preview/PostChecks.jsx';
@@ -160,6 +161,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
         </div>
       </header>
       {msg && <div className="dl-note">{msg}</div>}
+      <HowToCite cite={result.cite} compact />
 
       <div className="dl-tabs">
         {[['post', 'Post preview'], ['table', 'Table'], ['sql', 'SQL'], ['sources', `Sources (${result.sources?.length || 0})`]].map(([k, l]) => (
@@ -198,7 +200,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
           <button className="dl-btn" onClick={() => onOpenSql(result.sql)}>Edit in SQL view</button>
         </div>
       )}
-      {tab === 'sources' && <Sources sources={result.sources} site={result.site} />}
+      {tab === 'sources' && <><HowToCite cite={result.cite} /><Sources sources={result.sources} site={result.site} /></>}
     </section>
   );
 }

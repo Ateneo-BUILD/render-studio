@@ -640,7 +640,7 @@ export default function PostCard({ spec }) {
   const credit = spec.credit || t.credit || 'Ateneo BUILD · Ateneo de Manila University';
 
   return (
-    <svg className="rs-post" viewBox={`0 0 ${W} ${H}`} width="100%" data-export-width={W} data-export-height={H}
+    <svg className="rs-post" viewBox={`0 0 ${W} ${H}`} width="100%" data-export-width={W} data-export-height={H} data-cite={spec.cite?.text || undefined}
       xmlns="http://www.w3.org/2000/svg" style={{ display: 'block', maxWidth: '100%', height: 'auto' }}>
       <rect width={W} height={H} fill={t.bg} />
       <rect x={0} y={0} width={W} height={10} fill={t.accent} />

@@ -53,6 +53,7 @@ export function registerStoryRoutes(app) {
       });
       if (srt) zip.append(String(srt), { name: `${base}.srt` });
       if (ledger) zip.append(String(ledger), { name: `${base}-claim-ledger.md` });
+      if (req.body.citation) zip.append(String(req.body.citation), { name: 'HOW-TO-CITE.txt' });
       await zip.finalize();
     } catch (e) {
       if (!res.headersSent) res.status(400).json({ error: e.message });

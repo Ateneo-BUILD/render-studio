@@ -102,7 +102,8 @@ export function buildPostSpec({ question, result, shape, unit = '', kicker = '',
     data,
     highlight: [],
     keepOrder: shape.chart !== 'bar' || undefined,
-    source: creditLine(result.sources),
+    source: result.cite?.short || creditLine(result.sources),
+    ...(result.cite ? { cite: result.cite } : {}),
     note: caveat || '',
     sql: result.sql,
     columns: { label: shape.label, value: shape.value },
@@ -121,6 +122,7 @@ export function buildDatasource(name, result) {
     columns: result.columns,
     rows: result.rows,
     sources: result.sources || [],
+    ...(result.cite ? { cite: result.cite } : {}),
     updatedAt: new Date().toISOString(),
   };
 }

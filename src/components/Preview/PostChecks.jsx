@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, AlertTriangle, AlertCircle, RefreshCw, Loader2 } from '../../icons.jsx';
 import { checkSpec, checkRendered, recheckAgainstSource, summarize } from '../../utils/postChecks.js';
+import HowToCite from '../Data/HowToCite.jsx';
 
 const ICON = { pass: CheckCircle, warn: AlertTriangle, fail: AlertCircle };
 
@@ -68,6 +69,10 @@ export default function PostChecks({ spec, svgSelector, allowSource = true }) {
       <button className="post-checks-toggle" onClick={() => setOpen(o => !o)}>
         {open ? 'Hide passed checks' : `Show all ${all.length} checks (${n.pass} passed)`}
       </button>
+      {allowSource && spec.cite && <HowToCite cite={spec.cite} />}
+      {allowSource && spec.sql && !spec.cite && (
+        <p className="htc-rule">No citation stored with this post. Make it again from the Data library to get a "How to cite" line.</p>
+      )}
     </div>
   );
 }

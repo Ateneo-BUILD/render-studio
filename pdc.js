@@ -68,11 +68,148 @@ async function getCatalog(token) {
   return data;
 }
 
+/* ─── How to cite ────────────────────────────────────────────────────────────
+ * Joben (19 Dec 2026): students must know what to cite. Two kinds of table:
+ *  - 'source'   PDC passes the publisher's figures through unchanged. Cite the
+ *               publisher and its table, then "accessed via PH Data Commons".
+ *  - 'computed' PDC built the numbers (corrections, rebuilds, merges, classifiers).
+ *               Cite PH Data Commons (SSRN 7842400) and the underlying sources.
+ * One entry per table. `ds` links the table to its pdc.dataset row (Sources tab).
+ * A table missing here falls back to its catalog dataset as a 'source'. */
+const PDC_PAPER = {
+  authors: 'Ilagan, J. B., Uy, G. A. L., and Ilagan, J. R. S.',
+  year: 2026,
+  title: 'PH Data Commons: a query layer over Philippine public data that traces each dataset to its original publisher',
+  venue: 'SSRN Working Paper 7842400',
+  url: 'https://ssrn.com/abstract=7842400',
+};
+const PSA_OPENSTAT = 'https://openstat.psa.gov.ph/';
+const W = (publisher, work, url = '', id = '') => ({ publisher, work, url, id });
+const TABLE_CITE = {
+  flood_project: { kind: 'source', ds: 'dpwh-flood-control', works: [W('Department of Public Works and Highways', 'Flood-control projects list (Sumbong sa Pangulo)', 'https://github.com/rukku/sumbongsapangulo.ph-datasets')] },
+  budget: { kind: 'source', ds: 'dbm-gaa', works: [W('Department of Budget and Management', 'General Appropriations Act', 'https://www.dbm.gov.ph/index.php/budget-documents-archives')] },
+  lgu_finance: { kind: 'source', ds: 'bettergov-coa-lgu', works: [W('Commission on Audit', 'Annual audit reports of local government units', 'https://www.coa.gov.ph/')] },
+  lgu_audit_opinion: { kind: 'source', ds: 'bettergov-coa-lgu', works: [W('Commission on Audit', 'Annual audit reports of local government units', 'https://www.coa.gov.ph/')] },
+  lgu_audit_findings: { kind: 'source', ds: 'bettergov-coa-lgu', works: [W('Commission on Audit', 'Annual audit reports of local government units', 'https://www.coa.gov.ph/')] },
+  source_document: { kind: 'source', ds: 'bettergov-coa-lgu', works: [W('Commission on Audit', 'Annual audit reports of local government units', 'https://www.coa.gov.ph/')] },
+  salary_agency_year: { kind: 'computed', ds: 'bettergov-salaries', works: [W('Commission on Audit', 'Report on Salaries and Allowances (ROSA), via BetterGov.PH', 'https://github.com/bettergovph/salaries')] },
+  salary_sector_year: { kind: 'computed', ds: 'bettergov-salaries', works: [W('Commission on Audit', 'Report on Salaries and Allowances (ROSA), via BetterGov.PH', 'https://github.com/bettergovph/salaries')] },
+  bill: { kind: 'source', ds: 'bettergov-congress', works: [W('Senate and House of Representatives', 'Bills filed in Congress, via BetterGov.PH open-congress-data', 'https://github.com/bettergovph/open-congress-data')] },
+  v_bill_source: { kind: 'source', ds: 'bettergov-congress', works: [W('Senate and House of Representatives', 'Bills filed in Congress, via BetterGov.PH open-congress-data', 'https://github.com/bettergovph/open-congress-data')] },
+  organisation: { kind: 'source', ds: 'startuppulse', works: [W('Ateneo BUILD', 'StartupPulse organisation database', 'https://github.com/jilagan/startuppulse')] },
+  org_psic: { kind: 'computed', ds: 'startuppulse', works: [W('Ateneo BUILD', 'StartupPulse organisation database', 'https://github.com/jilagan/startuppulse'), W('Philippine Statistics Authority', 'Philippine Standard Industrial Classification 2009', 'https://psa.gov.ph/classification/psic')] },
+  psic: { kind: 'source', works: [W('Philippine Statistics Authority', 'Philippine Standard Industrial Classification 2009', 'https://psa.gov.ph/classification/psic')] },
+  school: { kind: 'computed', ds: 'ncr-schools', works: [W('Department of Education', 'School lists, NCR (merged by Ateneo BUILD)')] },
+  air_quality_daily: { kind: 'source', ds: 'cams', works: [W('Copernicus Atmosphere Monitoring Service (ECMWF)', 'CAMS global air quality forecasts, via the Open-Meteo air-quality API', 'https://open-meteo.com/en/docs/air-quality-api')] },
+  air_sensor_reading: { kind: 'source', ds: 'bmm-clarity', works: [W('Breathe Metro Manila', 'Clarity air sensor network readings')] },
+  place: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', '2020 Census of Population and Philippine Standard Geographic Code', 'https://psa.gov.ph/')] },
+  v_city: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', '2020 Census of Population and Philippine Standard Geographic Code', 'https://psa.gov.ph/')] },
+  v_province: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', '2020 Census of Population and Philippine Standard Geographic Code', 'https://psa.gov.ph/')] },
+  place_alias: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', 'Philippine Standard Geographic Code', 'https://psa.gov.ph/classification/psgc')] },
+  census2020_occupation_lgu: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (gainful workers by major occupation group), with two misaligned blocks corrected by PH Data Commons', 'https://psa.gov.ph/', 'CPH 2020 Report 2B Table 3')] },
+  census2020_occupation_province: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3, corrected and rolled up to provinces by PH Data Commons', 'https://psa.gov.ph/', 'CPH 2020 Report 2B Table 3')] },
+  lfs_occupation: { kind: 'source', ds: 'psa-lfs', works: [W('Philippine Statistics Authority', 'Labor Force Survey, employed persons by major occupation group', PSA_OPENSTAT, 'OpenSTAT 0121B3FEMP4, 2016 on; 0111B3FEMP3, 2005-2016')] },
+  lfs_employment: { kind: 'source', ds: 'psa-lfs', works: [W('Philippine Statistics Authority', 'Labor Force Survey, employed persons by major industry group', PSA_OPENSTAT)] },
+  lfs_daily_pay: { kind: 'source', ds: 'psa-lfs', works: [W('Philippine Statistics Authority', 'Labor Force Survey, average daily basic pay by major industry group', PSA_OPENSTAT)] },
+  ilo_sector_occupation: { kind: 'source', works: [W('International Labour Organization', 'ILOSTAT, employment by sex, occupation and economic activity, Philippines (harmonised from PSA LFS)', 'https://ilostat.ilo.org/', 'EMP_TEMP_SEX_OCU_EC2_NB_A')] },
+  ilo_ai_exposure: { kind: 'source', works: [W('International Labour Organization', 'Generative AI occupational exposure index by ISCO-08 occupation (Working Papers 96 and 140)', 'https://www.ilo.org/')] },
+  ai_exposure_isco2: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Monetary Fund', 'Working Paper 25/43, AI exposure in the Philippines'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140) and ILOSTAT EMP_TEMP_SEX_OC2_NB_A (PSA LFS)')] },
+  ai_exposure_ph_year: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Monetary Fund', 'Working Paper 25/43, AI exposure in the Philippines'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140) and ILOSTAT EMP_TEMP_SEX_OC2_NB_A (PSA LFS)')] },
+  ai_exposure_occupation_year: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Monetary Fund', 'Working Paper 25/43, AI exposure in the Philippines'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140) and ILOSTAT EMP_TEMP_SEX_OC2_NB_A (PSA LFS)')] },
+  ai_exposure_sector: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Labour Organization', 'Generative AI exposure index and ILOSTAT EMP_TEMP_SEX_OCU_EC2_NB_A (PSA LFS)')] },
+  ai_exposure_place_2020: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (corrected by PH Data Commons)'), W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140)')] },
+  job_pay: { kind: 'source', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority, International Labour Organization and published salary guides', 'Monthly pay figures as published; each row names its source')] },
+  job_pay_source: { kind: 'source', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority, International Labour Organization and published salary guides', 'Monthly pay figures as published; each row names its source')] },
+  aspbi_industry: { kind: 'source', ds: 'psa-aspbi', works: [W('Philippine Statistics Authority', 'Annual Survey of Philippine Business and Industry (ASPBI), summary statistics', PSA_OPENSTAT)] },
+  building_permit: { kind: 'source', ds: 'psa-building-permits', works: [W('Philippine Statistics Authority', 'Construction statistics from approved building permits', PSA_OPENSTAT)] },
+  popcen2024_town: { kind: 'source', ds: 'psa-popcen-2024', works: [W('Philippine Statistics Authority', '2024 Census of Population (POPCEN)', PSA_OPENSTAT)] },
+  popcen2024_barangay: { kind: 'source', ds: 'psa-popcen-2024', works: [W('Philippine Statistics Authority', '2024 Census of Population (POPCEN)', PSA_OPENSTAT)] },
+  lgu_sre: { kind: 'source', ds: 'blgf-sre', works: [W('Bureau of Local Government Finance', 'Statement of Receipts and Expenditures of LGUs', 'https://blgf.gov.ph/lgu-timeseries-data/')] },
+  bank_geo: { kind: 'source', ds: 'bsp-bank-geo', works: [W('Bangko Sentral ng Pilipinas', 'Deposit liabilities and loans of banks by geographical distribution', 'https://www.bsp.gov.ph/')] },
+  cmci_score: { kind: 'source', ds: 'dti-cmci', works: [W('Department of Trade and Industry, Competitiveness Bureau', 'Cities and Municipalities Competitiveness Index', 'https://cmci.dti.gov.ph/')] },
+  nightlights_lgu: { kind: 'source', ds: 'viirs-nightlights', works: [W('Zenodo record 17057876', 'VIIRS annual night lights per Philippine LGU', 'https://zenodo.org/records/17057876')] },
+  macro_annual: { kind: 'source', ds: 'macro-by-president', perRow: 'macro_source', works: [W('PSA, BSP, DBM, Bureau of the Treasury and World Bank', 'Annual macroeconomic indicators; each series names its source')] },
+  macro_source: { kind: 'source', ds: 'macro-by-president', perRow: 'macro_source', works: [W('PSA, BSP, DBM, Bureau of the Treasury and World Bank', 'Annual macroeconomic indicators; each series names its source')] },
+  president_term: { kind: 'computed', ds: 'macro-by-president', works: [W('Official Gazette of the Philippines', 'Terms of office of Presidents', 'https://www.officialgazette.gov.ph/')] },
+  office_demand: { kind: 'source', ds: 'office-demand', perRow: 'office_source', works: [W('Colliers, Santos Knight Frank, JLL, Leechiu, IBPAP, PSA, BSP and PEZA', 'Metro Manila office market figures; each row names its source document')] },
+  office_obs: { kind: 'source', ds: 'office-demand', perRow: 'office_source', works: [W('Colliers, Santos Knight Frank, JLL, Leechiu, IBPAP, PSA, BSP and PEZA', 'Metro Manila office market figures; each row names its source document')] },
+  office_source: { kind: 'source', ds: 'office-demand', perRow: 'office_source', works: [W('Colliers, Santos Knight Frank, JLL, Leechiu, IBPAP, PSA, BSP and PEZA', 'Metro Manila office market figures; each row names its source document')] },
+  office_geo: { kind: 'computed', ds: 'office-demand', works: [W('Philippine Statistics Authority', 'Philippine Standard Geographic Code (office submarkets mapped by PH Data Commons)')] },
+  v_office_city_permits: { kind: 'computed', ds: 'office-demand', works: [W('Philippine Statistics Authority', 'Construction statistics from approved building permits, summed over office submarket cities', PSA_OPENSTAT)] },
+  pogo_panel: { kind: 'source', ds: 'pogo-panel', perRow: 'pogo_panel', works: [W('DOT, PSA, DOLE BLE, Bureau of Immigration, Colliers, Leechiu and CAMPI-TMA', 'POGO-era panel figures; each row names its source (rows marked DERIVED were computed from stated shares)')] },
+  philsys_stat: { kind: 'source', ds: 'philsys-stat', perRow: 'philsys_stat', works: [W('Philippine Statistics Authority', 'PhilSys headline figures; each row names its source', 'https://philsys.gov.ph/')] },
+  everify_rp: { kind: 'source', ds: 'everify-rp-registry', works: [W('Philippine Statistics Authority', 'eVerify relying party registry (dated snapshot)', 'https://ws.everify.gov.ph/api/relying_party')] },
+  everify_rp_golive: { kind: 'computed', ds: 'everify-rp-golive', works: [W('Technical Resource Lab, Ateneo BUILD', 'PhilSys eVerify Relying Party Adoption (report, 24 Nov 2026), compiled from public announcements')] },
+  everify_rp_change: { kind: 'computed', ds: 'everify-rp-golive', works: [W('Technical Resource Lab, Ateneo BUILD', 'PhilSys eVerify Relying Party Adoption (report, 24 Nov 2026), from weekly registry snapshots')] },
+  join_flag: { kind: 'computed', works: [] }, join_report: { kind: 'computed', works: [] }, join_unmatched: { kind: 'computed', works: [] },
+  dataset: { kind: 'source', works: [] }, variable: { kind: 'source', works: [] },
+};
+
+const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
+const tablesIn = (sql) => [...new Set([...String(sql).toLowerCase().matchAll(/\b(?:from|join)\s+([a-z_][a-z0-9_]*)/g)].map(m => m[1]))];
+
+/** Citation for one query: which tables it reads, what kind of figures they hold, and the text to copy. */
+export function citationFor(sql, catalog = { datasets: [], variables: [] }, when = Date.now()) {
+  const date = fmtDate(when);
+  const s = String(sql).toLowerCase();
+  const tables = tablesIn(s).filter(t => TABLE_CITE[t] || catalog.datasets.length);
+  const works = []; const perRow = new Set(); let computed = false; const used = [];
+  const addWork = (w) => { if (w && !works.some(x => x.publisher === w.publisher && x.work === w.work)) works.push(w); };
+  for (const t of tables) {
+    const e = TABLE_CITE[t];
+    if (t === 'observation' || t === 'v_obs') {
+      for (const v of catalog.variables || []) if (s.includes(`'${v.id}'`)) {
+        const d = (catalog.datasets || []).find(x => x.id === v.dataset);
+        if (d) addWork(W(d.publisher, d.title, d.source_url || ''));
+      }
+      used.push(t); continue;
+    }
+    if (!e) continue;
+    used.push(t);
+    if (e.kind === 'computed') computed = true;
+    if (e.perRow) perRow.add(e.perRow);
+    for (const w of e.works) addWork(w);
+  }
+  // budget: the WHERE clause may pick the BetterGov copy (NEP) over the DBM spreadsheets
+  if (used.includes('budget') && /'nep'/.test(s)) {
+    const i = works.findIndex(w => w.work === 'General Appropriations Act');
+    if (i >= 0) works[i] = W('Department of Budget and Management', 'National Expenditure Program, via BetterGov.PH open-budget-data', 'https://github.com/bettergovph/open-budget-data');
+  }
+  if (!used.length) return null;
+  const one = (w) => `${w.publisher}. ${w.work}${w.id ? ` (${w.id})` : ''}.${w.url ? ` ${w.url}` : ''}`;
+  const paper = `${PDC_PAPER.authors} (${PDC_PAPER.year}). ${PDC_PAPER.title}. ${PDC_PAPER.venue}. ${PDC_PAPER.url}`;
+  const rowNote = perRow.size ? ` Each value's own source is listed in ${[...perRow].map(t => `pdc.${t}`).join(' and ')}; cite that document for a single figure.` : '';
+  const pubs = [...new Set(works.map(w => w.publisher))];
+  let text, short;
+  if (computed) {
+    text = `${paper}. Table${used.length > 1 ? 's' : ''} ${used.map(t => `pdc.${t}`).join(', ')}, queried ${date}.` +
+      (works.length ? ` Built from: ${works.map(one).join(' ')}` : '') + rowNote;
+    short = `PH Data Commons (SSRN 7842400)${pubs.length ? `, built from data by ${listJoin(pubs.length > 3 ? [...pubs.slice(0, 3), 'others'] : pubs)}` : ''}`;
+  } else {
+    text = works.map(one).join(' ') + ` Accessed via PH Data Commons, Ateneo BUILD, ${date}.` + rowNote;
+    short = works.length === 1
+      ? `${works[0].publisher}, ${works[0].work}${works[0].id ? ` (${works[0].id})` : ''}, accessed via PH Data Commons`
+      : `${listJoin(pubs.length > 3 ? [...pubs.slice(0, 3), 'others'] : pubs)}, accessed via PH Data Commons`;
+  }
+  return {
+    kind: computed ? 'computed' : 'source',
+    rule: computed
+      ? 'PH Data Commons computed these figures. Cite PH Data Commons and the sources it built them from.'
+      : 'PH Data Commons passes these figures through unchanged. Cite the original publisher; adding "accessed via PH Data Commons" is good practice.',
+    text: text.replace(/\.\./g, '.').trim(), short, tables: used, date,
+    paper: computed ? { ...PDC_PAPER } : null,
+  };
+}
+function listJoin(a) { return a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`; }
+
 /** Datasets an SQL statement reads, with credit lines, for the post footer. */
 function sourcesFor(sql, catalog) {
   const s = sql.toLowerCase();
   const ids = new Set();
-  for (const m of s.matchAll(/\b(?:from|join)\s+([a-z_]+)/g)) for (const d of TABLE_DATASETS[m[1]] || []) ids.add(d);
+  for (const m of s.matchAll(/\b(?:from|join)\s+([a-z_][a-z0-9_]*)/g)) {
+    for (const d of TABLE_DATASETS[m[1]] || []) ids.add(d);
+    if (!TABLE_DATASETS[m[1]] && TABLE_CITE[m[1]]?.ds) ids.add(TABLE_CITE[m[1]].ds);
+  }
   if (/\b(observation|v_obs)\b/.test(s)) {
     for (const v of catalog.variables) if (s.includes(`'${v.id}'`)) ids.add(v.dataset);
   }
@@ -180,7 +317,8 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
     try {
       if (!/@ateneo\.edu$/i.test(req.session?.user?.email || '')) return res.status(403).json({ error: 'Ateneo accounts only.' });
       const out = await privateCall(await accessToken(req), 'POST', { sql });
-      res.json({ ...out, sql, tier: 'private', internal: true, sources: [{ id: 'ateneo-internal', title: 'Ateneo internal data (aggregates only)', credit: 'Ateneo internal data, aggregates only' }] });
+      res.json({ ...out, sql, tier: 'private', internal: true, sources: [{ id: 'ateneo-internal', title: 'Ateneo internal data (aggregates only)', credit: 'Ateneo internal data, aggregates only' }],
+        cite: { kind: 'internal', rule: 'Ateneo internal data. Do not cite or publish outside Ateneo, and not for research without AdMUREC clearance.', text: `Ateneo de Manila University, internal aggregate data via Ateneo BUILD (PH Data Commons private tier), queried ${fmtDate(Date.now())}. Internal use only.`, short: 'Ateneo internal data, aggregates only', tables: [] } });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 
@@ -194,7 +332,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
     try {
       const token = await userToken(req);
       const [out, catalog] = await Promise.all([pdcSql(sql, token), getCatalog(token).catch(() => ({ variables: [], datasets: [] }))]);
-      res.json({ ...out, sql, sources: sourcesFor(sql, catalog), site: PDC_SITE_URL });
+      res.json({ ...out, sql, sources: sourcesFor(sql, catalog), cite: citationFor(sql, catalog), site: PDC_SITE_URL });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 
@@ -213,7 +351,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
         if (!plan.sql) throw e;
         out = await pdcSql(plan.sql, token);
       }
-      res.json({ ...out, question, sql: plan.sql, plan, sources: sourcesFor(plan.sql, catalog), site: PDC_SITE_URL });
+      res.json({ ...out, question, sql: plan.sql, plan, sources: sourcesFor(plan.sql, catalog), cite: citationFor(plan.sql, catalog), site: PDC_SITE_URL });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 }

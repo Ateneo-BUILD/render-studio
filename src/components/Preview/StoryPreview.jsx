@@ -156,7 +156,7 @@ export default function StoryPreview({ content }) {
     try {
       const frames = [];
       for (let j = 0; j < scenes.length; j++) frames.push({ name: scenes[j].kind === 'post' ? scenes[j].post?.title || 'data' : scenes[j].title || scenes[j].kind, image: await sceneImage(stageSvg(j), W, H) });
-      downloadBlob(await postJson('/api/story/carousel', { name, frames, srt: toSrt(story), ledger: ledgerMarkdown(story) }), `${name}-carousel.zip`);
+      downloadBlob(await postJson('/api/story/carousel', { name, frames, srt: toSrt(story), ledger: ledgerMarkdown(story), citation: citationText(story) }), `${name}-carousel.zip`);
       setMsg(`Carousel saved: ${frames.length} images, captions and the claim ledger.`);
     } catch (e) { setMsg(`Carousel failed: ${e.message}`); }
     finally { setBusy(''); }
@@ -386,4 +386,16 @@ export default function StoryPreview({ content }) {
       </div>
     </div>
   );
+}
+
+/** How to cite every PH Data Commons post in a story, one block per distinct citation. */
+function citationText(story) {
+  const seen = new Set(); const out = [];
+  for (const sc of story?.scenes || []) {
+    const c = sc?.post?.cite;
+    if (!c?.text || seen.has(c.text)) continue;
+    seen.add(c.text);
+    out.push(`${sc.post.title || sc.id}\n${c.rule || ''}\n${c.text}`);
+  }
+  return out.length ? `How to cite\n\n${out.join('\n\n')}\n` : '';
 }

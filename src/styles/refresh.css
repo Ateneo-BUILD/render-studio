@@ -514,3 +514,15 @@ body { font-feature-settings: 'tnum' 0, 'kern' 1; -webkit-font-smoothing: antial
 .login-local .cve-input { padding: 10px 12px; font-size: 14px; }
 .login-local button { padding: 10px 12px; font-size: 14px; }
 .login-note a { color: var(--signal); }
+
+/* How to cite (Data library, post checks, exports) */
+.htc { border: 1px solid var(--color-border); border-radius: var(--r-md); background: var(--color-surface); padding: 10px 12px; margin: 10px 0; }
+.htc-head { display: flex; align-items: center; gap: 8px; }
+.htc-title { font-weight: 600; font-size: 13px; }
+.htc-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-dim); }
+.htc-computed { border-color: var(--color-signal, #4c9be8); color: var(--color-signal, #4c9be8); }
+.htc-internal { border-color: #c0392b; color: #c0392b; }
+.htc-copy { margin-left: auto; padding: 3px 9px; font-size: 12px; }
+.htc-rule { margin: 6px 0 4px; font-size: 12.5px; color: var(--color-dim); }
+.htc-text { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; user-select: text; word-break: break-word; }
+.htc-compact .htc-text { font-size: 12px; }

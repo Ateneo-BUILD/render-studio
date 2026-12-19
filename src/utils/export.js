@@ -67,6 +67,12 @@ export async function preparePostSvg(svgEl) {
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = await embeddedPostFontCss(svgEl).catch(() => '');
   clone.insertBefore(style, clone.firstChild);
+  // How to cite travels with the exported file (SVG <desc>, readable by screen readers and file viewers)
+  if (svgEl.dataset.cite) {
+    const desc = document.createElementNS('http://www.w3.org/2000/svg', 'desc');
+    desc.textContent = `How to cite: ${svgEl.dataset.cite}`;
+    clone.insertBefore(desc, clone.firstChild);
+  }
   return { clone, W, H };
 }
 
