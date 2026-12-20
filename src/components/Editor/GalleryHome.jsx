@@ -81,6 +81,33 @@ export default function GalleryHome() {
         <span className="gallery-data-cta-sub">Budget, flood control, audits, elections, connectivity, air quality and more, with SQL and source credits attached.</span>
       </button>
 
+      <button className="gallery-data-cta" disabled={creating === 'video-board'} onClick={async () => {
+        setCreating('video-board'); setErrorMsg('');
+        try {
+          let projectId = activeProjectId || projects[0]?.id;
+          if (!projectId) {
+            await createProject('My Projects');
+            projectId = useStore.getState().activeProjectId || useStore.getState().projects[0]?.id;
+          } else if (!activeProjectId) {
+            await openProject(projectId, false);
+          }
+          if (!projectId) throw new Error('Could not find or create a project.');
+          const day = new Date().toISOString().slice(0, 10);
+          const taken = new Set(useStore.getState().projectFiles.map(f => f.name));
+          let filename = `video-${day}.vidboard`;
+          for (let n = 2; taken.has(filename); n++) filename = `video-${day}-${n}.vidboard`;
+          await createFile(projectId, filename);
+        } catch (e) {
+          setErrorMsg(e.message || 'Failed to create the video board.');
+        } finally {
+          setCreating(null);
+        }
+      }}>
+        <span className="gallery-data-cta-kicker">AI video</span>
+        <span className="gallery-data-cta-title">Start a video board: shots, Nano Banana keyframes, Replicate clips, one stitched MP4</span>
+        <span className="gallery-data-cta-sub">Plan shots from a brief, track each shot from keyframe to approved clip, then stitch the cut. Everything saves into the project.</span>
+      </button>
+
       {errorMsg && <div className="gallery-error">{errorMsg}</div>}
 
       {/* Animated Maps section */}

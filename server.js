@@ -31,6 +31,7 @@ import rateLimit from 'express-rate-limit';
 import { google } from 'googleapis';
 import * as driveStore from './driveStorage.js';
 import * as localStore from './localStorage.js';
+import { mountVideoBoard } from './videoboard.js';
 
 // Self-host mode: RS_MODE=local keeps projects on this server's disk and signs people in
 // with a name (and RS_LOCAL_PASSWORD, if set). No Google account is needed.
@@ -1725,6 +1726,9 @@ app.post('/api/projects/:id/notebook/image-cells/generate', async (req, res) => 
     res.status(500).json({ error: err.message || 'Could not save generated image.' });
   }
 });
+
+// ─── Video board (keyframes → Replicate clips → stitched MP4) ────────────
+mountVideoBoard(app, { drive, getDrive, rateLimit });
 
 // ─── Migration: upload local projects to Drive ────────────────────────────
 

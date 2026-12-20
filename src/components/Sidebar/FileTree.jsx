@@ -29,6 +29,8 @@ const FILE_TYPE_ICONS = {
   mapvideo:   () => <Globe size={13} className="file-icon mapvideo" />,
   lottie:     () => <Play size={13} className="file-icon reveal" />,
   theatre:    () => <Clapperboard size={13} className="file-icon manim" />,
+  vidboard:   () => <Film size={13} className="file-icon manim" />,
+  mp4:        () => <Film size={13} className="file-icon image" />,
   infographic: () => <Layers   size={13} className="file-icon notebook" />,
   datasource:  () => <Database size={13} className="file-icon chart" />,
   png:        () => <ImageIcon size={13} className="file-icon image" />,
@@ -44,6 +46,7 @@ function fileIcon(type) {
 
 const FILE_TYPES = [
   { ext: 'story',      label: 'Story (explainer)' },
+  { ext: 'vidboard',   label: 'Video Board (AI clips)' },
   { ext: 'infographic', label: 'Infographic' },
   { ext: 'rslides',    label: 'Slides' },
   { ext: 'chart',      label: 'Chart' },
