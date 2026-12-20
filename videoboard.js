@@ -6,7 +6,8 @@
  * Everything a board makes is saved into the project (Drive or local folder),
  * so Replicate's one-hour output links never matter.
  *
- * Settings: GEMINI_API_KEY (keyframes, shot planning), REPLICATE_API_TOKEN (clips).
+ * Settings: GEMINI_API_KEY (keyframes, shot planning, Veo clips through the
+ * Gemini API), REPLICATE_API_TOKEN (optional: Veo, Kling and Wan on Replicate).
  */
 
 import fsp from 'fs/promises';
@@ -27,10 +28,20 @@ export const KEYFRAME_MODELS = [
 ];
 
 /**
+ * Veo through the Gemini API. Uses GEMINI_API_KEY, so clips work without a
+ * Replicate token. Veo here always makes sound and takes 4, 6 or 8 seconds.
+ */
+const GEMINI_VIDEO_MODELS = [
+  { id: 'gemini/veo-3.1-fast', model: 'veo-3.1-fast-generate-preview', name: 'Veo 3.1 Fast (Gemini)' },
+  { id: 'gemini/veo-3.1', model: 'veo-3.1-generate-preview', name: 'Veo 3.1 (Gemini)' },
+  { id: 'gemini/veo-3.1-lite', model: 'veo-3.1-lite-generate-preview', name: 'Veo 3.1 Lite (Gemini)' },
+].map((m) => ({ ...m, provider: 'gemini', durations: [4, 6, 8], audio: true, aspects: ['16:9', '9:16'] }));
+
+/**
  * Image-to-video models on Replicate. `build` maps the board's shot settings to
  * each model's own input names.
  */
-export const VIDEO_MODELS = [
+const REPLICATE_VIDEO_MODELS = [
   {
     id: 'google/veo-3.1-fast', name: 'Veo 3.1 Fast', durations: [4, 6, 8], audio: true,
     aspects: ['16:9', '9:16'],
@@ -62,7 +73,21 @@ export const VIDEO_MODELS = [
       ...(negativePrompt ? { negative_prompt: negativePrompt } : {}),
     }),
   },
-];
+].map((m) => ({ ...m, provider: 'replicate' }));
+
+export const VIDEO_MODELS = [...GEMINI_VIDEO_MODELS, ...REPLICATE_VIDEO_MODELS];
+
+function availableVideoModels() {
+  return VIDEO_MODELS.filter((m) => (m.provider === 'gemini' ? process.env.GEMINI_API_KEY : process.env.REPLICATE_API_TOKEN));
+}
+
+// Gemini operation names ride in the clip id as base64url, prefixed with "g_".
+const GEMINI_OP = /^models\/veo-[\w.-]+\/operations\/[\w-]+$/;
+function geminiJobId(opName) { return `g_${Buffer.from(opName).toString('base64url')}`; }
+function geminiOpName(jobId) {
+  const name = Buffer.from(String(jobId).slice(2), 'base64url').toString();
+  return GEMINI_OP.test(name) ? name : null;
+}
 
 const FRAME_SIZES = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [1080, 1080] };
 
@@ -158,9 +183,9 @@ export function mountVideoBoard(app, { drive, getDrive, rateLimit }) {
   app.get('/api/videoboard/status', (req, res) => {
     res.json({
       keyframes: Boolean(process.env.GEMINI_API_KEY),
-      clips: Boolean(process.env.REPLICATE_API_TOKEN),
+      clips: availableVideoModels().length > 0,
       keyframeModels: KEYFRAME_MODELS,
-      videoModels: VIDEO_MODELS.map(({ build, ...m }) => m),
+      videoModels: availableVideoModels().map(({ build, model, ...m }) => m),
     });
   });
 
@@ -249,19 +274,43 @@ export function mountVideoBoard(app, { drive, getDrive, rateLimit }) {
     }
   });
 
-  // Clip: start an image-to-video prediction on Replicate.
+  // Clip: start an image-to-video job on the Gemini API (Veo) or Replicate.
   app.post('/api/projects/:id/videoboard/clip', paidLimiter, async (req, res) => {
-    if (!process.env.REPLICATE_API_TOKEN) return res.status(400).json({ error: 'REPLICATE_API_TOKEN is not set on the server.' });
     const { keyframe, prompt = '', negativePrompt = '', model, duration, aspectRatio = '16:9', audio = false, resolution = '720p' } = req.body || {};
-    const spec = VIDEO_MODELS.find((m) => m.id === model) || VIDEO_MODELS[0];
+    const models = availableVideoModels();
+    if (!models.length) return res.status(400).json({ error: 'Clips need GEMINI_API_KEY or REPLICATE_API_TOKEN on the server.' });
+    const spec = models.find((m) => m.id === model)
+      || models.find((m) => m.provider === 'gemini' && String(model || '').endsWith(m.id.split('/')[1]))
+      || models[0];
     if (!keyframe) return res.status(400).json({ error: 'Make a keyframe first.' });
     if (!String(prompt).trim()) return res.status(400).json({ error: 'The shot needs a motion prompt.' });
     const dur = spec.durations.includes(Number(duration)) ? Number(duration)
       : spec.durations.reduce((a, b) => (Math.abs(b - Number(duration)) < Math.abs(a - Number(duration)) ? b : a));
     try {
       const buf = await drive.readFileBuffer(getDrive(req), req.params.id, String(keyframe));
-      const image = await replicateImageInput(await frameJpeg(buf, aspectRatio));
-      const input = spec.build({ prompt: String(prompt).trim(), image, duration: dur, aspectRatio, negativePrompt, audio, resolution });
+      const aspect = spec.aspects.includes(aspectRatio) ? aspectRatio : spec.aspects[0];
+      const jpeg = await frameJpeg(buf, aspect);
+
+      if (spec.provider === 'gemini') {
+        // 1080p and 4k only come in 8-second clips on the Gemini API.
+        const hiRes = resolution === '1080p' && dur === 8;
+        const parameters = { aspectRatio: aspect, durationSeconds: String(dur), resolution: hiRes ? '1080p' : '720p', personGeneration: 'allow_adult' };
+        if (String(negativePrompt).trim()) parameters.negativePrompt = String(negativePrompt).trim();
+        const r = await fetch(`${GEMINI_API}/${spec.model}:predictLongRunning`, {
+          method: 'POST',
+          headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            instances: [{ prompt: String(prompt).trim(), image: { inlineData: { mimeType: 'image/jpeg', data: jpeg.toString('base64') } } }],
+            parameters,
+          }),
+        });
+        const op = await r.json().catch(() => ({}));
+        if (!r.ok || !op?.name) throw new Error(op?.error?.message || `Gemini refused the video request (HTTP ${r.status}).`);
+        return res.json({ ok: true, predictionId: geminiJobId(op.name), status: 'processing', model: spec.id, duration: dur });
+      }
+
+      const image = await replicateImageInput(jpeg);
+      const input = spec.build({ prompt: String(prompt).trim(), image, duration: dur, aspectRatio: aspect, negativePrompt, audio, resolution });
       const [owner, name] = spec.id.split('/');
       const r = await fetch(`${REPLICATE_API}/models/${owner}/${name}/predictions`, {
         method: 'POST',
@@ -276,10 +325,58 @@ export function mountVideoBoard(app, { drive, getDrive, rateLimit }) {
     }
   });
 
+  // Save a finished clip into the project once, however many polls ask for it.
+  function saveClip(req, key, shortId, download) {
+    if (!saving.has(key)) {
+      saving.set(key, (async () => {
+        const buf = await download();
+        const base = safeBase(req.query.basename, 'shot');
+        const name = `video-board/${base}-clip-${shortId}.mp4`;
+        await drive.writeFileBuffer(getDrive(req), req.params.id, name, buf, 'video/mp4');
+        savedClips.set(key, name);
+        return name;
+      })().finally(() => saving.delete(key)));
+    }
+    return saving.get(key);
+  }
+
   // Poll a clip; on success, save the video into the project once.
   app.get('/api/projects/:id/videoboard/clip/:pid', async (req, res) => {
+    const raw = String(req.params.pid);
+
+    if (raw.startsWith('g_')) {
+      const opName = geminiOpName(raw);
+      if (!opName) return res.status(400).json({ error: 'Unknown clip id.' });
+      if (!process.env.GEMINI_API_KEY) return res.status(400).json({ error: 'GEMINI_API_KEY is not set on the server.' });
+      const key = `${req.params.id}:${raw}`;
+      if (savedClips.has(key)) return res.json({ status: 'succeeded', clip: savedClips.get(key) });
+      try {
+        const headers = { 'x-goog-api-key': process.env.GEMINI_API_KEY };
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/${opName}`, { headers });
+        const op = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(op?.error?.message || `Gemini status check failed (HTTP ${r.status}).`);
+        if (!op.done) return res.json({ status: 'processing' });
+        if (op.error) return res.json({ status: 'failed', error: op.error.message || 'Veo could not make this clip.' });
+        const gv = op.response?.generateVideoResponse || {};
+        const uri = gv.generatedSamples?.[0]?.video?.uri || gv.generatedVideos?.[0]?.video?.uri;
+        if (!uri) {
+          const why = (gv.raiMediaFilteredReasons || []).join(' ');
+          return res.json({ status: 'failed', error: why || 'Veo finished without a video. Gemini keeps videos for two days.' });
+        }
+        const shortId = opName.split('/').pop().slice(-8);
+        const clip = await saveClip(req, key, shortId, async () => {
+          const v = await fetch(uri, { headers, redirect: 'follow' });
+          if (!v.ok) throw new Error(`Could not download the clip (HTTP ${v.status}).`);
+          return Buffer.from(await v.arrayBuffer());
+        });
+        return res.json({ status: 'succeeded', clip });
+      } catch (e) {
+        return res.status(502).json({ error: e.message || 'Status check failed.' });
+      }
+    }
+
     if (!process.env.REPLICATE_API_TOKEN) return res.status(400).json({ error: 'REPLICATE_API_TOKEN is not set on the server.' });
-    const pid = String(req.params.pid).replace(/[^a-z0-9]/gi, '');
+    const pid = raw.replace(/[^a-z0-9]/gi, '');
     const key = `${req.params.id}:${pid}`;
     if (savedClips.has(key)) return res.json({ status: 'succeeded', clip: savedClips.get(key) });
     try {
@@ -291,20 +388,11 @@ export function mountVideoBoard(app, { drive, getDrive, rateLimit }) {
       }
       const url = outputUrl(p.output);
       if (!url) return res.json({ status: 'failed', error: 'Replicate finished without a video (outputs expire after an hour).' });
-
-      if (!saving.has(key)) {
-        saving.set(key, (async () => {
-          const v = await fetch(url, { headers: replicateHeaders() });
-          if (!v.ok) throw new Error(`Could not download the clip (HTTP ${v.status}).`);
-          const buf = Buffer.from(await v.arrayBuffer());
-          const base = safeBase(req.query.basename, 'shot');
-          const name = `video-board/${base}-clip-${pid.slice(0, 8)}.mp4`;
-          await drive.writeFileBuffer(getDrive(req), req.params.id, name, buf, 'video/mp4');
-          savedClips.set(key, name);
-          return name;
-        })().finally(() => saving.delete(key)));
-      }
-      const clip = await saving.get(key);
+      const clip = await saveClip(req, key, pid.slice(0, 8), async () => {
+        const v = await fetch(url, { headers: replicateHeaders() });
+        if (!v.ok) throw new Error(`Could not download the clip (HTTP ${v.status}).`);
+        return Buffer.from(await v.arrayBuffer());
+      });
       res.json({ status: 'succeeded', clip, seconds: p.metrics?.predict_time || null });
     } catch (e) {
       res.status(502).json({ error: e.message || 'Status check failed.' });
@@ -312,6 +400,8 @@ export function mountVideoBoard(app, { drive, getDrive, rateLimit }) {
   });
 
   app.post('/api/projects/:id/videoboard/clip/:pid/cancel', async (req, res) => {
+    // Gemini video jobs can't be stopped; the board just stops waiting for them.
+    if (String(req.params.pid).startsWith('g_')) return res.json({ ok: true });
     const pid = String(req.params.pid).replace(/[^a-z0-9]/gi, '');
     try {
       await fetch(`${REPLICATE_API}/predictions/${pid}/cancel`, { method: 'POST', headers: replicateHeaders() });

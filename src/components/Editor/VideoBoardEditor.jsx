@@ -320,7 +320,7 @@ export default function VideoBoardEditor({ fileId }) {
           {status && (!status.keyframes || !status.clips) && (
             <div className="vb-warn">
               {!status.keyframes && <div>Keyframes need <code>GEMINI_API_KEY</code> on the server.</div>}
-              {!status.clips && <div>Clips need <code>REPLICATE_API_TOKEN</code> on the server.</div>}
+              {!status.clips && <div>Clips need <code>GEMINI_API_KEY</code> or <code>REPLICATE_API_TOKEN</code> on the server.</div>}
             </div>
           )}
 
@@ -481,7 +481,7 @@ export default function VideoBoardEditor({ fileId }) {
                   <div className="vb-media">
                     <div className={`vb-frame vb-ar-${board.aspectRatio.replace(':', 'x')}`}>
                       {clipUrl ? <video src={clipUrl} controls loop preload="metadata" /> : (
-                        <span className="vb-muted">{stage === 'rendering' ? `Rendering on ${shot.job?.model?.split('/')[1] || 'Replicate'}…` : 'No clip'}</span>
+                        <span className="vb-muted">{stage === 'rendering' ? `Rendering on ${shot.job?.model?.split('/')[1] || 'Veo'}…` : 'No clip'}</span>
                       )}
                       {stage === 'rendering' && <div className="vb-overlay"><Loader2 size={18} className="spin" /></div>}
                     </div>
