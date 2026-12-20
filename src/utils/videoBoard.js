@@ -37,7 +37,7 @@ export function defaultVideoBoard(filename = 'video.vidboard') {
     style: '',
     aspectRatio: '16:9',
     keyframeModel: 'gemini-3-pro-image-preview',
-    videoModel: 'gemini/veo-3.1-fast',
+    videoModel: 'gemini/omni-1.2-flash',
     duration: 6,
     resolution: '720p',
     audio: false,
