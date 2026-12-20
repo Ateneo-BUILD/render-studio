@@ -57,7 +57,7 @@ export const STORY_TEMPLATES = [
     about: 'Cover, three posts, sources. For Facebook, Instagram and LinkedIn.',
     format: 'portrait',
     scenes: [
-      { kind: 'title', kicker: 'PH Data Commons', title: 'Cover question', body: 'Swipe for the numbers.' },
+      { kind: 'title', kicker: 'Ateneo BUILD Database', title: 'Cover question', body: 'Swipe for the numbers.' },
       post('bar', 'First answer'),
       post('kpi', 'One number to remember'),
       post('line', 'The trend'),

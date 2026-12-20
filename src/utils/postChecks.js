@@ -5,7 +5,7 @@
  *   1. checkSpec(spec)            the post's own content: numbers, labels, answer sentence, source
  *   2. checkRendered(svg, spec)   the SVG that was actually drawn: every value label, bar length
  *                                 and point position is read back from the DOM and compared
- *   3. recheckAgainstSource(spec) re-runs the saved SQL on PH Data Commons and compares row by row
+ *   3. recheckAgainstSource(spec) re-runs the saved SQL on the Ateneo BUILD Database and compares row by row
  *
  * Each check returns { level: 'pass' | 'warn' | 'fail', text }.
  */
@@ -138,7 +138,7 @@ export function checkSpec(spec) {
   else checks.push(pass(`All ${claims.length} number(s) in the answer match the chart data.`));
 
   // coverage: how complete the drawn figure is
-  if (spec.coverage?.missing) checks.push(warn(`This indicator has a completeness measure (${spec.coverage.variable}) that PH Data Commons could not return. State the coverage in the note before posting.`));
+  if (spec.coverage?.missing) checks.push(warn(`This indicator has a completeness measure (${spec.coverage.variable}) that Ateneo BUILD Database could not return. State the coverage in the note before posting.`));
   else if (spec.coverage) {
     if (spec.coverage.low) checks.push(warn(`${spec.coverage.low} place(s) fall below ${spec.coverage.threshold}% coverage (lowest ${spec.coverage.min}%). Treat their values with care.`));
     else checks.push(pass(`Coverage is at least ${spec.coverage.threshold}% everywhere (median ${spec.coverage.median}%).`));
@@ -269,7 +269,7 @@ export async function recheckAgainstSource(spec) {
     if (v == null || Math.abs(v - +d.value) > tol) changed.push(`${d.label}${pi >= 0 ? ` (${d.period})` : ''}: post ${formatPostValue(d.value, spec.unit)}, source ${formatPostValue(v, spec.unit)}`);
   }
   const checks = [];
-  if (!changed.length && !missing.length) checks.push(pass(`Re-ran the query: all ${(spec.data || []).length} numbers match PH Data Commons today.`));
+  if (!changed.length && !missing.length) checks.push(pass(`Re-ran the query: all ${(spec.data || []).length} numbers match the Ateneo BUILD Database today.`));
   if (changed.length) checks.push(fail(`Differs from the source now: ${changed.join('; ')}.`));
   if (missing.length) checks.push(fail(`Not in today's query result: ${missing.join(', ')}.`));
   const order = result.rows.slice(0, (spec.data || []).length).map(r => String(r[li]));

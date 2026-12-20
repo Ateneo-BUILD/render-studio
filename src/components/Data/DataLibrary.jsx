@@ -1,12 +1,12 @@
 /**
  * DataLibrary — the one place to find data for a visual.
  *
- *   PH Data Commons   ask a question, pick a starter, browse indicators, or write SQL;
+ *   Ateneo BUILD Database   ask a question, pick a starter, browse indicators, or write SQL;
  *                     every answer keeps its SQL and source credits
  *   Live feeds        Breathe Metro Manila air sensors (Clarity network) and other API connectors
  *   Your files        CSV / TSV uploads, Google Sheets, saved .datasource files
  *
- * A PH Data Commons answer turns into a post (.chart, type "post") or a saved data source.
+ * An Ateneo BUILD Database answer turns into a post (.chart, type "post") or a saved data source.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -21,9 +21,9 @@ import AirQuality from '../Tools/AirQuality.jsx';
 import DataTab from '../Assets/DataTab.jsx';
 
 const SECTIONS = [
-  { id: 'pdc',   group: 'PH Data Commons', label: 'Ask and explore', icon: Search },
-  { id: 'vars',  group: 'PH Data Commons', label: 'Indicators',      icon: Database },
-  { id: 'sql',   group: 'PH Data Commons', label: 'SQL',             icon: FileText },
+  { id: 'pdc',   group: 'Ateneo BUILD Database', label: 'Ask and explore', icon: Search },
+  { id: 'vars',  group: 'Ateneo BUILD Database', label: 'Indicators',      icon: Database },
+  { id: 'sql',   group: 'Ateneo BUILD Database', label: 'SQL',             icon: FileText },
   { id: 'private', group: 'Ateneo internal', label: 'Ateneo-only data', icon: Lock },
   { id: 'air',   group: 'Live feeds',      label: 'Metro Manila air (Clarity sensors)', icon: Wind },
   { id: 'files', group: 'Your data',       label: 'Files, Sheets and APIs', icon: FolderOpen },
@@ -37,7 +37,7 @@ function useProjectReady() {
     if (activeProjectId) return activeProjectId;
     const existing = projects.find(p => /data commons|pdc/i.test(p.name));
     if (existing) { await useStore.getState().openProject(existing.id, false); return existing.id; }
-    const p = await createProject('PH Data Commons posts');
+    const p = await createProject('Ateneo BUILD Database posts');
     return p.id;
   };
 }
@@ -79,7 +79,7 @@ function Sources({ sources = [], site, cite }) {
           </div>
         </li>
       ))}
-      {site && <li className="dl-muted">Query layer: <a href={site} target="_blank" rel="noreferrer">PH Data Commons</a></li>}
+      {site && <li className="dl-muted">Query layer: <a href={site} target="_blank" rel="noreferrer">Ateneo BUILD Database</a></li>}
     </ul>
   );
 }
@@ -209,7 +209,7 @@ function ResultPanel({ question, result, hint, kicker, onOpenSql }) {
   );
 }
 
-// ── PH Data Commons: ask + starters ─────────────────────────────────────────
+// ── Ateneo BUILD Database: ask + starters ─────────────────────────────────────────
 
 function AskView({ state, setState, onOpenSql }) {
   const [q, setQ] = useState('');
@@ -226,7 +226,7 @@ function AskView({ state, setState, onOpenSql }) {
   return (
     <div className="dl-main-inner">
       <div className="dl-hero">
-        <h1 className="dl-h1">Ask PH Data Commons</h1>
+        <h1 className="dl-h1">Ask the Ateneo BUILD Database</h1>
         <p className="dl-lede">Public Philippine data from BetterGov.PH, COA, DBM, DPWH, PSA, COMELEC and others, joined by place and year. Every answer keeps its SQL and its sources.</p>
         <div className="dl-ask">
           <Search size={17} />
@@ -347,7 +347,7 @@ function SqlView({ sql, setSql, setState, go }) {
   return (
     <div className="dl-main-inner">
       <h1 className="dl-h1">SQL</h1>
-      <p className="dl-lede">One read-only SELECT against the PH Data Commons tables (place, v_obs, flood_project, budget, lgu_finance, lgu_audit_opinion, salary_agency_year, bill, organisation, school, air_quality_daily, dataset, variable). Up to 5,000 rows, 8-second limit.</p>
+      <p className="dl-lede">One read-only SELECT against the Ateneo BUILD Database tables (place, v_obs, flood_project, budget, lgu_finance, lgu_audit_opinion, salary_agency_year, bill, organisation, school, air_quality_daily, dataset, variable). Up to 5,000 rows, 8-second limit.</p>
       <textarea className="dl-sql-input" spellCheck={false} value={sql} onChange={e => setSql(e.target.value)}
         onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') run(); }} />
       <div className="dl-row">
@@ -391,7 +391,7 @@ function PrivateView({ setState, go }) {
       {err && <div className="dl-error">{err}</div>}
       {!cat && !err && <div className="dl-loading"><Loader2 size={15} className="spin" /> Checking your Ateneo access…</div>}
       {cat && (
-        <div className="dl-muted">Tables: private_dataset, survey_item, survey_answer, jgsom_enrollment, jgsom_program_flow, ite_requests_summary, plus every public PH Data Commons table.
+        <div className="dl-muted">Tables: private_dataset, survey_item, survey_answer, jgsom_enrollment, jgsom_program_flow, ite_requests_summary, plus every public Ateneo BUILD Database table.
           {Array.isArray(tables) && tables.length > 0 && <> {tables.length} internal datasets listed.</>}</div>
       )}
       <textarea className="dl-sql-input" spellCheck={false} value={sql} onChange={e => setSql(e.target.value)}

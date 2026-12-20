@@ -20,7 +20,7 @@ export default function Sidebar() {
         <button
           className={`sidebar-tool-btn sidebar-tool-primary${activeTool === 'data' ? ' active' : ''}`}
           onClick={() => setActiveTool(activeTool === 'data' ? null : 'data')}
-          title="PH Data Commons, live feeds and your own data in one place"
+          title="Ateneo BUILD Database, live feeds and your own data in one place"
         >
           <Database size={13} />
           Data library

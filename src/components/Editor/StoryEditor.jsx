@@ -1,5 +1,5 @@
 /**
- * StoryEditor — build a short data story from PH Data Commons answers.
+ * StoryEditor — build a short data story from the Ateneo BUILD Database answers.
  * Left: story settings, scene plan, the selected scene, and the version log.
  * The preview panel shows the selected scene, play mode, the claim ledger and exports.
  */
@@ -44,7 +44,7 @@ function Field({ label, children, hint }) {
   );
 }
 
-// ── Fill a data scene from PH Data Commons ──────────────────────────────────
+// ── Fill a data scene from the Ateneo BUILD Database ──────────────────────────────────
 
 function FillFromData({ onPost, projectPosts, want }) {
   const projectId = useStore(s => s.activeProjectId);
@@ -78,7 +78,7 @@ function FillFromData({ onPost, projectPosts, want }) {
     <div className="story-fill">
       <div className="story-fill-ask">
         <Search size={14} />
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Ask PH Data Commons a question"
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Ask the Ateneo BUILD Database a question"
           onKeyDown={e => e.key === 'Enter' && q.trim() && run(q.trim(), () => pdcAsk(q.trim()))} />
         <button className="btn btn-primary btn-sm" disabled={!q.trim() || !!busy} onClick={() => run(q.trim(), () => pdcAsk(q.trim()))}>Ask</button>
       </div>

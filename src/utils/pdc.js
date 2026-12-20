@@ -1,5 +1,5 @@
 /**
- * PH Data Commons client helpers: calls the server bridge (/api/pdc/*) and turns a
+ * Ateneo BUILD Database client helpers: calls the server bridge (/api/pdc/*) and turns a
  * query result into a post spec or a .datasource file.
  */
 
@@ -95,7 +95,7 @@ export function buildPostSpec({ question, result, shape, unit = '', kicker = '',
     chart: shape.chart,
     format: 'square',
     theme: 'paper',
-    kicker: kicker || 'PH Data Commons',
+    kicker: kicker || 'Ateneo BUILD Database',
     title: question,
     answer: draftAnswer(data, shape.chart, unit),
     unit,

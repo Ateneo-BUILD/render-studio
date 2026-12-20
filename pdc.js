@@ -1,5 +1,5 @@
 /**
- * PH Data Commons bridge for Render Studio.
+ * Ateneo BUILD Database bridge for Render Studio.
  *
  * Render Studio never talks to the database directly. It forwards one SELECT at a
  * time to the public pdc-query function (read-only role, 8 s timeout, table and
@@ -40,17 +40,17 @@ const TABLE_DATASETS = {
   place: ['census-2020'], v_city: ['census-2020'], v_province: ['census-2020'], place_alias: ['census-2020'],
 };
 
-// PH Data Commons is an Ateneo internal pilot (17 Dec 2026): pdc-query needs the signed-in user's
+// Ateneo BUILD Database is an Ateneo internal pilot (17 Dec 2026): pdc-query needs the signed-in user's
 // Google access token, the same check as the Ateneo-only tier.
 async function pdcSql(sql, token) {
-  if (!token) throw Object.assign(new Error('PH Data Commons is an Ateneo internal pilot. Sign in with an ateneo.edu account.'), { status: 403 });
+  if (!token) throw Object.assign(new Error('The Ateneo BUILD Database is an Ateneo internal pilot. Sign in with an ateneo.edu account.'), { status: 403 });
   const r = await fetch(PDC_QUERY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ sql }),
     signal: AbortSignal.timeout(20_000),
   });
-  const data = await r.json().catch(() => ({ ok: false, error: `PH Data Commons answered HTTP ${r.status}` }));
+  const data = await r.json().catch(() => ({ ok: false, error: `The Ateneo BUILD Database answered HTTP ${r.status}` }));
   if (!r.ok || !data.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status === 401 ? 403 : r.status === 429 ? 429 : 400 });
   return data;
 }
@@ -71,9 +71,9 @@ async function getCatalog(token) {
 /* ─── How to cite ────────────────────────────────────────────────────────────
  * Joben (19 Dec 2026): students must know what to cite. Two kinds of table:
  *  - 'source'   PDC passes the publisher's figures through unchanged. Cite the
- *               publisher and its table, then "accessed via PH Data Commons".
+ *               publisher and its table, then "accessed via Ateneo BUILD Database".
  *  - 'computed' PDC built the numbers (corrections, rebuilds, merges, classifiers).
- *               Cite PH Data Commons (SSRN 7842400) and the underlying sources.
+ *               Cite the working paper (SSRN 7842400) and the underlying sources.
  * One entry per table. `ds` links the table to its pdc.dataset row (Sources tab).
  * A table missing here falls back to its catalog dataset as a 'source'. */
 const PDC_PAPER = {
@@ -106,8 +106,8 @@ const TABLE_CITE = {
   v_city: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', '2020 Census of Population and Philippine Standard Geographic Code', 'https://psa.gov.ph/')] },
   v_province: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', '2020 Census of Population and Philippine Standard Geographic Code', 'https://psa.gov.ph/')] },
   place_alias: { kind: 'source', ds: 'census-2020', works: [W('Philippine Statistics Authority', 'Philippine Standard Geographic Code', 'https://psa.gov.ph/classification/psgc')] },
-  census2020_occupation_lgu: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (gainful workers by major occupation group), with two misaligned blocks corrected by PH Data Commons', 'https://psa.gov.ph/', 'CPH 2020 Report 2B Table 3')] },
-  census2020_occupation_province: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3, corrected and rolled up to provinces by PH Data Commons', 'https://psa.gov.ph/', 'CPH 2020 Report 2B Table 3')] },
+  census2020_occupation_lgu: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (gainful workers by major occupation group), with two misaligned blocks corrected by the Ateneo BUILD Database', 'https://psa.gov.ph/', 'CPH 2020 Report 2B Table 3')] },
+  census2020_occupation_province: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3, corrected and rolled up to provinces by the Ateneo BUILD Database', 'https://psa.gov.ph/', 'CPH 2020 Report 2B Table 3')] },
   lfs_occupation: { kind: 'source', ds: 'psa-lfs', works: [W('Philippine Statistics Authority', 'Labor Force Survey, employed persons by major occupation group', PSA_OPENSTAT, 'OpenSTAT 0121B3FEMP4, 2016 on; 0111B3FEMP3, 2005-2016')] },
   lfs_employment: { kind: 'source', ds: 'psa-lfs', works: [W('Philippine Statistics Authority', 'Labor Force Survey, employed persons by major industry group', PSA_OPENSTAT)] },
   lfs_daily_pay: { kind: 'source', ds: 'psa-lfs', works: [W('Philippine Statistics Authority', 'Labor Force Survey, average daily basic pay by major industry group', PSA_OPENSTAT)] },
@@ -117,7 +117,7 @@ const TABLE_CITE = {
   ai_exposure_ph_year: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Monetary Fund', 'Working Paper 25/43, AI exposure in the Philippines'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140) and ILOSTAT EMP_TEMP_SEX_OC2_NB_A (PSA LFS)')] },
   ai_exposure_occupation_year: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Monetary Fund', 'Working Paper 25/43, AI exposure in the Philippines'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140) and ILOSTAT EMP_TEMP_SEX_OC2_NB_A (PSA LFS)')] },
   ai_exposure_sector: { kind: 'computed', works: [W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Labour Organization', 'Generative AI exposure index and ILOSTAT EMP_TEMP_SEX_OCU_EC2_NB_A (PSA LFS)')] },
-  ai_exposure_place_2020: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (corrected by PH Data Commons)'), W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140)')] },
+  ai_exposure_place_2020: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (corrected by the Ateneo BUILD Database)'), W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140)')] },
   job_pay: { kind: 'source', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority, International Labour Organization and published salary guides', 'Monthly pay figures as published; each row names its source')] },
   job_pay_source: { kind: 'source', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority, International Labour Organization and published salary guides', 'Monthly pay figures as published; each row names its source')] },
   min_wage: { kind: 'source', ds: 'nwpc-min-wage', perRow: 'wage_source', works: [W('National Wages and Productivity Commission (DOLE)', 'Summary of daily minimum wage rates per wage order by region, 1989 to present; current regional rates; latest wage orders matrix', 'https://nwpc.dole.gov.ph/')] },
@@ -138,7 +138,7 @@ const TABLE_CITE = {
   office_demand: { kind: 'source', ds: 'office-demand', perRow: 'office_source', works: [W('Colliers, Santos Knight Frank, JLL, Leechiu, IBPAP, PSA, BSP and PEZA', 'Metro Manila office market figures; each row names its source document')] },
   office_obs: { kind: 'source', ds: 'office-demand', perRow: 'office_source', works: [W('Colliers, Santos Knight Frank, JLL, Leechiu, IBPAP, PSA, BSP and PEZA', 'Metro Manila office market figures; each row names its source document')] },
   office_source: { kind: 'source', ds: 'office-demand', perRow: 'office_source', works: [W('Colliers, Santos Knight Frank, JLL, Leechiu, IBPAP, PSA, BSP and PEZA', 'Metro Manila office market figures; each row names its source document')] },
-  office_geo: { kind: 'computed', ds: 'office-demand', works: [W('Philippine Statistics Authority', 'Philippine Standard Geographic Code (office submarkets mapped by PH Data Commons)')] },
+  office_geo: { kind: 'computed', ds: 'office-demand', works: [W('Philippine Statistics Authority', 'Philippine Standard Geographic Code (office submarkets mapped by the Ateneo BUILD Database)')] },
   v_office_city_permits: { kind: 'computed', ds: 'office-demand', works: [W('Philippine Statistics Authority', 'Construction statistics from approved building permits, summed over office submarket cities', PSA_OPENSTAT)] },
   pogo_panel: { kind: 'source', ds: 'pogo-panel', perRow: 'pogo_panel', works: [W('DOT, PSA, DOLE BLE, Bureau of Immigration, Colliers, Leechiu and CAMPI-TMA', 'POGO-era panel figures; each row names its source (rows marked DERIVED were computed from stated shares)')] },
   philsys_stat: { kind: 'source', ds: 'philsys-stat', perRow: 'philsys_stat', works: [W('Philippine Statistics Authority', 'PhilSys headline figures; each row names its source', 'https://philsys.gov.ph/')] },
@@ -155,17 +155,17 @@ const TABLE_CITE = {
   // tourism (20 Dec 2026)
   tourism_arrivals: { kind: 'source', works: [W('Department of Tourism', 'Visitor arrivals by market, monthly (DOT open data CSVs)', 'https://tourism.gov.ph/')] },
   v_tourism_arrivals_annual: { kind: 'source', works: [W('Department of Tourism', 'Visitor arrivals by market, summed by year (DOT open data CSVs)', 'https://tourism.gov.ph/')] },
-  v_tourism_arrivals_country: { kind: 'computed', works: [W('Department of Tourism', 'Visitor arrivals by market (DOT open data CSVs), mapped to ISO country codes by PH Data Commons', 'https://tourism.gov.ph/')] },
-  tourism_market_iso: { kind: 'computed', works: [W('Department of Tourism', 'Market names in the visitor arrivals CSVs, mapped to ISO 3166 codes by PH Data Commons')] },
+  v_tourism_arrivals_country: { kind: 'computed', works: [W('Department of Tourism', 'Visitor arrivals by market (DOT open data CSVs), mapped to ISO country codes by the Ateneo BUILD Database', 'https://tourism.gov.ph/')] },
+  tourism_market_iso: { kind: 'computed', works: [W('Department of Tourism', 'Market names in the visitor arrivals CSVs, mapped to ISO 3166 codes by the Ateneo BUILD Database')] },
   tourism_indicator: { kind: 'source', works: [W('Philippine Statistics Authority', 'Philippine Tourism Satellite Account (PTSA) and Household Survey on Domestic Visitors (HSDV)', 'https://psa.gov.ph/statistics/tourism-satellite-account')] },
   tourism_source_file: { kind: 'source', works: [W('Department of Tourism and Philippine Statistics Authority', 'Tourism source files')] },
   // foreclosures (20 Dec 2026)
   foreclosure_series: { kind: 'source', ds: 'bsp-foreclosures', perRow: 'foreclosure_source', works: [W('Bangko Sentral ng Pilipinas', 'Balance Sheet of the Philippine Banking System (ROPA), Selected Performance Indicators (NPA) and Real Estate Exposure; each series names its file', 'https://www.bsp.gov.ph/SitePages/Statistics/Statistics.aspx')] },
   foreclosure_source: { kind: 'source', ds: 'bsp-foreclosures', perRow: 'foreclosure_source', works: [W('Bangko Sentral ng Pilipinas and Pag-IBIG Fund (HDMF)', 'Foreclosure source files')] },
-  foreclosed_stock: { kind: 'computed', ds: 'pagibig-foreclosed', works: [W('Pag-IBIG Fund (HDMF)', 'Acquired Assets Online Public Auction listings, counted by town by PH Data Commons (snapshot date in the table)', 'https://www.pagibigfundservices.com/OnlinePublicAuction/')] },
+  foreclosed_stock: { kind: 'computed', ds: 'pagibig-foreclosed', works: [W('Pag-IBIG Fund (HDMF)', 'Acquired Assets Online Public Auction listings, counted by town by the Ateneo BUILD Database (snapshot date in the table)', 'https://www.pagibigfundservices.com/OnlinePublicAuction/')] },
   // graduate pay study (19 Dec 2026)
-  grad_job_map: { kind: 'computed', works: [W('JobStreet', 'Graduate entry job pages (Dec 2026), hand-mapped to ISCO-08 by PH Data Commons')] },
-  pay_premium: { kind: 'computed', works: [W('Liyab', 'First Pay Survey (self-reported, self-selected); premiums estimated by PH Data Commons, association only')] },
+  grad_job_map: { kind: 'computed', works: [W('JobStreet', 'Graduate entry job pages (Dec 2026), hand-mapped to ISCO-08 by the Ateneo BUILD Database')] },
+  pay_premium: { kind: 'computed', works: [W('Liyab', 'First Pay Survey (self-reported, self-selected); premiums estimated by the Ateneo BUILD Database, association only')] },
   v_grad_job_pay: { kind: 'computed', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority', 'Occupational Wages Survey 2022', 'https://psa.gov.ph/'), W('International Labour Organization', 'ILOSTAT earnings by occupation'), W('JobStreet', 'Graduate job postings, Dec 2026'), W('Liyab', 'First Pay Survey (self-reported)')] },
   // POGO panel view and catalog tables
   v_pogo_panel: { kind: 'source', ds: 'pogo-panel', perRow: 'pogo_panel', works: [W('DOT, PSA, DOLE BLE, Bureau of Immigration, Colliers, Leechiu and CAMPI-TMA', 'POGO-era panel figures; each row names its source (rows marked DERIVED were computed from stated shares)')] },
@@ -259,18 +259,18 @@ export function citationFor(sql, catalog = { datasets: [], variables: [] }, when
   if (computed) {
     text = `${paper}. Table${used.length > 1 ? 's' : ''} ${used.map(t => `pdc.${t}`).join(', ')}, queried ${date}.` +
       (works.length ? ` Built from: ${works.map(one).join(' ')}` : '') + rowNote;
-    short = `PH Data Commons (SSRN 7842400)${pubs.length ? `, built from data by ${listJoin(pubs.length > 3 ? [...pubs.slice(0, 3), 'others'] : pubs)}` : ''}`;
+    short = `Ateneo BUILD Database (SSRN 7842400)${pubs.length ? `, built from data by ${listJoin(pubs.length > 3 ? [...pubs.slice(0, 3), 'others'] : pubs)}` : ''}`;
   } else {
-    text = works.map(one).join(' ') + ` Accessed via PH Data Commons, Ateneo BUILD, ${date}.` + rowNote;
+    text = works.map(one).join(' ') + ` Accessed via Ateneo BUILD Database, Ateneo BUILD, ${date}.` + rowNote;
     short = works.length === 1
-      ? `${works[0].publisher}, ${works[0].work}${works[0].id ? ` (${works[0].id})` : ''}, accessed via PH Data Commons`
-      : `${listJoin(pubs.length > 3 ? [...pubs.slice(0, 3), 'others'] : pubs)}, accessed via PH Data Commons`;
+      ? `${works[0].publisher}, ${works[0].work}${works[0].id ? ` (${works[0].id})` : ''}, accessed via Ateneo BUILD Database`
+      : `${listJoin(pubs.length > 3 ? [...pubs.slice(0, 3), 'others'] : pubs)}, accessed via Ateneo BUILD Database`;
   }
   return {
     kind: computed ? 'computed' : 'source',
     rule: computed
-      ? 'PH Data Commons computed these figures. Cite PH Data Commons and the sources it built them from.'
-      : 'PH Data Commons passes these figures through unchanged. Cite the original publisher; adding "accessed via PH Data Commons" is good practice.',
+      ? 'Ateneo BUILD Database computed these figures. Cite the working paper (SSRN 7842400) and the sources it built them from.'
+      : 'Ateneo BUILD Database passes these figures through unchanged. Cite the original publisher; adding "accessed via Ateneo BUILD Database" is good practice.',
     text: text.replace(/\.\./g, '.').trim(), short, tables: used, date,
     works: works.map(w => ({ ...w })),
     paper: computed ? { ...PDC_PAPER } : null,
@@ -347,7 +347,7 @@ async function geminiJson(prompt) {
 
 function askPrompt(question, catalog, previous) {
   const vars = catalog.variables.map(v => `${v.id}: ${v.name} (${v.unit}; ${v.level}; periods ${v.periods})`).join('\n');
-  return `You write SQL for PH Data Commons, a read-only layer over public Philippine data.
+  return `You write SQL for the Ateneo BUILD Database, a read-only layer over public Philippine data.
 ${SCHEMA_NOTES}
 
 Indicator variables in v_obs (variable id: name (unit; levels; periods)):
@@ -384,7 +384,7 @@ async function withCorrections(cite, token) {
 export function registerPdcRoutes(app, { accessToken } = {}) {
   const ateneo = (req) => /@ateneo\.edu$/i.test(req.session?.user?.email || '');
   const userToken = async (req) => {
-    if (!ateneo(req) || !accessToken) throw Object.assign(new Error('PH Data Commons is an Ateneo internal pilot. Sign in with an ateneo.edu account.'), { status: 403 });
+    if (!ateneo(req) || !accessToken) throw Object.assign(new Error('The Ateneo BUILD Database is an Ateneo internal pilot. Sign in with an ateneo.edu account.'), { status: 403 });
     return accessToken(req);
   };
   app.get('/api/pdc/private/catalog', async (req, res) => {
@@ -400,7 +400,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
       if (!/@ateneo\.edu$/i.test(req.session?.user?.email || '')) return res.status(403).json({ error: 'Ateneo accounts only.' });
       const out = await privateCall(await accessToken(req), 'POST', { sql });
       res.json({ ...out, sql, tier: 'private', internal: true, sources: [{ id: 'ateneo-internal', title: 'Ateneo internal data (aggregates only)', credit: 'Ateneo internal data, aggregates only' }],
-        cite: { kind: 'internal', rule: 'Ateneo internal data. Do not cite or publish outside Ateneo, and not for research without AdMUREC clearance.', text: `Ateneo de Manila University, internal aggregate data via Ateneo BUILD (PH Data Commons private tier), queried ${fmtDate(Date.now())}. Internal use only.`, short: 'Ateneo internal data, aggregates only', tables: [] } });
+        cite: { kind: 'internal', rule: 'Ateneo internal data. Do not cite or publish outside Ateneo, and not for research without AdMUREC clearance.', text: `Ateneo de Manila University, internal aggregate data via the Ateneo BUILD Database private tier, queried ${fmtDate(Date.now())}. Internal use only.`, short: 'Ateneo internal data, aggregates only', tables: [] } });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 
@@ -419,15 +419,15 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
     try { token = ateneo(req) && accessToken ? await accessToken(req) : null; } catch { /* snapshot */ }
     const { live, corrections } = await getCorrections(token);
     const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const row = (c) => `<tr><td class="d">${esc(c.found_on)}</td><td><code>pdc.${esc(c.table_name)}</code><br>${esc(c.rows_affected)}${c.n_rows ? ` <span class="n">(${esc(c.n_rows)} row${c.n_rows === 1 ? '' : 's'})</span>` : ''}</td><td>${esc(c.old_value)}</td><td>${esc(c.new_value)}</td><td>${esc(c.reason)}</td><td>${c.origin === 'source' ? 'Source' : 'PH Data Commons'}</td><td>${esc(c.status)}${c.fixed_on && c.fixed_on !== c.found_on ? `<br><span class="n">on ${esc(c.fixed_on)}</span>` : ''}</td></tr>`;
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PH Data Commons corrections</title>
+    const row = (c) => `<tr><td class="d">${esc(c.found_on)}</td><td><code>pdc.${esc(c.table_name)}</code><br>${esc(c.rows_affected)}${c.n_rows ? ` <span class="n">(${esc(c.n_rows)} row${c.n_rows === 1 ? '' : 's'})</span>` : ''}</td><td>${esc(c.old_value)}</td><td>${esc(c.new_value)}</td><td>${esc(c.reason)}</td><td>${c.origin === 'source' ? 'Source' : 'Ateneo BUILD Database'}</td><td>${esc(c.status)}${c.fixed_on && c.fixed_on !== c.found_on ? `<br><span class="n">on ${esc(c.fixed_on)}</span>` : ''}</td></tr>`;
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ateneo BUILD Database corrections</title>
 <style>body{font:15px/1.55 'Public Sans',system-ui,sans-serif;max-width:1100px;margin:40px auto;padding:0 20px;color:#0e1a2b}h1{font-size:26px}h2{font-size:17px;margin-top:26px}a{color:#1f5aa6}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-top:1px solid #d6dde6;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f2f5f8;font-weight:600}code{font-size:12.5px}.n{color:#5b6b7f;font-size:12.5px}.d,td .n{white-space:nowrap}</style>
-<h1>PH Data Commons corrections</h1>
-<p>Every fix or restatement that changes a figure in PH Data Commons, newest first. Charts made in Render Studio show the corrections that touch their tables in the "How to cite" and Accuracy panels.</p>
+<h1>Ateneo BUILD Database corrections</h1>
+<p>Every fix or restatement that changes a figure in the Ateneo BUILD Database, newest first. Charts made in Render Studio show the corrections that touch their tables in the "How to cite" and Accuracy panels.</p>
 <h2>Revision policy</h2>
 <p>${esc(REVISION_POLICY)} A correction to the data is fixed and logged here. A source restatement is logged and the row is flagged, so both values stay traceable. A finding is withdrawn only when its conclusion no longer holds.</p>
 <h2>Report an error</h2>
-<p>Email <a href="mailto:${esc(REPORT_CONTACT)}?subject=PH%20Data%20Commons%20error">${esc(REPORT_CONTACT)}</a> with the chart or query, the figure and what you think it should be. Errors that come from a source are also reported to the publisher.</p>
+<p>Email <a href="mailto:${esc(REPORT_CONTACT)}?subject=Ateneo%20BUILD%20Database%20error">${esc(REPORT_CONTACT)}</a> with the chart or query, the figure and what you think it should be. Errors that come from a source are also reported to the publisher.</p>
 <h2>Log (${corrections.length})</h2>
 <p class="n">${live ? 'Live log.' : 'Published copy of the log. Signed-in Ateneo users see the live table.'} "Origin" says whether the error was in the source or in our processing.</p>
 <table><thead><tr><th>Found</th><th>Table and rows</th><th>Old</th><th>New</th><th>Why</th><th>Origin</th><th>Status</th></tr></thead><tbody>${corrections.map(row).join('')}</tbody></table>
@@ -436,7 +436,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
 
   app.get('/api/pdc/catalog', async (req, res) => {
     try { res.json(await getCatalog(await userToken(req))); }
-    catch (e) { res.status(e.status === 403 ? 403 : 502).json({ error: e.status === 403 ? e.message : `PH Data Commons is not reachable: ${e.message}` }); }
+    catch (e) { res.status(e.status === 403 ? 403 : 502).json({ error: e.status === 403 ? e.message : `The Ateneo BUILD Database is not reachable: ${e.message}` }); }
   });
 
   app.post('/api/pdc/query', async (req, res) => {
@@ -455,7 +455,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
       const token = await userToken(req);
       const catalog = await getCatalog(token);
       let plan = await geminiJson(askPrompt(question, catalog));
-      if (!plan.sql) return res.status(422).json({ error: plan.caveat || 'PH Data Commons has no data for that question yet.' });
+      if (!plan.sql) return res.status(422).json({ error: plan.caveat || 'The Ateneo BUILD Database has no data for that question yet.' });
       let out;
       try { out = await pdcSql(plan.sql, token); }
       catch (e) {

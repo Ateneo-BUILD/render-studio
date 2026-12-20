@@ -77,7 +77,7 @@ export default function GalleryHome() {
 
       <button className="gallery-data-cta" onClick={() => useStore.getState().setActiveTool('data')}>
         <span className="gallery-data-cta-kicker">Start from data</span>
-        <span className="gallery-data-cta-title">Ask PH Data Commons a question and turn the answer into a post</span>
+        <span className="gallery-data-cta-title">Ask the Ateneo BUILD Database a question and turn the answer into a post</span>
         <span className="gallery-data-cta-sub">Budget, flood control, audits, elections, connectivity, air quality and more, with SQL and source credits attached.</span>
       </button>
 
