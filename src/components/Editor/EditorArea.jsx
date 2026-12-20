@@ -22,6 +22,7 @@ import MapvideoEditor from './MapvideoEditor.jsx';
 import InfographicEditor from './InfographicEditor.jsx';
 import LottieEditor from './LottieEditor.jsx';
 import TheatreEditor from './TheatreEditor.jsx';
+import VideoBoardEditor from './VideoBoardEditor.jsx';
 
 /**
  * Returns the appropriate editor component for a given file.
@@ -46,6 +47,7 @@ function EditorFor({ file }) {
   if (ext === 'infographic')   return <InfographicEditor   fileId={file.id} />;
   if (ext === 'lottie')        return <LottieEditor        fileId={file.id} />;
   if (ext === 'theatre')       return <TheatreEditor       fileId={file.id} />;
+  if (ext === 'vidboard')      return <VideoBoardEditor    fileId={file.id} />;
 
   // Legacy renderers for types not yet integrated inline
   const rendererPaths = {
@@ -79,6 +81,8 @@ function EditorFor({ file }) {
         <p>
           LaTeX editor (BusyTeX + CodeMirror 6) is coming in Phase 2.
         </p>
+      ) : ['mp4', 'webm'].includes(ext) ? (
+        <video src={`/api/projects/${file.projectId}/files/${encodeURIComponent(file.name)}/raw`} controls style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
       ) : ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) ? (
         <p>
           This image file opens in the preview panel on the right.

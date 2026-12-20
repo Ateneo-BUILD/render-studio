@@ -74,6 +74,19 @@ export const generateNotebookImageCell = (id, prompt, outputBasename, aspectRati
     aspectRatio,
   });
 
+// ─── Video board ──────────────────────────────────────────────────────────
+export const getVideoBoardStatus = () => req('GET', '/videoboard/status');
+export const planVideoShots = (id, body) => req('POST', `/projects/${id}/videoboard/plan`, body);
+export const makeVideoKeyframe = (id, body) => req('POST', `/projects/${id}/videoboard/keyframe`, body);
+export const uploadVideoKeyframe = (id, dataUrl, basename) =>
+  req('POST', `/projects/${id}/videoboard/upload`, { dataUrl, basename });
+export const startVideoClip = (id, body) => req('POST', `/projects/${id}/videoboard/clip`, body);
+export const getVideoClip = (id, predictionId, basename) =>
+  req('GET', `/projects/${id}/videoboard/clip/${encodeURIComponent(predictionId)}?basename=${encodeURIComponent(basename || '')}`);
+export const cancelVideoClip = (id, predictionId) =>
+  req('POST', `/projects/${id}/videoboard/clip/${encodeURIComponent(predictionId)}/cancel`, {});
+export const stitchVideoBoard = (id, body) => req('POST', `/projects/${id}/videoboard/stitch`, body);
+
 export const migrateLocalProjects = () =>
   req('POST', '/migrate/upload-local');
 

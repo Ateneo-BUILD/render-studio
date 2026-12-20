@@ -10,6 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import * as api from '../api.js';
 import { serializeImageAsset } from '../utils/imageAssets.js';
 import { storyFromTemplate, STORY_TEMPLATES } from '../utils/story.js';
+import { serializeVideoBoard, defaultVideoBoard } from '../utils/videoBoard.js';
 
 function toPascalCase(str) {
   return (str || 'MyScene')
@@ -19,6 +20,7 @@ function toPascalCase(str) {
 
 // Default file templates per extension
 const FILE_TEMPLATES = {
+  vidboard:  (name) => serializeVideoBoard(defaultVideoBoard(name)),
   md:        (name) => `# ${name.replace(/\.md$/, '')}\n\nStart writing here.\n`,
   tex:       ()     => `\\documentclass{article}\n\\begin{document}\n\n\\end{document}\n`,
   mermaid:   ()     => `graph TD\n    A[Start] --> B[End]\n`,
@@ -108,7 +110,7 @@ const FILE_TEMPLATES = {
   }, null, 2) + '\n',
 };
 
-const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'story', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie', 'theatre']);
+const EDITOR_TYPES = new Set(['md', 'tex', 'mermaid', 'mindmap', 'reveal', 'timeline', 'qr', 'excalidraw', 'drawio', 'maxgraph', 'manim', 'chart', 'story', 'notebook', 'image', 'rslides', 'mapvideo', 'infographic', 'lottie', 'theatre', 'vidboard']);
 
 function supportsEditor(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';
