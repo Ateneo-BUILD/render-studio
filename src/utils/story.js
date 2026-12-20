@@ -1,5 +1,5 @@
 /**
- * Story mode: a scene plan built from ATLAS answers.
+ * Story mode: a scene plan built from PH Data Commons answers.
  *
  * Carries the essentials of the Katipunan explainer workflow:
  *  - scene plan with narration; each scene's time comes from its narration length
@@ -18,7 +18,7 @@ export const STORY_FORMATS = {
 };
 
 export const DEFAULT_DISCLOSURE =
-  'Made with Render Studio. Numbers come from public data through ATLAS, each one traced to its source and re-checked before posting. AI helped draft the script; a person reviewed every claim.';
+  'Made with Render Studio. Numbers come from public data through PH Data Commons, each one traced to its source and re-checked before posting. AI helped draft the script; a person reviewed every claim.';
 
 const WPM = 150; // narration pace, words per minute (about 2.5 words a second)
 
@@ -33,7 +33,7 @@ export function emptyStory(title = 'New story') {
     theme: 'paper',
     disclosure: DEFAULT_DISCLOSURE,
     scenes: [
-      { id: newId(), kind: 'title', kicker: 'ATLAS', title, body: '', narration: '' },
+      { id: newId(), kind: 'title', kicker: 'PH Data Commons', title, body: '', narration: '' },
       { id: newId(), kind: 'close', narration: '' },
     ],
     versions: [],
@@ -190,7 +190,7 @@ export function checkStory(story) {
   const scenes = story.scenes || [];
   const posts = scenes.filter(s => s.kind === 'post');
   const empty = posts.filter(s => !(s.post?.data || []).length);
-  if (!posts.length) out.push({ level: 'warn', text: 'No data scenes yet. Add one from ATLAS.' });
+  if (!posts.length) out.push({ level: 'warn', text: 'No data scenes yet. Add one from PH Data Commons.' });
   if (empty.length) out.push({ level: 'fail', text: `${empty.length} data scene(s) have no data yet.` });
   const ledger = buildLedger(story);
   const bad = ledger.filter(r => r.status === 'fail');

@@ -1,5 +1,5 @@
 /**
- * Starter questions for ATLAS. Each one is a tested SELECT that the
+ * Starter questions for PH Data Commons. Each one is a tested SELECT that the
  * pdc-query service accepts (unqualified pdc tables, no quotes around names).
  * chart: how the answer is drawn by default (bar = ranking, line = over time, kpi = one number).
  */
@@ -161,7 +161,7 @@ ORDER BY year`,
     question: 'The Philippines and its national ID in numbers',
     chart: 'tiles', label: 'label', value: 'value', unit: '', format: 'video', kicker: 'Overview of the Philippines',
     highlightRows: [1],
-    source: 'ATLAS: PSA (census, PhilSys releases), eVerify registry, World Bank (ITU, Global Findex)',
+    source: 'PH Data Commons: PSA (census, PhilSys releases), eVerify registry, World Bank (ITU, Global Findex)',
     caveat: 'Authentications count transactions, so one person can be counted many times.',
     sql: `WITH pop AS (SELECT SUM(population) AS p FROM popcen2024_town),
 reg AS (SELECT value, as_of, source_kind, source_org FROM philsys_stat WHERE metric = 'registered' ORDER BY as_of DESC LIMIT 1),

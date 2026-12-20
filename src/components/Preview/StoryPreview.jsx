@@ -1,7 +1,7 @@
 /**
  * StoryPreview — the right-hand panel for a .story file.
  * Scene: the selected scene as it will post. Play: the whole story with timed captions.
- * Ledger: every claim with its query and source, and a re-check against ATLAS.
+ * Ledger: every claim with its query and source, and a re-check against PH Data Commons.
  * Export: carousel (zip of PNGs + captions + ledger), MP4 (with optional narration audio), SRT, ledger.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -145,7 +145,7 @@ export default function StoryPreview({ content }) {
       const sc = scenes[j];
       if (sc.kind !== 'post' || !sc.post?.sql) continue;
       try { out[j] = await recheckAgainstSource(sc.post); }
-      catch (e) { out[j] = [{ level: 'warn', text: `Could not reach ATLAS: ${e.message}` }]; }
+      catch (e) { out[j] = [{ level: 'warn', text: `Could not reach PH Data Commons: ${e.message}` }]; }
       setSourceChecks({ ...out });
     }
     setBusy('');
@@ -388,7 +388,7 @@ export default function StoryPreview({ content }) {
   );
 }
 
-/** How to cite every ATLAS post in a story, one block per distinct citation. */
+/** How to cite every PH Data Commons post in a story, one block per distinct citation. */
 function citationText(story) {
   const seen = new Set(); const out = [];
   for (const sc of story?.scenes || []) {

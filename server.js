@@ -457,7 +457,7 @@ app.get('/privacy', (req, res) => {
 <li>The server keeps no analytics and no tracking cookies.</li></ul>
 <h2>What is sent elsewhere</h2>
 <ul><li>Questions you send to "Ask" and AI helpers go to the AI provider this server is set up with${process.env.GEMINI_API_KEY ? ' (Google Gemini)' : ' (none is set up)'}. Do not type personal data into them.</li>
-<li>Data-library questions are run against ATLAS (formerly PH Data Commons), which holds public, aggregate data.</li>
+<li>Data-library questions are run against PH Data Commons, which holds public, aggregate data.</li>
 <li>The editor loads some optional typefaces from fonts.bunny.net, a privacy-focused font service, which sees your IP address.</li></ul>
 <h2>Reporting content</h2>
 <p>Report illegal or harmful content on a share link to the contact below. The hosted service follows the <a href="https://github.com/Ateneo-BUILD/render-studio/blob/main/CONTENT_POLICY.md">content policy</a>.</p>
@@ -1371,10 +1371,10 @@ sys.stdout.buffer.write(buf.getvalue())
 // ─── Require auth for all /api/* routes ───────────────────────────────────
 app.use('/api', requireAuth);
 
-// ─── ATLAS lookup (read-only, via the public pdc-query function) ─
+// ─── PH Data Commons lookup (read-only, via the public pdc-query function) ─
 registerPdcRoutes(app, {
   // The signed-in user's Google access token (refreshed when expired), for the
-  // Ateneo-only ATLAS tier. Never sent to the browser.
+  // Ateneo-only PH Data Commons tier. Never sent to the browser.
   accessToken: async (req) => {
     const tokens = typeof req.session.tokens === 'string' ? decryptTokens(req.session.tokens) : null;
     if (!tokens) throw new Error('Sign in again to use Ateneo-only data.');

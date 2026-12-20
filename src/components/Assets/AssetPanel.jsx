@@ -14,7 +14,7 @@ function DataShortcut() {
   const setActiveTool = useStore(s => s.setActiveTool);
   return (
     <div className="asset-data-shortcut">
-      <p>Data now lives in one place: ATLAS, live feeds such as the Metro Manila air sensors, and your own CSV, Sheets and API sources.</p>
+      <p>Data now lives in one place: PH Data Commons, live feeds such as the Metro Manila air sensors, and your own CSV, Sheets and API sources.</p>
       <button className="dl-btn dl-btn-primary" onClick={() => setActiveTool('data')}>Open Data library</button>
     </div>
   );

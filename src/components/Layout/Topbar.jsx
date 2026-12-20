@@ -163,7 +163,7 @@ export default function Topbar() {
       <button
         className={`topbar-btn${activeTool === 'data' ? ' primary' : ''}`}
         onClick={() => setActiveTool(activeTool === 'data' ? null : 'data')}
-        title="ATLAS (formerly PH Data Commons), live feeds and your own data"
+        title="PH Data Commons, live feeds and your own data"
       >
         <Database size={13} />
         Data
