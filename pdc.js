@@ -120,6 +120,10 @@ const TABLE_CITE = {
   ai_exposure_place_2020: { kind: 'computed', works: [W('Philippine Statistics Authority', '2020 Census of Population and Housing, Report No. 2B, Table 3 (corrected by ATLAS)'), W('World Bank', 'Future Jobs (2025), AI exposure at ISCO 2-digit'), W('International Labour Organization', 'Generative AI exposure index (WP96, WP140)')] },
   job_pay: { kind: 'source', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority, International Labour Organization and published salary guides', 'Monthly pay figures as published; each row names its source')] },
   job_pay_source: { kind: 'source', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority, International Labour Organization and published salary guides', 'Monthly pay figures as published; each row names its source')] },
+  min_wage: { kind: 'source', ds: 'nwpc-min-wage', perRow: 'wage_source', works: [W('National Wages and Productivity Commission (DOLE)', 'Summary of daily minimum wage rates per wage order by region, 1989 to present; current regional rates; latest wage orders matrix', 'https://nwpc.dole.gov.ph/')] },
+  v_min_wage_latest: { kind: 'source', ds: 'nwpc-min-wage', perRow: 'wage_source', works: [W('National Wages and Productivity Commission (DOLE)', 'Latest regional daily minimum wage rates by wage order', 'https://nwpc.dole.gov.ph/')] },
+  ows_wage: { kind: 'source', ds: 'psa-ows', perRow: 'wage_source', works: [W('Philippine Statistics Authority', 'Occupational Wages Survey (OpenSTAT OWS tables; 2022 and 2024 statistical tables)', 'https://psa.gov.ph/statistics/occupational-wages-survey')] },
+  wage_source: { kind: 'source', perRow: 'wage_source', works: [W('National Wages and Productivity Commission and Philippine Statistics Authority', 'Source files for minimum wage and occupational wage tables')] },
   aspbi_industry: { kind: 'source', ds: 'psa-aspbi', works: [W('Philippine Statistics Authority', 'Annual Survey of Philippine Business and Industry (ASPBI), summary statistics', PSA_OPENSTAT)] },
   building_permit: { kind: 'source', ds: 'psa-building-permits', works: [W('Philippine Statistics Authority', 'Construction statistics from approved building permits', PSA_OPENSTAT)] },
   popcen2024_town: { kind: 'source', ds: 'psa-popcen-2024', works: [W('Philippine Statistics Authority', '2024 Census of Population (POPCEN)', PSA_OPENSTAT)] },
@@ -180,6 +184,7 @@ const CORRECTION_RELATED = {
   observation: ['v_obs', 'v_city', 'v_province', 'lgu_finance'],
   v_meralco_residential: ['power_rate'],
   retail_obs: ['v_mall_occupancy'],
+  min_wage: ['v_min_wage_latest'],
 };
 const relatedTables = (t) => {
   const out = new Set([t, ...(CORRECTION_RELATED[t] || [])]);
