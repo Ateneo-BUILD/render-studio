@@ -141,6 +141,31 @@ const TABLE_CITE = {
   everify_rp: { kind: 'source', ds: 'everify-rp-registry', works: [W('Philippine Statistics Authority', 'eVerify relying party registry (dated snapshot)', 'https://ws.everify.gov.ph/api/relying_party')] },
   everify_rp_golive: { kind: 'computed', ds: 'everify-rp-golive', works: [W('Technical Resource Lab, Ateneo BUILD', 'PhilSys eVerify Relying Party Adoption (report, 24 Nov 2026), compiled from public announcements')] },
   everify_rp_change: { kind: 'computed', ds: 'everify-rp-golive', works: [W('Technical Resource Lab, Ateneo BUILD', 'PhilSys eVerify Relying Party Adoption (report, 24 Nov 2026), from weekly registry snapshots')] },
+  // vehicles (20 Dec 2026)
+  vehicle_sales: { kind: 'source', ds: 'campi-vehicle-sales', perRow: 'vehicle_sales', works: [W('Chamber of Automotive Manufacturers of the Philippines and Truck Manufacturers Association', 'Joint new vehicle sales reports (BYD, PSA and LTO rows as marked; DERIVED rows computed)')] },
+  v_vehicle_sales_annual: { kind: 'source', ds: 'campi-vehicle-sales', perRow: 'vehicle_sales', works: [W('Chamber of Automotive Manufacturers of the Philippines and Truck Manufacturers Association', 'Joint new vehicle sales reports, summed by year')] },
+  vehicle_sales_brand: { kind: 'source', ds: 'campi-vehicle-sales-brand', perRow: 'vehicle_sales_brand_source', works: [W('CAMPI, TMA and AVID', 'New vehicle sales by brand (DERIVED rows computed)')] },
+  vehicle_sales_brand_source: { kind: 'source', ds: 'campi-vehicle-sales-brand', perRow: 'vehicle_sales_brand_source', works: [W('CAMPI, TMA and AVID', 'New vehicle sales by brand, source releases')] },
+  vehicle_loans: { kind: 'source', ds: 'bsp-vehicle-loans', works: [W('Bangko Sentral ng Pilipinas', 'Consumer loans: auto loans of banks, by bank group (historical files 9, 27, 36)', 'https://www.bsp.gov.ph/SitePages/Statistics/BSLoanAccounts.aspx?TabId=5')] },
+  vehicle_loans_item: { kind: 'source', ds: 'bsp-vehicle-loans', works: [W('Bangko Sentral ng Pilipinas', 'Consumer loans: auto loans of banks, by bank group (historical files 9, 27, 36)', 'https://www.bsp.gov.ph/SitePages/Statistics/BSLoanAccounts.aspx?TabId=5')] },
+  // tourism (20 Dec 2026)
+  tourism_arrivals: { kind: 'source', works: [W('Department of Tourism', 'Visitor arrivals by market, monthly (DOT open data CSVs)', 'https://tourism.gov.ph/')] },
+  v_tourism_arrivals_annual: { kind: 'source', works: [W('Department of Tourism', 'Visitor arrivals by market, summed by year (DOT open data CSVs)', 'https://tourism.gov.ph/')] },
+  v_tourism_arrivals_country: { kind: 'computed', works: [W('Department of Tourism', 'Visitor arrivals by market (DOT open data CSVs), mapped to ISO country codes by PH Data Commons', 'https://tourism.gov.ph/')] },
+  tourism_market_iso: { kind: 'computed', works: [W('Department of Tourism', 'Market names in the visitor arrivals CSVs, mapped to ISO 3166 codes by PH Data Commons')] },
+  tourism_indicator: { kind: 'source', works: [W('Philippine Statistics Authority', 'Philippine Tourism Satellite Account (PTSA) and Household Survey on Domestic Visitors (HSDV)', 'https://psa.gov.ph/statistics/tourism-satellite-account')] },
+  tourism_source_file: { kind: 'source', works: [W('Department of Tourism and Philippine Statistics Authority', 'Tourism source files')] },
+  // foreclosures (20 Dec 2026)
+  foreclosure_series: { kind: 'source', ds: 'bsp-foreclosures', perRow: 'foreclosure_source', works: [W('Bangko Sentral ng Pilipinas', 'Balance Sheet of the Philippine Banking System (ROPA), Selected Performance Indicators (NPA) and Real Estate Exposure; each series names its file', 'https://www.bsp.gov.ph/SitePages/Statistics/Statistics.aspx')] },
+  foreclosure_source: { kind: 'source', ds: 'bsp-foreclosures', perRow: 'foreclosure_source', works: [W('Bangko Sentral ng Pilipinas and Pag-IBIG Fund (HDMF)', 'Foreclosure source files')] },
+  foreclosed_stock: { kind: 'computed', ds: 'pagibig-foreclosed', works: [W('Pag-IBIG Fund (HDMF)', 'Acquired Assets Online Public Auction listings, counted by town by PH Data Commons (snapshot date in the table)', 'https://www.pagibigfundservices.com/OnlinePublicAuction/')] },
+  // graduate pay study (19 Dec 2026)
+  grad_job_map: { kind: 'computed', works: [W('JobStreet', 'Graduate entry job pages (Dec 2026), hand-mapped to ISCO-08 by PH Data Commons')] },
+  pay_premium: { kind: 'computed', works: [W('Liyab', 'First Pay Survey (self-reported, self-selected); premiums estimated by PH Data Commons, association only')] },
+  v_grad_job_pay: { kind: 'computed', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority', 'Occupational Wages Survey 2022', 'https://psa.gov.ph/'), W('International Labour Organization', 'ILOSTAT earnings by occupation'), W('JobStreet', 'Graduate job postings, Dec 2026'), W('Liyab', 'First Pay Survey (self-reported)')] },
+  // POGO panel view and catalog tables
+  v_pogo_panel: { kind: 'source', ds: 'pogo-panel', perRow: 'pogo_panel', works: [W('DOT, PSA, DOLE BLE, Bureau of Immigration, Colliers, Leechiu and CAMPI-TMA', 'POGO-era panel figures; each row names its source (rows marked DERIVED were computed from stated shares)')] },
+  topic: { kind: 'source', works: [] }, audit_check: { kind: 'computed', works: [] },
   join_flag: { kind: 'computed', works: [] }, join_report: { kind: 'computed', works: [] }, join_unmatched: { kind: 'computed', works: [] },
   dataset: { kind: 'source', works: [] }, variable: { kind: 'source', works: [] },
 };
