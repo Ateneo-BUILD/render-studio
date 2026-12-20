@@ -8,7 +8,7 @@ Render Studio turns public data into posts and videos that check their own numbe
 - **Posts.** One click turns an answer into a social card (square, portrait, landscape or video size).
 - **Accuracy checks.** Every post reads its drawn chart back and compares it with the data. It also checks the numbers in the text and can re-run the saved query.
 - **Stories.** Posts become scenes in a video. Scenes are timed from the narration, a claim ledger checks that every number said aloud is on screen, and a version log records each change. MP4 export checks every frame before saving.
-- **Video boards.** A `.vidboard` file holds a shot list for AI video. Plan shots from a brief, make a keyframe per shot with Gemini image models (Nano Banana), animate each keyframe with an image-to-video model on Replicate (Veo 3.1, Kling, Wan), approve the takes you like, and stitch them into one MP4. Every keyframe, clip and cut is saved into the project. Needs `GEMINI_API_KEY` and `REPLICATE_API_TOKEN`.
+- **Video boards.** A `.vidboard` file holds a shot list for AI video. Plan shots from a brief, make a keyframe per shot with Gemini image models (Nano Banana), animate each keyframe with Veo 3.1 through the Gemini API (or Kling, Wan and Veo on Replicate), approve the takes you like, and stitch them into one MP4. Every keyframe, clip and cut is saved into the project. Needs `GEMINI_API_KEY`; `REPLICATE_API_TOKEN` is optional.
 - **Other editors.** Charts, maps (world and PSGC Philippine boundaries), bar races, mind maps, slides, diagrams and Manim animations.
 
 ## Run it
