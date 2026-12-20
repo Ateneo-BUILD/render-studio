@@ -1,7 +1,7 @@
 /**
  * PostChecks — shows whether a post is correct before it is published.
  * Runs content checks and read-back checks on the drawn SVG automatically;
- * the source re-check runs on demand (it queries PH Data Commons).
+ * the source re-check runs on demand (it queries ATLAS).
  */
 import { useEffect, useState } from 'react';
 import { CheckCircle, AlertTriangle, AlertCircle, RefreshCw, Loader2 } from '../../icons.jsx';
@@ -48,7 +48,7 @@ export default function PostChecks({ spec, svgSelector, allowSource = true }) {
   const recheck = async () => {
     setBusy(true);
     try { setSource(await recheckAgainstSource(spec)); }
-    catch (e) { setSource([{ level: 'warn', text: `Could not reach PH Data Commons: ${e.message}` }]); }
+    catch (e) { setSource([{ level: 'warn', text: `Could not reach ATLAS: ${e.message}` }]); }
     finally { setBusy(false); }
   };
 

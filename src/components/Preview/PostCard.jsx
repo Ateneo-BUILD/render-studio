@@ -647,7 +647,7 @@ export default function PostCard({ spec }) {
 
       {/* Kicker */}
       <text x={P} y={kickerY + 18} fontFamily={t.sans} fontSize={21} fontWeight={700} letterSpacing="2.4" fill={t.accent}>
-        {(spec.kicker || 'PH Data Commons').toUpperCase()}
+        {(spec.kicker || 'ATLAS').toUpperCase()}
       </text>
 
       {spec.internal && (
