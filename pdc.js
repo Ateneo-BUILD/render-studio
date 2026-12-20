@@ -165,10 +165,55 @@ const TABLE_CITE = {
   v_grad_job_pay: { kind: 'computed', perRow: 'job_pay_source', works: [W('Philippine Statistics Authority', 'Occupational Wages Survey 2022', 'https://psa.gov.ph/'), W('International Labour Organization', 'ILOSTAT earnings by occupation'), W('JobStreet', 'Graduate job postings, Dec 2026'), W('Liyab', 'First Pay Survey (self-reported)')] },
   // POGO panel view and catalog tables
   v_pogo_panel: { kind: 'source', ds: 'pogo-panel', perRow: 'pogo_panel', works: [W('DOT, PSA, DOLE BLE, Bureau of Immigration, Colliers, Leechiu and CAMPI-TMA', 'POGO-era panel figures; each row names its source (rows marked DERIVED were computed from stated shares)')] },
-  topic: { kind: 'source', works: [] }, audit_check: { kind: 'computed', works: [] },
+  topic: { kind: 'source', works: [] }, audit_check: { kind: 'computed', works: [] }, correction: { kind: 'computed', works: [] },
   join_flag: { kind: 'computed', works: [] }, join_report: { kind: 'computed', works: [] }, join_unmatched: { kind: 'computed', works: [] },
   dataset: { kind: 'source', works: [] }, variable: { kind: 'source', works: [] },
 };
+
+// ─── Corrections log and revision policy (20 Dec 2026) ─────────────────────
+// pdc.correction lists every fix or source restatement that changes a figure. Signed-in users get the
+// live table; the public /corrections page and signed-out callers get the bundled snapshot.
+export const REVISION_POLICY = 'Figures can change when a source restates its data or when we find an error. Every change that moves a number is logged with its date, the old and new value and the reason, and the old value stays in the log.';
+export const REPORT_CONTACT = process.env.PDC_CORRECTIONS_CONTACT || 'joben.ilagan@gmail.com';
+// Views and tables that read the same rows, so a correction to one shows on queries of the other.
+const CORRECTION_RELATED = {
+  observation: ['v_obs', 'v_city', 'v_province', 'lgu_finance'],
+  v_meralco_residential: ['power_rate'],
+  retail_obs: ['v_mall_occupancy'],
+};
+const relatedTables = (t) => {
+  const out = new Set([t, ...(CORRECTION_RELATED[t] || [])]);
+  for (const [k, v] of Object.entries(CORRECTION_RELATED)) if (v.includes(t)) { out.add(k); v.forEach(x => out.add(x)); }
+  return out;
+};
+let correctionSnapshot = null;
+async function loadSnapshot() {
+  if (correctionSnapshot) return correctionSnapshot;
+  try {
+    const { readFile } = await import('node:fs/promises');
+    const j = JSON.parse(await readFile(new URL('./pdc-corrections.json', import.meta.url), 'utf8'));
+    correctionSnapshot = j.corrections || [];
+  } catch { correctionSnapshot = []; }
+  return correctionSnapshot;
+}
+let correctionCache = null;
+async function getCorrections(token) {
+  if (token) {
+    if (correctionCache && Date.now() - correctionCache.at < 5 * 60_000) return { live: true, corrections: correctionCache.data };
+    try {
+      const d = await pdcSql('SELECT id, found_on, fixed_on, table_name, rows_affected, n_rows, old_value, new_value, reason, found_by, origin, status FROM correction ORDER BY found_on DESC, id LIMIT 1000', token);
+      const data = d.rows.map(r => Object.fromEntries(d.columns.map((c, i) => [c, r[i]])));
+      correctionCache = { at: Date.now(), data };
+      return { live: true, corrections: data };
+    } catch { /* fall back to the snapshot */ }
+  }
+  return { live: false, corrections: await loadSnapshot() };
+}
+/** Corrections that touch any of these tables (or views over the same rows). */
+export function correctionsFor(tables, list) {
+  const want = new Set((tables || []).flatMap(t => [...relatedTables(t)]));
+  return (list || []).filter(c => want.has(c.table_name));
+}
 
 const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
 const tablesIn = (sql) => [...new Set([...String(sql).toLowerCase().matchAll(/\b(?:from|join)\s+([a-z_][a-z0-9_]*)/g)].map(m => m[1]))];
@@ -325,6 +370,12 @@ async function privateCall(token, method, body) {
   return data;
 }
 
+async function withCorrections(cite, token) {
+  if (!cite) return cite;
+  const { corrections } = await getCorrections(token);
+  return { ...cite, corrections: correctionsFor(cite.tables, corrections), policy: REVISION_POLICY, report: REPORT_CONTACT };
+}
+
 export function registerPdcRoutes(app, { accessToken } = {}) {
   const ateneo = (req) => /@ateneo\.edu$/i.test(req.session?.user?.email || '');
   const userToken = async (req) => {
@@ -348,6 +399,36 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 
+  // Corrections log. Live for signed-in Ateneo users, bundled snapshot otherwise. ?tables=a,b filters.
+  app.get('/api/pdc/corrections', async (req, res) => {
+    let token = null;
+    try { token = await userToken(req); } catch { /* snapshot */ }
+    const { live, corrections } = await getCorrections(token);
+    const tables = String(req.query.tables || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+    res.json({ live, policy: REVISION_POLICY, report: REPORT_CONTACT, corrections: tables.length ? correctionsFor(tables, corrections) : corrections });
+  });
+
+  // Public corrections page (no sign-in needed; shows the live log to signed-in Ateneo users).
+  app.get('/corrections', async (req, res) => {
+    let token = null;
+    try { token = ateneo(req) && accessToken ? await accessToken(req) : null; } catch { /* snapshot */ }
+    const { live, corrections } = await getCorrections(token);
+    const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const row = (c) => `<tr><td class="d">${esc(c.found_on)}</td><td><code>pdc.${esc(c.table_name)}</code><br>${esc(c.rows_affected)}${c.n_rows ? ` <span class="n">(${esc(c.n_rows)} row${c.n_rows === 1 ? '' : 's'})</span>` : ''}</td><td>${esc(c.old_value)}</td><td>${esc(c.new_value)}</td><td>${esc(c.reason)}</td><td>${c.origin === 'source' ? 'Source' : 'PH Data Commons'}</td><td>${esc(c.status)}${c.fixed_on ? `<br><span class="n">${esc(c.fixed_on)}</span>` : ''}</td></tr>`;
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PH Data Commons corrections</title>
+<style>body{font:15px/1.55 'Public Sans',system-ui,sans-serif;max-width:1100px;margin:40px auto;padding:0 20px;color:#0e1a2b}h1{font-size:26px}h2{font-size:17px;margin-top:26px}a{color:#1f5aa6}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-top:1px solid #d6dde6;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f2f5f8;font-weight:600}code{font-size:12.5px}.n{color:#5b6b7f;font-size:12.5px}.d,td .n{white-space:nowrap}</style>
+<h1>PH Data Commons corrections</h1>
+<p>Every fix or restatement that changes a figure in PH Data Commons, newest first. Charts made in Render Studio show the corrections that touch their tables in the "How to cite" and Accuracy panels.</p>
+<h2>Revision policy</h2>
+<p>${esc(REVISION_POLICY)} A correction to the data is fixed and logged here. A source restatement is logged and the row is flagged, so both values stay traceable. A finding is withdrawn only when its conclusion no longer holds.</p>
+<h2>Report an error</h2>
+<p>Email <a href="mailto:${esc(REPORT_CONTACT)}?subject=PH%20Data%20Commons%20error">${esc(REPORT_CONTACT)}</a> with the chart or query, the figure and what you think it should be. Errors that come from a source are also reported to the publisher.</p>
+<h2>Log (${corrections.length})</h2>
+<p class="n">${live ? 'Live log.' : 'Published copy of the log. Signed-in Ateneo users see the live table.'} "Origin" says whether the error was in the source or in our processing.</p>
+<table><thead><tr><th>Found</th><th>Table and rows</th><th>Old</th><th>New</th><th>Why</th><th>Origin</th><th>Status</th></tr></thead><tbody>${corrections.map(row).join('')}</tbody></table>
+<p><a href="/">Back to Render Studio</a></p>`);
+  });
+
   app.get('/api/pdc/catalog', async (req, res) => {
     try { res.json(await getCatalog(await userToken(req))); }
     catch (e) { res.status(e.status === 403 ? 403 : 502).json({ error: e.status === 403 ? e.message : `PH Data Commons is not reachable: ${e.message}` }); }
@@ -358,7 +439,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
     try {
       const token = await userToken(req);
       const [out, catalog] = await Promise.all([pdcSql(sql, token), getCatalog(token).catch(() => ({ variables: [], datasets: [] }))]);
-      res.json({ ...out, sql, sources: sourcesFor(sql, catalog), cite: citationFor(sql, catalog), site: PDC_SITE_URL });
+      res.json({ ...out, sql, sources: sourcesFor(sql, catalog), cite: await withCorrections(citationFor(sql, catalog), token), site: PDC_SITE_URL });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 
@@ -377,7 +458,7 @@ export function registerPdcRoutes(app, { accessToken } = {}) {
         if (!plan.sql) throw e;
         out = await pdcSql(plan.sql, token);
       }
-      res.json({ ...out, question, sql: plan.sql, plan, sources: sourcesFor(plan.sql, catalog), cite: citationFor(plan.sql, catalog), site: PDC_SITE_URL });
+      res.json({ ...out, question, sql: plan.sql, plan, sources: sourcesFor(plan.sql, catalog), cite: await withCorrections(citationFor(plan.sql, catalog), token), site: PDC_SITE_URL });
     } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 }

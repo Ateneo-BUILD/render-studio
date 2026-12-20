@@ -29,6 +29,22 @@ export default function PostChecks({ spec, svgSelector, allowSource = true }) {
   }, [spec, svgSelector]);
   useEffect(() => { setSource(null); }, [spec.sql, JSON.stringify(spec.data)]);
 
+  // Live corrections for the post's tables: a post made before a fix may show an old figure.
+  const [corr, setCorr] = useState(null);
+  const tables = (spec.cite?.tables || []).join(',');
+  useEffect(() => {
+    if (!allowSource || !tables) { setCorr(null); return; }
+    let alive = true;
+    fetch(`/api/pdc/corrections?tables=${encodeURIComponent(tables)}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : null).then(d => { if (alive && d) setCorr(d.corrections || []); }).catch(() => {});
+    return () => { alive = false; };
+  }, [tables, allowSource]);
+  const madeOn = spec.cite?.date ? Date.parse(spec.cite.date) : NaN;
+  const after = (corr || []).filter(c => !isNaN(madeOn) && Date.parse(c.fixed_on || c.found_on) > madeOn);
+  const corrChecks = after.length
+    ? [{ level: 'warn', text: `${after.length} correction${after.length > 1 ? 's were' : ' was'} logged for ${tables.split(',').map(t => `pdc.${t}`).join(', ')} after this post was made. Re-check the source and remake the post if a number moved.` }]
+    : [];
+
   const recheck = async () => {
     setBusy(true);
     try { setSource(await recheckAgainstSource(spec)); }
@@ -36,7 +52,7 @@ export default function PostChecks({ spec, svgSelector, allowSource = true }) {
     finally { setBusy(false); }
   };
 
-  const all = [...local, ...(source || [])];
+  const all = [...local, ...corrChecks, ...(source || [])];
   const n = summarize(all);
   const status = n.fail ? 'fail' : n.warn ? 'warn' : 'pass';
   const headline = n.fail ? `${n.fail} problem${n.fail > 1 ? 's' : ''} to fix before posting`
@@ -69,7 +85,7 @@ export default function PostChecks({ spec, svgSelector, allowSource = true }) {
       <button className="post-checks-toggle" onClick={() => setOpen(o => !o)}>
         {open ? 'Hide passed checks' : `Show all ${all.length} checks (${n.pass} passed)`}
       </button>
-      {allowSource && spec.cite && <HowToCite cite={spec.cite} />}
+      {allowSource && spec.cite && <HowToCite cite={spec.cite} corrections={corr ?? undefined} />}
       {allowSource && spec.sql && !spec.cite && (
         <p className="htc-rule">No citation stored with this post. Make it again from the Data library to get a "How to cite" line.</p>
       )}

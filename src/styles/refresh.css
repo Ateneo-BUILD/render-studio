@@ -526,3 +526,9 @@ body { font-feature-settings: 'tnum' 0, 'kern' 1; -webkit-font-smoothing: antial
 .htc-rule { margin: 6px 0 4px; font-size: 12.5px; color: var(--color-dim); }
 .htc-text { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; user-select: text; word-break: break-word; }
 .htc-compact .htc-text { font-size: 12px; }
+.htc-corr { margin-top: 8px; border-top: 1px dashed var(--color-border); padding-top: 6px; }
+.htc-corr-head { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: #b7791f; }
+.htc-corr-list { margin: 0 0 4px; padding-left: 16px; font-size: 12px; line-height: 1.45; }
+.htc-corr-date { color: var(--color-dim); font-variant-numeric: tabular-nums; }
+.htc-corr-why { color: var(--color-dim); }
+.htc-corr a { color: var(--color-signal, #4c9be8); }
